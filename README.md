@@ -16,7 +16,9 @@ fight, cast, or move the mouse over it.
   the bags. Hold the Peek key to see everything at once. If you're idle or away for long enough, the whole interface
   rests.
 - **Unit frames as cards**: a round portrait and flat bars on one piece of glass, plus a cast bar that shows lag,
-  ticks and a flash when the cast lands.
+  ticks and a flash when the cast lands. Party members get smaller cards with one long health bar and a thin power
+  line; raid frames become tiles of glass in a hairline of gold, with round auras: what you can remove, your own heals
+  over time, and the buffs of yours a member lacks, greyed out, to cast with a click.
 - **Calm action bars**: the bars' art is gone and the keys are small and quiet. A button that can't be pressed
   right now steps back to a faint shade. One global cooldown line sits under the bar instead of a sweep on every
   button. There are three looks to choose from, for all bars at once or one bar at a time.

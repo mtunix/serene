@@ -50,10 +50,11 @@ local function SpellName(id)
 	return Clean((Safe(GetSpellInfo, id)))
 end
 
--- Your buffs' names, or nil when the game does not let them be read. (In a fight this game answers nothing at all
--- when asked for your buffs one by one: that is "can't be read", never "no buffs".) Second: name -> { left, duration }
--- in seconds for the buffs that run out (the longest of one name).
-local function BuffNames()
+-- Your buffs' names (or a party member's), or nil when the game does not let them be read. (In a fight this game
+-- answers nothing at all when asked for your buffs one by one: that is "can't be read", never "no buffs".) Second:
+-- name -> { left, duration } in seconds for the buffs that run out (the longest of one name).
+local function BuffNames(unit)
+	unit = unit or "player"
 	local names, ends = {}, {}
 	local now = GetTime()
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
@@ -61,7 +62,7 @@ local function BuffNames()
 	for index = 1, 40 do
 		local name
 		if get then
-			local aura = Safe(get, "player", index, "HELPFUL")
+			local aura = Safe(get, unit, index, "HELPFUL")
 			if aura == nil and index == 1 and fighting then return nil end
 			if aura == nil then break end
 			name = type(aura) == "table" and Clean(aura.name)
@@ -74,7 +75,7 @@ local function BuffNames()
 				if not ends[key] or ends[key].left < left then ends[key] = { left = left, duration = duration } end
 			end
 		else
-			name = Clean((Safe(UnitBuff, "player", index)))
+			name = Clean((Safe(UnitBuff, unit, index)))
 			if name == nil then break end
 		end
 		-- (a name hidden as a secret: the buffs can't be read, not "none")
@@ -148,6 +149,7 @@ end
 --            the first on your bars (a choice like your armor or your blessing is kept, not argued with)
 --   have     the buffs that mean it is on already (by default those spells' own)
 --   weapon   instead of a buff: a weapon of yours without its temporary enchant ("main", or "both" hands)
+--   others   one you give the party too (its frames show who lacks it); mana: only to those who use mana
 --   items    instead of spells: the items that give it (poisons, stones: all of them on your bars glow)
 local ASPECTS = { 13165, 13163, 5118, 13159, 13161, 20043 } -- Hawk, Monkey, Cheetah, Pack, Beast, Wild
 local POISONS = {
@@ -168,16 +170,17 @@ local CLASS_BUFFS = {
 		{ spells = { 19506 } }, -- Trueshot Aura (when talented: an unlearned one can't be cast, so it doesn't glow)
 	},
 	MAGE = {
-		{ spells = { 1459 }, have = { 1459, 23028 } }, -- Arcane Intellect (or Brilliance)
+		{ spells = { 1459 }, have = { 1459, 23028 }, others = true, mana = true }, -- Arcane Intellect (or Brilliance)
 		{ spells = { 7302, 6117, 168 } },               -- Ice Armor, Mage Armor, Frost Armor
 	},
 	PRIEST = {
-		{ spells = { 1243 }, have = { 1243, 21562 } },   -- Power Word: Fortitude (or Prayer of)
+		{ spells = { 1243 }, have = { 1243, 21562 }, others = true }, -- Power Word: Fortitude (or Prayer of)
 		{ spells = { 588 } },                             -- Inner Fire
-		{ spells = { 14752 }, have = { 14752, 27681 } }, -- Divine Spirit (or Prayer of Spirit), when talented
+		-- Divine Spirit (or Prayer of Spirit), when talented
+		{ spells = { 14752 }, have = { 14752, 27681 }, others = true, mana = true },
 	},
 	DRUID = {
-		{ spells = { 1126 }, have = { 1126, 21849 } }, -- Mark of the Wild (or Gift of the Wild)
+		{ spells = { 1126 }, have = { 1126, 21849 }, others = true }, -- Mark of the Wild (or Gift of the Wild)
 		{ spells = { 467 } },                           -- Thorns
 		{ spells = { 16864 } },                         -- Omen of Clarity, when talented
 	},
@@ -189,7 +192,7 @@ local CLASS_BUFFS = {
 		{ spells = { 465, 7294, 19746, 20218, 19876, 19888, 19891 } },
 		-- a blessing: Might, Wisdom, Kings, Salvation, Light, Sanctuary (a Greater one counts)
 		{ spells = { 19740, 19742, 20217, 1038, 19977, 20911 },
-			have = { 19740, 19742, 20217, 1038, 19977, 20911, 25782, 25894, 25898, 25895, 25890, 25899 } },
+			have = { 19740, 19742, 20217, 1038, 19977, 20911, 25782, 25894, 25898, 25895, 25890, 25899 }, others = true },
 	},
 	SHAMAN = {
 		{ spells = { 324 } }, -- Lightning Shield
@@ -212,7 +215,7 @@ local function ClassBuffs()
 	if not list then return nil end
 	local named = {}
 	for _, def in ipairs(list) do
-		local entry = { weapon = def.weapon, spells = {}, have = {}, ids = {} }
+		local entry = { weapon = def.weapon, others = def.others, mana = def.mana, spells = {}, have = {}, ids = {} }
 		if def.items then
 			entry.key = "items"
 			entry.items = {}
@@ -405,6 +408,20 @@ local function WeaponGhost(out, slot)
 		icon = Clean(Safe(GetInventoryItemTexture, "player", slot)) }
 end
 
+-- A missing buff's spell to cast: the one you used last, else the first you know (nil: none known).
+local function Choose(def)
+	local order, last = {}, Memory()[def.key]
+	if last then order[1] = last end
+	for _, name in ipairs(def.spells) do order[#order + 1] = name end
+	for _, lower in ipairs(order) do
+		local id = def.ids[lower]
+		-- (both of Known's answers: "id and Known(id)" would keep only the first, the name)
+		local name, icon
+		if id then name, icon = Known(id) end
+		if name then return { name = name, icon = icon, spell = name } end
+	end
+end
+
 -- What your class keeps up and is missing now: { name, icon, spell (to cast it), weapon (its slot) } each; nil when
 -- your buffs can't be read (in a fight: what was missing before stays). Not while mounted, dead, flying or in a
 -- vehicle.
@@ -424,21 +441,30 @@ function ns.MissingClassBuffs()
 				if Bare(16, main) then WeaponGhost(out, 16) end
 				if def.weapon == "both" and Bare(17, off) then WeaponGhost(out, 17) end
 			else
-				-- (the one you used last, else the first you know)
-				local order, last = {}, Memory()[def.key]
-				if last then order[1] = last end
-				for _, name in ipairs(def.spells) do order[#order + 1] = name end
-				for _, lower in ipairs(order) do
-					local id = def.ids[lower]
-					-- (both of Known's answers: "id and Known(id)" would keep only the first, the name)
-					local name, icon
-					if id then name, icon = Known(id) end
-					if name then
-						out[#out + 1] = { name = name, icon = icon, spell = name }
-						break
-					end
-				end
+				out[#out + 1] = Choose(def)
 			end
+		end
+	end
+	return out
+end
+
+-- Your class's buffs that a party member (or you) is missing, the ones you give others: { name, icon, spell } each;
+-- nil when their buffs can't be read. Nothing for one dead, offline or out of sight, and nothing while you can't cast.
+function ns.MissingGroupBuffs(unit)
+	if Mounted() or Clean(Safe(UnitIsDeadOrGhost, "player")) or Clean(Safe(UnitOnTaxi, "player")) then return {} end
+	if Clean(Safe(UnitInVehicle, "player")) then return {} end
+	if Clean(Safe(UnitExists, unit)) ~= true or Clean(Safe(UnitIsDeadOrGhost, unit)) then return {} end
+	if Clean(Safe(UnitIsConnected, unit)) == false or Clean(Safe(UnitIsVisible, unit)) == false then return {} end
+	local list = ClassBuffs()
+	if not list then return {} end
+	local buffs = BuffNames(unit)
+	if not buffs then return nil end
+	local mana = Clean(Safe(UnitPowerType, unit))
+	if mana ~= nil then mana = mana == 0 end -- (0: mana; unknown is not "no mana")
+	local out = {}
+	for _, def in ipairs(list) do
+		if def.others and not (def.mana and mana == false) and Missing(def, buffs) then
+			out[#out + 1] = Choose(def)
 		end
 	end
 	return out

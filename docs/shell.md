@@ -15,6 +15,7 @@ The frames are organised in groups. `GROUPS` lists each group's frames by global
 | bars | the main and bottom action bars, stance, pet, possess | a fight, an enemy target, casting, a spell or item on the cursor |
 | bar4, bar5 | MultiBarRight, MultiBarLeft | each on its own under the mouse |
 | unit | PlayerFrame, PetFrame | a fight, any target, a heal or a blow on you in the last 3 s, your health or your pet's not full, mana or energy not full, any rage |
+| party | PartyFrame, CompactPartyFrame, CompactRaidFrameContainer, CompactRaidFrameManager | a fight, a ready check in the last 35 s, someone in the group hurt or dead |
 | minimap | MinimapCluster and the queue eye | the mouse or the open addon panel; with `compass = "world"`, always outside towns |
 | buffs | BuffFrame, TemporaryEnchantFrame, `SereneAuras` | a fight, a target, a short debuff on you, a Welcoming Campfire |
 | debuffs | DebuffFrame, `SereneDebuffs` | a fight, a target, a short debuff on you |
@@ -25,7 +26,7 @@ The frames are organised in groups. `GROUPS` lists each group's frames by global
 
 On top of those reasons, the mouse over any frame of a group brings that group back (the buff and debuff groups count each other's frames, and the minimap counts the compass's own parts from `ns.CompassParts`). The groups that come back for a fight stay for 3 seconds after it ends. A hint with `hintReveal = "bars"` brings back bars, bar4 and bar5 (`ns.HintRevealBars`). A short debuff means one lasting 120 seconds or less, so Resurrection Sickness and Deserter don't count.
 
-Whether a group fades at all is its switch under `ns.db.groups`, through `SWITCH` where it shares another group's: debuffs follow `buffs`, bar4 and bar5 follow `bars`, and xp follows `menu`. The top band follows `top`, and the words band follows `menuBar` rather than `fade`. Everything needs `fade` on.
+Whether a group fades at all is its switch under `ns.db.groups`, through `SWITCH` where it shares another group's: debuffs follow `buffs`, bar4 and bar5 follow `bars`, and xp follows `menu`. The top band follows `top`, and the words band follows `menuBar` rather than `fade`. Everything needs `fade` on. The party group is the one switched off by default (`groups.party` is false): a healer's frames vanishing when calm is a choice for the player to make.
 
 ### The update loop
 

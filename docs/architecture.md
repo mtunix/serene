@@ -42,7 +42,7 @@ Larger files add more of the same pieces: an events frame that schedules a scan 
 
 `ns.DEFAULTS` in `Core.lua` lists every setting with its default and a one-line comment. It's the reference for what a setting does. For a word setting the comment lists its choices in quotes (`castText = "in", -- "in" the bar, "under" it, or "none"`); the tests read those quotes, so keep that form.
 
-Modules read booleans with `ns.On(key)`, which falls back to the default before `ns.db` exists, and everything else straight from `ns.db`. A setting that applies live is re-read in the module's `refresh`. Some settings only take effect after a `/reload`, because the module either returns early from `init` when it's off or installs `hooksecurefunc` hooks, which can't be removed. These are `chat`, `minimap`, `menuBar`, `actionBars`, `units`, `castBar`, `auras`, `auraUnits`, `auraPlates`, `auraFrame`, `bags` and `toast`.
+Modules read booleans with `ns.On(key)`, which falls back to the default before `ns.db` exists, and everything else straight from `ns.db`. A setting that applies live is re-read in the module's `refresh`. Some settings only take effect after a `/reload`, because the module either returns early from `init` when it's off or installs `hooksecurefunc` hooks, which can't be removed. These are `chat`, `minimap`, `menuBar`, `actionBars`, `units`, `party`, `partyAuras`, `castBar`, `auras`, `auraUnits`, `auraPlates`, `auraFrame`, `bags` and `toast`.
 
 Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module reading it, a control in `Settings.lua` (which binds controls to settings by a path string, `"fade"` or `"groups.bars"`, and marks the ones that need a reload), and optionally a word for `/serene` in Core's `SWITCHES` and `ORDER` and, when the word differs from the setting's key, `KEYS`. The `Toggle`, `Choice` and `Slider` calls in `Settings.lua`'s pages show how a control is declared; [shell.md](shell.md) describes the panel. A setting that needs a reload also goes in Setup.lua's `RELOAD`, and a new feature for the players who already have Serene gets its rows in the next version's entry of Setup.lua's `NEWS` (see [shell.md](shell.md#setuplua)).
 
@@ -58,6 +58,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
 | `setupSeen` | Setup | the newest version whose news has been shown |
+| `partyGameIcons` | PartyAuras | the game's raid-frame icon options, given back when Serene's party auras go |
 | `namesSaved`, `namesKeyGiven`, `tipCompare`, `tipCompareDone`, `merchantNoted`, `bagsNoted`, `ungrouped`, `topHover` | Names, Tooltip, Vendor, Bags, Core | one-time flags and values to give back |
 | `unitsDump`, `probeMouse`, `probeGlow`, `capture`, `capturing` | Units, Auras, ActionBars, Capture | debug dumps and captured test data |
 
@@ -163,7 +164,7 @@ if InCombatLockdown() then pending = true return end
 -- on PLAYER_REGEN_ENABLED: if pending then pending = false; Apply() end
 ```
 
-`PLAYER_REGEN_DISABLED` fires just before lockdown starts, so it's the last chance to hide secure things; AuraFrame hides its ghost row there. A protected frame also must not be anchored to something Serene moves in combat, which is why the target of target hangs from TargetFrame itself rather than from Serene's bars.
+`PLAYER_REGEN_DISABLED` fires just before lockdown starts, so it's the last chance to hide secure things; AuraFrame and PartyAuras hide their ghost buffs there. A protected frame also must not be anchored to something Serene moves in combat, which is why the target of target hangs from TargetFrame itself rather than from Serene's bars.
 
 ## State on game frames, and secure actions
 
@@ -201,6 +202,7 @@ The other exports:
 | `ns.ModeNow` | Modes | Hints |
 | `ns.HintsDirty` | Hints | Modes, Settings |
 | `ns.MissingClassBuffs` | Hints | AuraFrame (ghost buffs) |
+| `ns.MissingGroupBuffs` | Hints | PartyAuras (a member's ghost buffs) |
 | `ns.HintSoon`, `ns.HintGlow` | Hints | ActionBars |
 | `ns.MakesWellFed` | Hints | BarSupplies |
 | `ns.OnBarPress` | BarKeys | BarUse |
@@ -211,6 +213,11 @@ The other exports:
 | `ns.TipHints`, `ns.TipLater` | Tooltip | Merchant |
 | `ns.PlayerPowerBar`, `ns.PlayerPortrait` | Units | Regen |
 | `ns.UnitHeals` | UnitHeals | Units |
+| `ns.UnitHealthColor`, `ns.UnitPowerColor` | Units | Party (defined at load, so with `units` off too) |
+| `ns.PartyAurasTile`, `ns.PartyAurasPlace` | PartyAuras | Party (each tile it dresses, and lays out again) |
+| `ns.PartyFloor` | Party | PartyAuras (where a tile's health bar starts) |
+| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card) |
+| `ns.AuraCanRemove` | AuraFrame | PartyAuras |
 | `ns.DressUnitCast`, `ns.LayoutUnitCast` | CastBar | Units |
 | `ns.AuraStyle`, `ns.SereneAuraFrame`, `ns.AuraContainers` | Auras | AuraFrame, UnitAuras |
 | `ns.AURA_FONT_AUTO` | Auras | AuraFrame, Settings |

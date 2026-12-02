@@ -289,6 +289,23 @@ test("MissingClassBuffs: nothing while mounted or dead; unknown (nil) when your 
 	clean()
 end)
 
+test("MissingGroupBuffs: what a member lacks of the buffs you give; Intellect only to those with mana", function()
+	wow.login({})
+	wow.units.party1 = { name = "Ally", exists = true, player = true, classFile = "PRIEST", powerType = 0, buffs = {} }
+	local missing = ns.MissingGroupBuffs("party1")
+	eq(#missing, 1, "never your armor")
+	eq(missing[1].spell, "Arcane Intellect")
+	wow.units.party1.buffs = { Buff("Arcane Brilliance", 3600, 3000) }
+	eq(ns.MissingGroupBuffs("party1"), {}, "Brilliance counts")
+	wow.units.party1.buffs, wow.units.party1.powerType = {}, 1
+	eq(ns.MissingGroupBuffs("party1"), {}, "no Intellect for a warrior")
+	wow.units.party1.powerType, wow.units.party1.dead = 0, true
+	eq(ns.MissingGroupBuffs("party1"), {}, "nothing for the dead")
+	wow.units.party1 = nil
+	eq(ns.MissingGroupBuffs("party1"), {}, "nobody there")
+	clean()
+end)
+
 test("/serene debug's lines for Hints run", function()
 	wow.login({})
 	ns.HintDebug()

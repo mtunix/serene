@@ -127,6 +127,12 @@ ns.DEFAULTS = {
 	units = true,      -- the game's unit frames made calm (Units.lua; a reload to switch)
 	unitPortraits = true, -- their portraits (round)
 	unitElite = true,  -- the game's dragon around an elite's or a rare's portrait
+	party = true,      -- the party's and the raid's frames made calm: cards, and tiles on glass (Party.lua; a reload to switch)
+	partyAuras = true, -- their auras Serene's: what you can remove, others' debuffs, your heals over time (PartyAuras.lua; a reload to switch)
+	partyText = "percent", -- a party card's one number: "percent" of health (none at full), "lost" (the health missing, none at full), or "none"
+	partyWidth = 110,  -- a party card's bars, how long (Edit Mode only scales the cards)
+	partyAuraWrap = false, -- their auras, a kind's lane full: the rest on a second row (off: as many as fit in one)
+	partyGhosts = true, -- what they lack of your class's buffs, as faint rings on their frames (click: cast; needs partyAuras)
 	castBar = true,   -- your cast bar made calm: a slim line on glass, the spell's icon at its start (CastBar.lua; a reload to switch)
 	castHeight = 11,  -- its height
 	castWidth = 0,    -- its width (0: Edit Mode's)
@@ -192,7 +198,7 @@ ns.DEFAULTS = {
 	topShow = "hover", -- when it shows: "hover" (under the mouse only, like the menu), "calm" (away in fights) or "always"
 	topItems = { queue = true, zone = true, coords = true, xp = true, gold = true, bags = true, repair = true, loot = true,
 		perf = true, volume = false, clock = true },
-	groups = { bars = true, unit = true, minimap = true, buffs = true, menu = true },
+	groups = { bars = true, unit = true, minimap = true, buffs = true, menu = true, party = false },
 	bags = true,       -- Serene's bags and bank (Bags.lua)
 	bagColumns = 10,   -- cells in a row
 	bagCounts = true,  -- item tooltips: how many in the bank and on your other characters
@@ -227,6 +233,7 @@ ns.STATE = {
 	barUseBy = true,                                  -- BarUse.lua, per character
 	barSetsBy = true,                                 -- BarSets.lua, per character
 	namesSaved = true, namesKeyGiven = true,          -- Names.lua
+	partyGameIcons = true,                            -- the game's raid-frame icon options, to give back (PartyAuras.lua)
 	tipCompare = true, tipCompareDone = true,         -- Tooltip.lua
 	merchantNoted = true, bagsNoted = true,           -- one-time notes said
 	bankPos = true, bagsPos = true,                   -- Bags.lua windows placed by hand
@@ -546,6 +553,9 @@ local SWITCHES = {
 	units = "calm unit frames: flat bars on glass, the frames' art away (/reload to switch)",
 	portraits = "portraits on the unit frames",
 	elite = "the game's dragon around an elite's or a rare's portrait",
+	party = "calm party and raid frames: cards like the target's, tiles on glass (/reload to switch)",
+	partyauras = "Serene's own auras on the party and raid frames (/reload to switch)",
+	partyghosts = "the buffs of yours a party member lacks, as faint rings on their frame (click: cast)",
 	castbar = "your cast bar made calm: a slim line on glass, the spell's icon at its start (/reload to switch)",
 	auras = "buffs and debuffs made calm: round icons in a hairline ring, the time muted (/reload to switch)",
 	auraunits = "the target's and focus's auras made calm too (/reload to switch)",
@@ -561,12 +571,12 @@ local SWITCHES = {
 }
 local GROUPS = {
 	bars = "action bars", unit = "your portrait and pet", minimap = "the compass",
-	buffs = "buffs and debuffs", menu = "menu, bags, experience",
+	buffs = "buffs and debuffs", menu = "menu, bags, experience", party = "party and raid frames",
 }
-local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "idle" }
+local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "idle" }
 local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair", bars = "actionBars",
-	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits" } -- (a switch's word -> its setting, where they differ)
-local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu" }
+	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
+local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
 
 local function OnOff(value) return value and "|cff80ff80on|r" or "|cffff8080off|r" end
 
@@ -679,6 +689,8 @@ SlashCmdList.SERENE = function(msg)
 		if ns.AurasDebug then ns.AurasDebug() end
 		if ns.AuraFrameDebug then ns.AuraFrameDebug() end
 		if ns.UnitAurasDebug then ns.UnitAurasDebug() end
+		if ns.PartyDebug then ns.PartyDebug() end
+		if ns.PartyAurasDebug then ns.PartyAurasDebug() end
 		if ns.BagsDebug then ns.BagsDebug() end
 		if ns.MenuDebug then ns.MenuDebug() end
 		if ns.TopDebug then ns.TopDebug() end

@@ -122,6 +122,7 @@ end
 local LINGER = 1.5     -- seconds a group stays after it was needed
 local AFTER_FIGHT = 3  -- seconds the fighting groups stay after a fight
 local AFTER_STRUCK = 3 -- seconds your portrait stays after a heal or a blow on you (one at full health too)
+local READY_CHECK = 35 -- seconds the party's frames stay for a ready check (the game's own wait)
 
 local GROUPS = {
 	bars = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar", "MainMenuBarArtFrame",
@@ -135,6 +136,8 @@ local GROUPS = {
 	xp = { "StatusTrackingBarManager", "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
 		"MainMenuExpBar", "ReputationWatchBar" },
 	menu = { "MicroMenuContainer", "MicroMenu", "MicroButtonAndBagsBar", "BagsBar" },
+	-- the party's and the raid's frames, portrait or raid-style, and the raid's side panel
+	party = { "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" },
 	top = { "SereneTopBar" }, -- Serene's top bar (TopBar.lua)
 	words = { "SereneMenuBar" }, -- the menu's words under it (MenuBar.lua)
 }
@@ -144,7 +147,7 @@ local OWN = { bar4 = true, bar5 = true }
 
 -- (groups with no switch of their own: the group whose switch they follow)
 local SWITCH = { debuffs = "buffs", xp = "menu", bar4 = "bars", bar5 = "bars" }
-local ORDER = { "bars", "bar4", "bar5", "unit", "minimap", "buffs", "debuffs", "xp", "menu", "top", "words" }
+local ORDER = { "bars", "bar4", "bar5", "unit", "minimap", "buffs", "debuffs", "xp", "menu", "party", "top", "words" }
 -- Groups wholly away at rest, whatever the rest opacity is.
 local GONE = { words = true }
 
@@ -154,6 +157,7 @@ local touched = setmetatable({}, { __mode = "k" }) -- frame -> true once Serene 
 local peeking = false
 local fightEnded = -math.huge
 local struck = -math.huge -- the last heal or blow on you
+local readyCheck = -math.huge -- the last ready check
 local inFight = false
 
 -- Why each group is needed now, beside the mouse.
@@ -178,6 +182,18 @@ local function Hurt(unit)
 	if not Clean(Safe(UnitExists, unit)) then return false end
 	local health, most = Clean(Safe(UnitHealth, unit)), Clean(Safe(UnitHealthMax, unit))
 	return type(health) == "number" and type(most) == "number" and most > 0 and health < most
+end
+
+-- Someone in the group hurt or dead (as far as can be read: unknown is neither).
+local function GroupHurt()
+	local raid = Clean(Safe(IsInRaid))
+	local count = Clean(Safe(GetNumGroupMembers)) or 0
+	if type(count) ~= "number" or count <= 0 then return false end
+	for index = 1, raid and count or math.min(count - 1, 4) do
+		local unit = (raid and "raid" or "party") .. index
+		if Hurt(unit) or Clean(Safe(UnitIsDeadOrGhost, unit)) then return true end
+	end
+	return false
 end
 
 local function PowerNotRested()
@@ -260,6 +276,10 @@ local NEEDED = {
 	debuffs = function() return inFight or Targeted() or DebuffOn() end,
 	xp = function() return inFight or (ns.XPGained ~= nil and ns.XPGained()) end,
 	menu = function() return false end,
+	-- (the party's frames: a fight, a ready check, someone hurt or dead; the mouse, as every group)
+	party = function()
+		return inFight or GetTime() - readyCheck < READY_CHECK or GroupHurt()
+	end,
 	-- (the top bar: always, away in fights, or under the mouse only; worn gear, full bags or a queue bring it back)
 	top = function()
 		return Over(_G.SereneMenuBar) or ns.TopNeeded ~= nil and ns.TopNeeded(inFight) or false
@@ -461,6 +481,7 @@ local function Init()
 	local events = CreateFrame("Frame")
 	events:RegisterEvent("PLAYER_REGEN_DISABLED")
 	events:RegisterEvent("PLAYER_REGEN_ENABLED")
+	pcall(events.RegisterEvent, events, "READY_CHECK")
 	-- (a heal or a blow on you: healing over time at full health, a shield soaking a hit, a fall...)
 	for _, event in ipairs({ "UNIT_COMBAT", "UNIT_HEALTH" }) do
 		if not (events.RegisterUnitEvent and pcall(events.RegisterUnitEvent, events, event, "player")) then
@@ -468,6 +489,10 @@ local function Init()
 		end
 	end
 	events:SetScript("OnEvent", function(_, event, unit, action)
+		if event == "READY_CHECK" then
+			readyCheck = GetTime()
+			return Look()
+		end
 		if event == "UNIT_COMBAT" or event == "UNIT_HEALTH" then
 			if unit ~= "player" then return end
 			-- (mana or energy given is not a heal; an unreadable action is taken as one)

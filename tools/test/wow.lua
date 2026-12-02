@@ -423,7 +423,12 @@ function Widget:IsEventRegistered(event) return eventFrames[self] and eventFrame
 -- text
 function Widget:SetText(text) S(self).text = text end
 function Widget:GetText() return S(self).text end
-function Widget:SetFormattedText(format, ...) S(self).text = format:format(...) end
+-- (a secret is formatted by the game itself, unread by the addon: the stub shows what it hides)
+function Widget:SetFormattedText(format, ...)
+	local args, count = { ... }, select("#", ...)
+	for index = 1, count do args[index] = wow.reveal(args[index]) end
+	S(self).text = format:format(unpack(args, 1, count))
+end
 function Widget:GetStringWidth()
 	local text = S(self).text
 	if secrets[text] then return wow.secret(60) end
@@ -440,6 +445,11 @@ function Widget:GetFont()
 	return "Fonts\\FRIZQT__.TTF", 12, ""
 end
 function Widget:SetFontObject(object) S(self).fontObject = object end
+-- (the height alone, the face and outline kept: as the game's own raid frames scale their words)
+function Widget:SetFontHeight(height)
+	local f = S(self).font or { "Fonts\\FRIZQT__.TTF", 12, "" }
+	S(self).font = { f[1], height, f[3] }
+end
 function Widget:GetFontObject() return S(self).fontObject end
 function Widget:SetTextColor(r, g, b, a) S(self).textColor = { r, g, b, a or 1 } end
 function Widget:GetTextColor() local c = S(self).textColor or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end
@@ -908,6 +918,7 @@ function UnitIsGhost() return false end
 function UnitIsAFK(unit) local u = U(unit) return u and u.afk or false end
 function UnitIsDND() return false end
 function UnitIsConnected(unit) return U(unit) ~= nil end
+function UnitIsVisible(unit) local u = U(unit) return u ~= nil and not u.away end
 function UnitIsTapDenied(unit) local u = U(unit) return u and u.tapped or false end
 function UnitIsEnemy(a, b) local u = U(b) return u and u.enemy or false end
 function UnitIsFriend(a, b) local u = U(b) return u and not u.enemy or false end
@@ -1327,7 +1338,10 @@ C_CurveUtil = {
 	CreateCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
 	CreateColorCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
 }
-AnchorUtil = { CreateGridLayout = function() return {} end, GridLayout = function() end, CreateAnchor = function(...) return { ... } end }
+AnchorUtil = { CreateGridLayout = function() return {} end, GridLayout = function() end, CreateAnchor = function(...) return { ... } end,
+	-- (the aura containers' flow layout: which way it grows, along which axis)
+	FlowDirection = { Left = "Left", Right = "Right", Up = "Up", Down = "Down" },
+	FlowLayoutAxis = { Horizontal = "Horizontal", Vertical = "Vertical" } }
 GridLayoutMixin = { Direction = { TopLeftToBottomRight = 1, TopRightToBottomLeft = 2, BottomLeftToTopRight = 3 } }
 C_AddOns = { IsAddOnLoaded = function(name) return wow.addons and wow.addons[name] or false end,
 	GetAddOnMetadata = function() return nil end, LoadAddOn = function() return false end,

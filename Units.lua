@@ -22,7 +22,13 @@ local Safe, Clean = ns.Safe, ns.Clean
 --     (UnitHeals.lua);
 --   - the target's cast bar (and the focus's): a slim line on glass under the target's bars, beside the target's
 --     target, its icon at the outer end; the colour says what it is (a cast, a channel, one that can't be stopped,
---     one that failed) (drawn by CastBar.lua, placed from here).
+--     one that failed) (drawn by CastBar.lua, placed from here);
+--   - the party's portrait frames (with /serene party on, when Edit Mode doesn't use raid-style party frames): cards
+--     like these in the raid tiles' language, stacked where Edit Mode puts them: one longer bar of health in the
+--     class's colour (its length a setting: Edit Mode only scales them), power a thin line under it, one number in
+--     the bar (the health in percent or what is missing, hidden at full health; a setting), the edge bright gold on
+--     your target and soft red on one a mob is after, the leader's crown on the portrait's rim, the role's icon at
+--     the end of the name's row (their auras: PartyAuras.lua; the raid-style frames: Party.lua).
 -- Nothing protected is touched in a fight: all of it is safe there. The one protected move, the target's target's
 -- frame under the target's card, is made out of a fight only (one starting first: once it is over). Fade.lua still
 -- fades your portrait and your pet's.
@@ -61,10 +67,16 @@ local POWER = {
 -- The game's unit frames, by name, and what each holds (looked for under these keys, or the global names the
 -- older frames used). Each frame found is dressed; those this game doesn't have are skipped.
 local FRAMES = { "PlayerFrame", "PetFrame", "TargetFrame", "TargetFrameToT", "FocusFrame", "FocusFrameToT" }
+-- The party's portrait frames (Edit Mode's party frames, when it doesn't use the raid-style ones): the game makes them
+-- from a pool, nameless, so each is found by its path from PartyFrame. With /serene party on only.
+local PARTY = { "PartyFrame.MemberFrame1", "PartyFrame.MemberFrame2", "PartyFrame.MemberFrame3",
+	"PartyFrame.MemberFrame4" }
+local IN_PARTY = {}
+for _, name in ipairs(PARTY) do IN_PARTY[name] = true end
 -- (the parts holding the others, walked into)
 local HOLDERS = { "PlayerFrameContainer", "PlayerFrameContent", "PlayerFrameContentMain", "PlayerFrameContentContextual",
 	"TargetFrameContainer", "TargetFrameContent", "TargetFrameContentMain", "TargetFrameContentContextual",
-	"HealthBarsContainer", "ManaBarArea", "textureFrame" }
+	"HealthBarsContainer", "HealthBarContainer", "ManaBarArea", "textureFrame", "PartyMemberOverlay" }
 -- The art put away.
 local ART = { "FrameTexture", "FrameFlash", "Flash", "StatusTexture", "VehicleFrameTexture",
 	"AlternatePowerFrameTexture", "BossPortraitFrameTexture", "ReputationColor", "Background", "NameBackground",
@@ -75,6 +87,8 @@ local OLD_ART = { "PlayerFrameTexture", "PlayerFrameVehicleTexture", "PlayerFram
 	"TargetFrameTextureFrameTexture", "TargetFrameFlash", "TargetFrameBackground", "TargetFrameNameBackground",
 	"TargetFrameToTTextureFrameTexture", "TargetFrameToTBackground", "FocusFrameTextureFrameTexture", "FocusFrameFlash",
 	"FocusFrameBackground", "FocusFrameNameBackground", "FocusFrameToTTextureFrameTexture", "FocusFrameToTBackground" }
+-- (a party member's frame art, keys too plain to look for on every frame: its ring, its vehicle's, the glow in a fight)
+local PARTY_ART = { "Texture", "VehicleTexture", "Status" }
 local PORTRAITS = { "PlayerPortrait", "Portrait", "portrait" }
 local CLASSIFIED = { TargetFrame = true, FocusFrame = true }
 
@@ -86,6 +100,16 @@ local TOT_FONT = 9
 local TOT_NAME_GAP = 2
 local TOT_RING = 2    -- (its portrait only a little taller than its box)
 local ROW_GAP = 3     -- between a card and the row under it (the target's target, the cast bar)
+
+-- The party's cards, in the raid tiles' language.
+local PARTY_HEALTH = 14 -- the health bar's height (the game's bars, 10 and 7, as one bar and a line)
+local PARTY_POWER = 3   -- the power line under it
+local PARTY_TEXT = 10   -- the number in the bar
+local PARTY_ROLE = 10   -- the role's icon at the name row's end
+local LEADER = 0.36     -- the leader's crown on the portrait's rim: its height, of the portrait's
+local TARGETED = { 1, 0.86, 0.5, 0.95 } -- the edge of the card you target
+local THREAT = { 0.85, 0.36, 0.3, 0.9 } -- the edge of one a mob is after
+local BAR_TEXTS = { "TextString", "LeftText", "RightText", "CenterText" } -- (the game's numbers: Serene's one instead)
 
 local dressed = {}   -- unit frame -> { health, power, glass, mark, art = {}, name }
 local away = {}      -- region -> true while put away
@@ -115,6 +139,29 @@ end
 
 local function First(frame, keys)
 	return Each(frame, keys)[1]
+end
+
+-- A frame by its global name, or by its path from one ("PartyFrame.MemberFrame1").
+local function Find(name)
+	local frame
+	for part in name:gmatch("[^%.]+") do
+		if frame == nil then
+			frame = _G[part]
+		else
+			frame = type(frame) == "table" and rawget(frame, part) or nil
+		end
+	end
+	return type(frame) == "table" and frame or nil
+end
+
+-- The frames dressed: the party's too while /serene party is on.
+local function Names()
+	if not ns.On("party") then return FRAMES end
+	local names = {}
+	for _, list in ipairs({ FRAMES, PARTY }) do
+		for _, name in ipairs(list) do names[#names + 1] = name end
+	end
+	return names
 end
 
 local function HealthBar(frame)
@@ -222,6 +269,9 @@ local function PowerColor(unit)
 	return POWER.MANA
 end
 
+-- (the same colours on the raid's tiles: Party.lua; there with the cards off too)
+ns.UnitHealthColor, ns.UnitPowerColor = HealthColor, PowerColor
+
 -- The bars -----------------------------------------------------------------------------------------------------------
 
 -- The art's mask off the fill (its slanted, rounded ends), squared.
@@ -237,6 +287,7 @@ end
 
 local Paint -- (below)
 local FitDragon -- (below)
+local PartyWidth, PlaceParty, Number, Edge -- (below: the party's cards)
 
 -- The fill itself: the game also sets its art on the fill directly, not through the bar (the target's, on every new
 -- target: its atlas back, gradient and all, while Serene's colour, unchanged, is never painted again). Serene's again.
@@ -340,7 +391,8 @@ end
 -- What the game draws around the level (a badge, a disc and its ring): small textures under the level's middle.
 -- (the game's icons that matter, kept whatever their place: leader, PvP, rest, combat, raid mark, role...)
 local KEEP = { "Icon", "PVP", "Pvp", "Prestige", "Leader", "Guide", "Role", "Rest", "Attack", "Raid", "Quest",
-	"Threat", "Group", "Selection", "Highlight", "HighLevel", "Skull", "Aura", "Buff", "Debuff", "Spell", "Cast" }
+	"Threat", "Group", "Selection", "Highlight", "HighLevel", "Skull", "Aura", "Buff", "Debuff", "Spell", "Cast",
+	"Disconnect", "NotPresent", "Ready", "Resurrect" }
 
 local function KeyOf(region)
 	return Clean(Safe(region.GetParentKey, region)) or Clean(Safe(region.GetName, region)) or ""
@@ -633,6 +685,103 @@ local function Carve(d, portrait, size, px)
 	end
 end
 
+-- A party card's bars, how long (Serene's setting: Edit Mode only scales the cards).
+function PartyWidth()
+	return math.max(70, math.min(200, tonumber(ns.db.partyWidth) or 110))
+end
+
+-- A party card's icons and its one number, placed once its bars and portrait are: the leader's crown (or the
+-- guide's) on the portrait's rim, up on its outer side; the role's icon at the end of the name's row; the game's
+-- "not here" sign (another phase, another instance) on the portrait; the number inside the bar's end. And the
+-- card's click reaching as far as its glass (out of a fight: the frame is the game's secure button).
+function PlaceParty(d, portrait)
+	local size = portrait and d.size
+	local outer = d.side == "right" and 1 or -1
+	for _, icon in ipairs(d.leaders) do
+		if size then
+			local r = size / 2 * 0.7071
+			local s = math.max(8, math.floor(size * LEADER + 0.5))
+			Place(icon, { "CENTER", portrait, "CENTER", outer * r, r })
+			Size(icon, s, s)
+		else
+			Place(icon, { "BOTTOMLEFT", d.health, "TOPLEFT", 0, d.top + d.e })
+		end
+	end
+	if d.role then
+		Place(d.role, { "BOTTOMRIGHT", d.health, "TOPRIGHT", -1, NAME_GAP })
+		Size(d.role, PARTY_ROLE, PARTY_ROLE)
+		pcall(d.role.SetAlpha, d.role, 0.75)
+	end
+	if d.absent then
+		local s = size and math.floor(size * 0.6 + 0.5) or 18
+		Place(d.absent, { "CENTER", portrait or d.health, "CENTER", 0, 0 })
+		Size(d.absent, s, s)
+	end
+	local level = Clean(Safe(d.health.GetFrameLevel, d.health)) or 2
+	pcall(d.words.SetFrameLevel, d.words, level + 3)
+	d.number:ClearAllPoints()
+	d.number:SetPoint("RIGHT", d.health, "RIGHT", -3, 0)
+	if not InCombatLockdown() then
+		local right, reach = Clean(Safe(d.frame.GetRight, d.frame)), Clean(Safe(d.box.GetRight, d.box))
+		if right and reach then pcall(d.frame.SetHitRectInsets, d.frame, 0, math.min(0, right - reach), 0, 0) end
+	end
+end
+
+-- The number of thousands, short: 1.4k, 12k, 1.2m.
+local function Short(n)
+	if n >= 1e6 then return ("%.1fm"):format(n / 1e6) end
+	if n >= 1e4 then return ("%dk"):format(math.floor(n / 1e3 + 0.5)) end
+	if n >= 1e3 then return ("%.1fk"):format(n / 1e3) end
+	return ("%d"):format(n)
+end
+
+-- A party card's one number: the health in percent, or what is missing, or none (partyText); nothing at full health.
+-- Dead or offline it says so. Where the health is secret (in some fights), the game formats it unread, and then
+-- whether it is full can't be known: the number shows.
+function Number(d)
+	local text = d.number
+	if not text then return end
+	local mode = ns.db.partyText
+	local unit = UnitOf(d.frame, d.health)
+	if mode == "none" or not unit or not Clean(Safe(UnitExists, unit)) then return text:SetText("") end
+	if Clean(Safe(UnitIsConnected, unit)) == false then return text:SetText(_G.PLAYER_OFFLINE or "Offline") end
+	if Clean(Safe(UnitIsDeadOrGhost, unit)) then return text:SetText(_G.DEAD or "Dead") end
+	local hp, most = Clean(Safe(UnitHealth, unit)), Clean(Safe(UnitHealthMax, unit))
+	if type(hp) == "number" and type(most) == "number" and most > 0 then
+		if hp >= most then return text:SetText("") end
+		if mode == "lost" then return text:SetText("-" .. Short(most - hp)) end
+		return text:SetFormattedText("%d%%", math.ceil(100 * hp / most))
+	end
+	local shown
+	if mode == "lost" then
+		shown = type(_G.UnitHealthMissing) == "function" and type(_G.AbbreviateNumbers) == "function"
+			and pcall(function() text:SetFormattedText("-%s", _G.AbbreviateNumbers(_G.UnitHealthMissing(unit))) end)
+	else
+		local curve = _G.CurveConstants and _G.CurveConstants.ScaleTo100
+		shown = curve and type(_G.UnitHealthPercent) == "function"
+			and pcall(function() text:SetFormattedText("%d%%", _G.UnitHealthPercent(unit, false, curve)) end)
+	end
+	if not shown then text:SetText("") end
+end
+
+-- A party card's edge: bright gold on the member you target, soft red on one a mob is after, the soft gold otherwise
+-- (its hairline and the portrait's rim, as one).
+function Edge(d, unit)
+	local color = ns.LINE
+	if unit and Clean(Safe(UnitIsUnit, unit, "target")) then
+		color = TARGETED
+	elseif unit then
+		local threat = Clean(Safe(UnitThreatSituation, unit))
+		if type(threat) == "number" and threat >= 2 then color = THREAT end
+	end
+	if d.edgeColor == color then return end
+	d.edgeColor = color
+	for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+		d.box.lines[side]:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+	end
+	if d.ring then d.ring:SetVertexColor(color[1], color[2], color[3], color[4] or 1) end
+end
+
 local function Layout(d)
 	local health = d.health
 	local hx = Clean(Safe(health.GetCenter, health))
@@ -678,6 +827,13 @@ local function Layout(d)
 	local row = RowHeight(d)
 	local top = row + nameGap -- (the name row above the bars)
 	local compactBars = d.compact and PlaceCompact(d, pd, lined, e, px, portrait, top)
+	if d.party then
+		-- (one longer bar of health, the power a line under it: the length Serene's setting, the height the game's
+		-- two bars together)
+		Size(health, PartyWidth(), PARTY_HEALTH)
+		if d.power then Size(d.power, nil, PARTY_POWER) end
+		d.barGap = 1
+	end
 	-- The power bar exactly under the health bar, as wide (the game draws the target's a little longer, to the left).
 	if d.power then
 		Place(d.power, { "TOPLEFT", health, "BOTTOMLEFT", 0, -d.barGap }, { "TOPRIGHT", health, "BOTTOMRIGHT", 0, -d.barGap })
@@ -691,7 +847,7 @@ local function Layout(d)
 	end
 	if d.nameText then
 		local right = d.levelText and { "BOTTOMRIGHT", d.levelText, "BOTTOMLEFT", d.mark and -12 or -4, 0 }
-			or { "BOTTOMRIGHT", health, "TOPRIGHT", -1, nameGap }
+			or { "BOTTOMRIGHT", health, "TOPRIGHT", d.party and -(PARTY_ROLE + 3) or -1, nameGap }
 		Place(d.nameText, { "BOTTOMLEFT", health, "TOPLEFT", 1, nameGap }, right)
 		pcall(d.nameText.SetJustifyH, d.nameText, "LEFT")
 		pcall(d.nameText.SetWordWrap, d.nameText, false)
@@ -846,6 +1002,7 @@ local function Layout(d)
 	end
 	local owner = d.compact and pd or d
 	if owner.cast then pcall(LayoutCast, owner) end
+	if d.party then PlaceParty(d, portrait) end
 	if blocked then d.later = true end
 end
 
@@ -1039,6 +1196,10 @@ local function Colour(d)
 		end
 	end
 	if d.dirty or d.below ~= (Shown(d.power) and d.power or d.health) then Layout(d) end
+	if d.party then
+		Number(d)
+		Edge(d, unit)
+	end
 	-- (the game may put its own mask back: Serene's disc again)
 	if d.portrait and ns.On("unitPortraits") then Round(d) end
 	PaintMark(d)
@@ -1050,9 +1211,12 @@ local function Dress(frame, name)
 	local health = HealthBar(frame)
 	if not IsRegion(health) or not health.SetStatusBarTexture then return end
 	local d = { frame = frame, name = name, health = health, power = PowerBar(frame), art = {}, portraits = {},
-		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil }
+		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil, party = IN_PARTY[name] }
 	if d.power and not d.power.SetStatusBarTexture then d.power = nil end
 	for _, region in ipairs(Each(frame, ART)) do d.art[#d.art + 1] = region end
+	if d.party then
+		for _, region in ipairs(Each(frame, PARTY_ART)) do d.art[#d.art + 1] = region end
+	end
 	for _, global in ipairs(OLD_ART) do
 		local region = _G[global]
 		if IsRegion(region) and global:find("^" .. name) then d.art[#d.art + 1] = region end
@@ -1105,9 +1269,27 @@ local function Dress(frame, name)
 	if not IsRegion(d.nameText) then d.nameText = nil end
 	if not IsRegion(d.levelText) then d.levelText = nil end
 	HookBar(health)
-	QuietTexts(health)
-	if d.power then
-		HookBar(d.power)
+	if d.power then HookBar(d.power) end
+	if d.party then
+		-- (the game's numbers on both bars away: Serene's one number instead)
+		for _, bar in ipairs({ health, d.power or false }) do
+			for _, key in ipairs(bar and BAR_TEXTS or {}) do PutAway(rawget(bar, key)) end
+		end
+		d.leaders = Each(frame, { "LeaderIcon", "GuideIcon" })
+		d.role = First(frame, { "RoleIcon" })
+		d.absent = First(frame, { "NotPresentIcon" })
+		d.words = CreateFrame("Frame", nil, frame)
+		d.words:SetAllPoints(frame)
+		d.words:EnableMouse(false)
+		d.number = d.words:CreateFontString(nil, "OVERLAY")
+		local font = d.nameText and Clean((Safe(d.nameText.GetFont, d.nameText))) or "Fonts\\FRIZQT__.TTF"
+		d.number:SetFont(font, PARTY_TEXT, "")
+		d.number:SetJustifyH("RIGHT")
+		d.number:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+		d.number:SetShadowColor(0, 0, 0, 0.9)
+		d.number:SetShadowOffset(1, -1)
+	else
+		QuietTexts(health)
 		QuietTexts(d.power)
 	end
 	Quiet(d.nameText)
@@ -1219,8 +1401,8 @@ local function Dress(frame, name)
 end
 
 local function DressAll()
-	for _, name in ipairs(FRAMES) do
-		local frame = _G[name]
+	for _, name in ipairs(Names()) do
+		local frame = Find(name)
 		if type(frame) == "table" and not dressed[frame] then
 			local ok, problem = pcall(Dress, frame, name)
 			if not ok then ns.Print("|cffff6060units (" .. name .. "): " .. tostring(problem) .. "|r") end
@@ -1259,12 +1441,12 @@ local function Init()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_PET",
 		"UNIT_FACTION", "UNIT_DISPLAYPOWER", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "UNIT_CLASSIFICATION_CHANGED",
-		"UNIT_PORTRAIT_UPDATE", "ADDON_LOADED", "PLAYER_REGEN_ENABLED" }) do
+		"UNIT_PORTRAIT_UPDATE", "ADDON_LOADED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", function(_, event)
-		-- (a frame that comes later, with another of the game's addons or a new world: dressed then)
-		if event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" then DressAll() end
+		-- (a frame that comes later, with another of the game's addons, a new world or a party member: dressed then)
+		if event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" then DressAll() end
 		if event == "PLAYER_REGEN_ENABLED" then
 			-- (the target's target's frame, waiting for the fight to end: placed now)
 			for _, d in pairs(dressed) do
@@ -1279,6 +1461,20 @@ local function Init()
 		end
 		ColourAll()
 	end)
+	-- (a party member's health, connection or threat: their card's number and edge at once, not at the next look)
+	local party = CreateFrame("Frame")
+	for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_THREAT_SITUATION_UPDATE" }) do
+		pcall(party.RegisterEvent, party, event)
+	end
+	party:SetScript("OnEvent", function(_, _, unit)
+		if type(unit) ~= "string" or not unit:find("^party%d") then return end
+		for _, d in pairs(dressed) do
+			if d.party and UnitOf(d.frame, d.health) == unit then
+				pcall(Number, d)
+				pcall(Edge, d, unit)
+			end
+		end
+	end)
 	-- (tapped by someone else, dead, a target's target changed: a quiet look four times a second)
 	local since = 0
 	events:SetScript("OnUpdate", function(_, elapsed)
@@ -1292,8 +1488,8 @@ end
 -- /serene debug: each frame, what was found in it.
 function ns.UnitsDebug()
 	local list = {}
-	for _, name in ipairs(FRAMES) do
-		local frame = _G[name]
+	for _, name in ipairs(Names()) do
+		local frame = Find(name)
 		local d = type(frame) == "table" and dressed[frame]
 		if not frame then
 			list[#list + 1] = name .. " |cff8f8f8f(not in this game)|r"
@@ -1355,11 +1551,27 @@ local function Describe(region)
 		away[region] and " (put away)" or "", drawn, what, anchor)
 end
 
-function ns.UnitsDump(which)
-	local frame = _G[which or "PlayerFrame"]
-	for _, name in ipairs(FRAMES) do
-		if which and name:lower() == which:lower() then frame = _G[name] end
+-- A frame by its name or path in any case (/serene lowers what is typed): looked up as typed, else key by key.
+local function FindTyped(typed)
+	local frame = Find(typed)
+	if frame then return frame end
+	for part in typed:gmatch("[^%.]+") do
+		local from, found = frame or _G, nil
+		for key, value in pairs(from) do
+			if type(key) == "string" and key:lower() == part:lower() and type(value) == "table" then
+				found = value
+				break
+			end
+		end
+		if not found then return nil end
+		frame = found
 	end
+	return frame
+end
+
+-- (any frame by its name or path: a party member's card, PartyFrame.MemberFrame1, or a raid tile, CompactRaidFrame1)
+function ns.UnitsDump(which)
+	local frame = FindTyped(which or "PlayerFrame")
 	if type(frame) ~= "table" then return ns.Print("units: no such frame") end
 	local lines = {}
 	local function Line(text) lines[#lines + 1] = text end
@@ -1410,5 +1622,7 @@ function ns.UnitsDump(which)
 	for index = 1, math.min(#lines, 40) do ns.Print(lines[index]) end
 	ns.Print(("units: %d lines kept in the saved variables (a /reload writes them)"):format(#lines))
 end
+
+ns.UnitsCards = function() return dressed end -- (tests)
 
 table.insert(ns.modules, { init = Init, refresh = Refresh })
