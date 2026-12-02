@@ -1,6 +1,6 @@
 # Unit frames, cast bar, swing timer, regen and experience
 
-Five files restyle frames the game already has: `Units.lua`, `CastBar.lua`, `Swing.lua`, `Regen.lua` and `Experience.lua`. None of them builds a replacement. Edit Mode still places and sizes the frames, clicks and menus still work, and the game still fills the bars and decides when they show. Serene changes the art, the colours and the positions of the frames' own child regions. The general techniques they rely on (putting art away without `Hide()`, the `holding` flag, permanent hooks) are explained in [architecture.md](architecture.md).
+Six files restyle frames the game already has: `Units.lua`, `Party.lua`, `CastBar.lua`, `Swing.lua`, `Regen.lua` and `Experience.lua`. None of them builds a replacement. Edit Mode still places and sizes the frames, clicks and menus still work, and the game still fills the bars and decides when they show. Serene changes the art, the colours and the positions of the frames' own child regions. The general techniques they rely on (putting art away without `Hide()`, the `holding` flag, permanent hooks) are explained in [architecture.md](architecture.md).
 
 Health, power and cast numbers can be secret in combat, and these files never read them. The game fills its own bars; Serene only picks colours, and those come from who the unit is (class, reaction, tapped, dead), read through `Clean(Safe(...))`.
 
@@ -50,16 +50,54 @@ The target of target is a secure unit frame, so it can only be moved out of comb
 
 `FindEmblems` finds the PvP crest by texture name (pvp, alliance, horde, prestige, honorsystem) and runs twice after a unit change, because the game sets the crest a moment later. `PlaceEmblems` pins it to the portrait's rim at 45 degrees; left alone, it would stay where the game's larger portrait used to be.
 
+### The party's cards
+
+With `party` on as well, the party's portrait frames are dressed like the others: the frames Edit Mode shows when "Use Raid-Style Party Frames" is off. The game makes them from a pool, so they have no global names; `Find` reaches them by their path, `PartyFrame.MemberFrame1` to `MemberFrame4` (`PARTY`), and `Names()` adds them to `FRAMES` while `party` is on. Their parts sit under keys the other frames don't use: the health bar inside `HealthBarContainer`, the status glow inside `PartyMemberOverlay` (both walked into through `HOLDERS`), and the ring art under the plain keys in `PARTY_ART` (`Texture`, `VehicleTexture`, `Status`), which are looked for on the party's frames only. They have no level, so the name has the row to itself (short of the role's icon at its end). `GROUP_ROSTER_UPDATE` dresses a frame the pool makes later.
+
+They speak the raid tiles' language rather than the target's (`d.party` in `Layout`, then `PlaceParty`):
+
+- The game's two bars (10 and 7 high) become one bar of health, `PARTY_HEALTH` (14) high, and a power line of `PARTY_POWER` (3) under it, a pixel apart, so health and power never read as two equal bars, even when their colours are alike (a rogue's yellow and energy's). The game places the health bar by one corner and a size, so its length is Serene's: `partyWidth` (70 to 200; Edit Mode only scales the cards). The frame is the game's secure button, 120 wide, so its click is widened to the glass's end with `SetHitRectInsets`, out of a fight.
+- One number of Serene's (`Number`) inside the bar's end replaces the game's (`BAR_TEXTS` put away on both bars): with `partyText` the health in percent or what is missing (`Short`: 1.5k, 12k), nothing at full health, and the words for dead or offline. Where the health is secret, the game formats it unread: `UnitHealthPercent` with `CurveConstants.ScaleTo100`, or `AbbreviateNumbers(UnitHealthMissing(unit))`; whether it is full can't be known then, so the number shows. It is written on every look and at once on `UNIT_HEALTH`, `UNIT_MAXHEALTH` and `UNIT_CONNECTION` for a party unit.
+- `Edge` colours the hairline and the portrait's rim as one: `TARGETED` on the member you target, `THREAT` on one a mob is after (`UnitThreatSituation` 2 or more, also on `UNIT_THREAT_SITUATION_UPDATE`), the soft gold otherwise.
+- The leader's crown (or the guide's) sits on the portrait's rim, up on its outer side (`LEADER`, 0.36 of the portrait); the role's icon at the end of the name's row, a little faint; the game's "not here" sign (`NotPresentIcon`: another phase or instance, kept because it matters) on the portrait. Their auras, and the buffs of yours they lack, are PartyAuras.lua's (see [auras.md](auras.md)); the game's own debuffs under them are silenced there. A member's pet keeps the game's look.
+
 ### Settings and exports
 
 | Setting | Effect |
 |---|---|
 | `units` | the whole file (reload) |
+| `party` | the party's cards here, and the tiles in Party.lua (reload) |
+| `partyText` | a party card's number: `"percent"`, `"lost"` or `"none"` |
+| `partyWidth` | a party card's bars, how long |
 | `unitPortraits` | portraits on or off |
 | `unitElite` | the elite and rare dragon |
 | `unitBorder` | `"line"` or `"none"`; CastBar reads it too |
 
-`ns.PlayerPowerBar()` and `ns.PlayerPortrait()` give Regen the player's power bar (even with `units` off) and portrait (nil unless dressed with portraits on). Units.lua hands each card's record, `d`, to `ns.UnitHeals.Dress` and, for target and focus, to `ns.DressUnitCast`, and works out where the cast bar's row goes under the card (`LayoutCast`: beside the target of target when that's shown) before `ns.LayoutUnitCast` draws it there. `ns.UnitsDump(frame)` backs `/serene debug units <frame>`: it writes every region and child of a frame, with size, position, alpha, art and anchor, into `SereneDB.unitsDump`, which you read from the SavedVariables file after a `/reload`. The badge and crest detection are heuristics, and `d.measured` and `d.healthAt` are taken once, so a client update that renames atlases or moves parts can break them without an error.
+`ns.UnitHealthColor` and `ns.UnitPowerColor` are the colours of the cards, defined at load, for Party.lua's tiles. `ns.PlayerPowerBar()` and `ns.PlayerPortrait()` give Regen the player's power bar (even with `units` off) and portrait (nil unless dressed with portraits on). Units.lua hands each card's record, `d`, to `ns.UnitHeals.Dress` and, for target and focus, to `ns.DressUnitCast`, and works out where the cast bar's row goes under the card (`LayoutCast`: beside the target of target when that's shown) before `ns.LayoutUnitCast` draws it there. `ns.UnitsDump(frame)` backs `/serene debug units <frame>`: it writes every region and child of a frame (any frame, by its name or a path such as `PartyFrame.MemberFrame1`, in any case, since `/serene` lowers what is typed), with size, position, alpha, art and anchor, into `SereneDB.unitsDump`, which you read from the SavedVariables file after a `/reload`. The badge and crest detection are heuristics, and `d.measured` and `d.healthAt` are taken once, so a client update that renames atlases or moves parts can break them without an error.
+
+## Party.lua
+
+Party.lua restyles the game's raid-style frames: Edit Mode's raid frames, and its party frames when "Use Raid-Style Party Frames" is on. Each member's frame (a CompactUnitFrame, see [forever-client.md](forever-client.md#the-games-frames)) becomes a tile: its own piece of glass in a 1px hairline of soft gold, the health bar flat in the member's quieter class colour, power as a 3px line under it, the name in warm white and the words in the middle muted. The hairline turns bright gold on the tile you target and soft red on a member a mob is after. The groups' ornate borders go away and their titles turn quiet. Edit Mode keeps placing, sizing and sorting the frames, and its debuff and buff sizes size Serene's icons on them; the game keeps filling them and fading a member who is out of range. With Serene's auras on, PartyAuras.lua also moves the tile's name in to the debuffs' margin and centres its health text above the icons (see [auras.md](auras.md)).
+
+### How it runs
+
+`Init` returns unless `party` is on. The tiles are created by the game as the group changes, so nothing is dressed by a fixed list alone. `Init` post-hooks `DefaultCompactUnitFrameSetup` and `DefaultCompactMiniFrameSetup`, which the game runs on each tile when it sets it up and again on every full update, so a new tile is dressed and a known one is laid out again straight after the game. The setup functions are only used for the raid-style frames (nameplates have their own), so nothing else gets dressed. `DressAll` also looks the tiles up by the names the game gives them (`CompactPartyFrameMemberN`, `CompactPartyFramePetN`, `CompactRaidGroupNMemberM`, and `CompactRaidFrameN` while it finds them), at login and on the next frame after `GROUP_ROSTER_UPDATE`.
+
+The game's colour, name and highlight updates are shared with the nameplates, so the hooks on `CompactUnitFrame_UpdateHealthColor`, `_UpdatePowerColor`, `_UpdateName`, `_UpdateStatusText`, `_UpdateSelectionHighlight` and `_UpdateAggroHighlight` only act on a frame in `dressed`. The frame a hook receives may be secret ([forever-client.md](forever-client.md#what-is-secret-in-combat)), so `TileOf` checks before using it as a key.
+
+### A tile
+
+The tiles are secure unit buttons, so Serene keeps their state in its own table, `dressed`, rather than on the frame ([architecture.md](architecture.md#state-on-game-frames-and-secure-actions)). `Dress` puts the game's background, its aggro glow and its target frame away with `PutAway` (alpha 0, held there by hooks), and the power bar's background too. It draws the glass as a texture on the tile itself, in the lowest BACKGROUND sublayer, because a child frame of Serene's would sit above the bars, which share the tile's frame level. The hairline is `ns.Hairline` on the tile. The bars are painted like the cards' (`HookBar`, `HookFill`): flat, in the colour Serene keeps for each bar in `colorOf`, and painted again whenever the game sets its own colour or fill. Colours come from `ns.UnitHealthColor` and `ns.UnitPowerColor` (Units.lua); a member who is offline is grey, but only when `UnitIsConnected` says so readably.
+
+Whether a mob is after a member is the game's decision: its aggro glow is still shown and hidden by the game, only held at alpha 0, so `Edge` reads its `IsShown` (a secret answer counts as no aggro). `PLAYER_TARGET_CHANGED` re-checks every tile's edge.
+
+`Layout` hangs the health bar inside the hairline, two pixels in, and the power bar under it with a pixel between, as wide. Without a power bar (Edit Mode's power bar setting, or a role without one) the health reaches the bottom. Where the health starts above the tile's edge is kept in `t.floor`, and whether a power line is under it in `t.powered` (`ns.PartyFloor(tile)` gives both), and every layout ends with `ns.PartyAurasPlace(tile)`, so the auras' lower row stands on the health, never on the power line.
+
+### In a fight
+
+Creating textures on a secure frame waits for the end of a fight. A tile the game sets up in a fight is noted in `waiting` and keeps the game's look until `PLAYER_REGEN_ENABLED`, when `DressAll` runs on the next frame. Moving a tile's bars is allowed in a fight unless the bar reports `IsProtected`; `Movable` checks that, as in Units.lua.
+
+`ns.PartyDebug` prints how many tiles are dressed, how many show power, the groups restyled and the tiles waiting for a fight to end. The setting is `party` (reload).
 
 ## UnitHeals.lua
 

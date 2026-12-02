@@ -556,6 +556,13 @@ local function LearnDispels()
 	return table.concat(before, ",") ~= table.concat(after, ",")
 end
 
+-- What you can remove, for the party's and the raid's debuffs too (PartyAuras.lua): learned now when this frame is
+-- off, as it isn't learning then.
+function ns.AuraCanRemove()
+	if not active then LearnDispels() end
+	return canRemove
+end
+
 -- (out of a fight your buffs can be read: each short one's spell remembered, so the small row leaves it out)
 local function LearnShort()
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex

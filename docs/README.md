@@ -14,8 +14,8 @@ After that, read the page for the area you're working on:
 |---|---|
 | [chat.md](chat.md) | Chat, ChatLoot, ChatLines, ChatCard, ChatShell |
 | [tooltips-toasts.md](tooltips-toasts.md) | Tooltip, Toasts |
-| [units.md](units.md) | Units, UnitHeals, CastBar, Swing, Regen, Experience |
-| [auras.md](auras.md) | Auras, AuraFrame, UnitAuras |
+| [units.md](units.md) | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience |
+| [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse |
 | [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
@@ -34,6 +34,7 @@ The design notes are also at the top of `Core.lua`, and each file's header descr
 | glass | The dark, slightly see-through backdrop (`ns.INK`) Serene draws behind things in place of the game's borders. |
 | hairline | A 1px line, usually in soft gold (`ns.LINE`), around a piece of glass (`ns.Hairline`). |
 | card | A unit frame as Serene draws it: portrait and bars on one piece of glass. Also the player card shown in chat and tooltips. |
+| tile | One member's frame in the game's raid-style frames (raid frames, and party frames in the raid style), as Party.lua draws it: flat bars on its own piece of glass in a hairline. |
 | band | A strip of glass across the top of the screen: the top bar (TopBar.lua) and the menu band of words under it (MenuBar.lua). |
 | compass | The minimap as Serene draws it, with its ring, letters and degree ticks. |
 | fade, rest | Fading a part of the interface away when it isn't needed. A faded part rests at the opacity set by `rest` (0 by default). |
@@ -41,7 +42,7 @@ The design notes are also at the top of `Core.lua`, and each file's header descr
 | peek | Holding the Peek key, which shows the whole interface for as long as it's held (`Serene_Peek`). |
 | hint | A gold glow on an action button worth pressing now, such as food when you're not Well Fed or a missing class buff (Hints.lua). |
 | tiers | AuraFrame's split of your buffs: short ones at full size, long steady ones in a small row. |
-| ghost buffs | Your class's buffs that you're missing, shown greyed out in AuraFrame; clicking one casts it. |
+| ghost buffs | Your class's buffs that you're missing, shown greyed out in AuraFrame; clicking one casts it. On the party's and the raid's frames, the ones you give that a member lacks (PartyAuras). |
 | world shelf | AuraFrame's own row for world buffs. |
 
 ## Files
@@ -79,12 +80,14 @@ Modules initialise in TOC order, which is the order of this table.
 | `Toasts.lua` | Restyles the recipe and achievement toasts and lets you move them. |
 | `Fade.lua` | Fades groups of frames to the rest opacity and brings them back when they're needed. |
 | `Swing.lua` | Restyles the client's built-in swing timer as thin lines of glass. |
-| `Units.lua` | Restyles the player, pet, target, focus and target-of-target frames as cards. |
+| `Units.lua` | Restyles the player, pet, target, focus and target-of-target frames as cards, and the party's portrait frames. |
 | `UnitHeals.lua` | Flattens the heal prediction on the cards' health bars, mirrors it with the target's, and marks an overheal. |
 | `CastBar.lua` | Restyles your cast bar as a slim line on glass, and the target's and focus's as lines under their cards. |
 | `Auras.lua` | Restyles the game's aura buttons (nameplates, and yours when `auraFrame` is `"game"`) and holds the aura look shared by the other aura files. |
 | `UnitAuras.lua` | Draws the target's and focus's auras on Serene's own AuraContainers. |
 | `AuraFrame.lua` | Draws your buffs and debuffs on Serene's own AuraContainers, with tiers, ghost buffs and the world shelf. |
+| `PartyAuras.lua` | Draws the party's and the raid's auras on Serene's own AuraContainers, on each card and tile. |
+| `Party.lua` | Restyles the game's raid-style frames as tiles of glass. |
 | `Regen.lua` | Draws the five-second rule as a gold line under your mana bar. |
 | `TopBar.lua` | Draws the band at the top: zone, experience, money, bags, durability, performance and the clock. |
 | `Tracker.lua` | Hides the quest tracker and brings it back with a key. |

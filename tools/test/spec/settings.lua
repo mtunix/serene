@@ -133,7 +133,11 @@ end
 
 local function Default(path)
 	local first, rest = path:match("^([%w_]+)%.([%w_]+)$")
-	if first then return type(ns.DEFAULTS[first]) == "table" and ns.DEFAULTS[first][rest] or nil end
+	if first then
+		-- (a nested default may be false: the fade switch of a group that is off at first)
+		if type(ns.DEFAULTS[first]) ~= "table" then return nil end
+		return ns.DEFAULTS[first][rest]
+	end
 	return ns.DEFAULTS[path]
 end
 

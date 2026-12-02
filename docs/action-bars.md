@@ -91,7 +91,7 @@ A class buff or weapon enchant that's still up but has less than `hintBuffSoonAt
 
 The glow itself is `Media/Glow` in its own frame on the button, pulsing through an AnimationGroup (bouncing between full and 0.45 over 1.1 seconds). `hintReveal` decides what a glow brings back through Fade: nothing, the button alone (it ignores its parent's alpha), its whole bar, or every bar (`ns.HintRevealBars`). Faint glows reveal nothing.
 
-`ns.MissingClassBuffs()` gives AuraFrame its ghost buffs; it returns nil when it can't tell, and AuraFrame keeps its previous list.
+`ns.MissingClassBuffs()` gives AuraFrame its ghost buffs; it returns nil when it can't tell, and AuraFrame keeps its previous list. `ns.MissingGroupBuffs(unit)` gives PartyAuras the same for a party member, from the groups marked `others` in `CLASS_BUFFS` (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, a blessing); those marked `mana` are only for members whose power is mana. It reads the member's buffs through the same `BuffNames`, and returns nothing for a member who is dead, offline or out of sight, or while you are mounted, dead or on a taxi.
 
 ## Ready.lua
 

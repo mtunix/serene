@@ -26,7 +26,7 @@ local Header, Toggle, Choice, Slider, Note = kit.Header, kit.Toggle, kit.Choice,
 -- Settings a module only reads at login: changed here, the setup ends with a reload. (Settings.lua marks the same
 -- ones "reload"; spec/setup.lua holds the two lists together.)
 local RELOAD = { "chat", "minimap", "menuBar", "actionBars", "units", "castBar", "auras", "auraUnits", "auraPlates",
-	"auraFrame", "bags", "toast" }
+	"auraFrame", "bags", "toast", "party", "partyAuras" }
 
 -- The presets: what each sets, the rest of the keys any of them touches going back to Serene's defaults (so picking
 -- one after another never leaves a mix). Settings no preset names are left as they are.
@@ -39,7 +39,7 @@ local PRESETS = {
 		values = { fade = false, idle = false, tracker = false } },
 	{ key = "light", name = "A light touch",
 		text = "The game's own bars, unit frames, buffs and bags. Serene calms the chat, the tooltips and the map.",
-		values = { fade = false, idle = false, tracker = false, actionBars = false, units = false, castBar = false,
+		values = { fade = false, idle = false, tracker = false, actionBars = false, units = false, party = false, castBar = false,
 			auras = false, menuBar = false, bags = false, merchant = false, swing = false, toast = false, top = false,
 			barReady = false, hints = false } },
 }
@@ -76,6 +76,16 @@ local NEWS = {
 		Toggle(c, "A channel's ticks", "castTicks", { depends = on })
 		Toggle(c, "A soft flash as it ends", "castFlash", { depends = on })
 		Toggle(c, "In softly, away slowly", "castFade", { note = "no shake", depends = on })
+	end },
+	{ "1.2.0", "Party and raid frames", function(c)
+		Toggle(c, "Serene's party and raid frames", "party", { note = "reload", reload = true })
+		Toggle(c, "Their auras", "partyAuras", { note = "Serene's; reload", reload = true, depends = { "party" } })
+		Toggle(c, "What they lack of yours", "partyGhosts", { note = "faint; click: cast",
+			depends = { "party", "partyAuras" } })
+		Choice(c, "Party cards' number", "partyText",
+			{ { "percent", "Percent" }, { "lost", "Health lost" }, { "none", "None" } }, { depends = { "units", "party" } })
+		Toggle(c, "Fade them when calm", "groups.party", { note = "in a fight, hurt, ready check",
+			depends = { "fade", "party" } })
 	end },
 }
 

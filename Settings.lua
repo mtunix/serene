@@ -360,6 +360,8 @@ local PAGES = {
 		Toggle(left, "Buffs and debuffs", "groups.buffs", { depends = { "fade" } })
 		Toggle(left, "Menu, bags and experience", "groups.menu", { depends = { "fade" } })
 		Toggle(left, "Compass", "groups.minimap", { depends = { "fade" } })
+		Toggle(left, "Party and raid frames", "groups.party", { note = "in a fight, hurt, ready check",
+			depends = { "fade" } })
 		Slider(left, "Faded parts stay visible", "rest", 0, 100, 5, function(v) return ("%d%%"):format(v) end,
 			{ depends = { "fade" } })
 		Toggle(left, "Experience gained: its bar, lit", "xpGain", { note = "the new part" })
@@ -537,6 +539,19 @@ local PAGES = {
 			{ depends = { "units" } })
 		Toggle(left, "Mana regeneration timer", "manaRegen", { note = "five seconds, in gold" })
 		Note(left, "You, pet, target, focus.  Where they sit: Edit Mode.", { depends = { "units" } })
+
+		Header(left, "Party and raid")
+		Toggle(left, "Serene's party and raid frames", "party", { note = "reload", reload = true })
+		Toggle(left, "Their auras", "partyAuras", { note = "Serene's; reload", reload = true, depends = { "party" } })
+		Toggle(left, "What they lack of yours", "partyGhosts", { note = "faint; click: cast",
+			depends = { "party", "partyAuras" } })
+		Toggle(left, "A second row when full", "partyAuraWrap", { note = "off: as many as fit",
+			depends = { "party", "partyAuras" } })
+		Choice(left, "Party cards' number", "partyText",
+			{ { "percent", "Percent" }, { "lost", "Health lost" }, { "none", "None" } }, { depends = { "units", "party" } })
+		Slider(left, "Party cards' length", "partyWidth", 70, 200, 5, function(v) return ("%d"):format(v) end,
+			{ depends = { "units", "party" } })
+		Note(left, "Portraits or raid-style, size, power bars, icon sizes: Edit Mode.", { depends = { "party" } })
 
 		Header(right, "Cast bar")
 		Toggle(right, "Your cast bar made calm", "castBar", { note = "reload", reload = true })

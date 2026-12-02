@@ -52,6 +52,7 @@ The specs:
 | `chat*.lua`, `items.lua`, `bags.lua`, `vendor.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, the merchant and full stacks (Merchant.lua), and the tooltips |
 | `actions*.lua`, `bars_*.lua`, `fade.lua`, `modes.lua`, `hints.lua` | The action button model, the bar modules, fading, rest mode, hints |
 | `swing.lua`, `aura_frame.lua` | The swing timer's lines through swings and speed changes; Serene's buff frame: its groups and filters, short buffs learned, the missing buffs' place beside the top row |
+| `party.lua` | The raid-style tiles as Party.lua dresses them (art away, colours, the hairline for your target and for aggro, the bars inside it, a tile made in a fight waiting for its end), their auras (groups, filters, place, following a new member, clicks through, the game's icons away), a party member's card, and secret fights |
 | `cast_bar.lua`, `units.lua` | Your cast bar's look, colours, sizes and words, its time, lag and ticks, its flash and fade, with its numbers secret; a target card as Units dresses it: its colours, art away, portrait side and fill direction, PvP crest, mirrored heal prediction, the target of target held until a fight ends, its cast bar in its row and the overheal mark |
 | `setup.lua` | The setup: when it opens (first login, an update, never again once seen), the presets, the reload at its end, and its lists agreeing with the panel and the TOC |
 | `top_bar.lua` | The money kept per character and the gold tooltip; the room in your bags on the band and on the menu band |
@@ -116,6 +117,8 @@ Most problems on this client only appear in a fight, because of secret values an
 | Auras | buttons dressed (yours, target/focus, plates); the nameplates up and how many of them are forbidden (out of addons' reach) |
 | AuraFrame | Serene's buff frame or why it isn't used; counts per group; missing buffs; known short buffs; what you can dispel |
 | UnitAuras | target/focus containers made, or why not |
+| Party | tiles dressed and how many show power, groups restyled, tiles waiting for a fight to end |
+| PartyAuras | tiles and cards with Serene's auras, the game's aura holders put away, the game's raid-frame icon CVars, the missing buffs shown, the lanes' sizes on one tile and one card (an empty one should be 0 wide), what you can remove, or why not |
 | Bags | shown state, protected buttons, bank tab inventory slots by index and by id |
 | MenuBar | micro buttons with their labels and state |
 | TopBar | geometry, alpha, mouse-over now and after 3 s, Fade's view of it |
@@ -125,7 +128,7 @@ Some words after `debug` produce larger dumps:
 
 | Command | What it does |
 |---|---|
-| `/serene debug units [frame]` | every region and child of a unit frame (size, position, alpha, art, anchor), saved to `SereneDB.unitsDump` |
+| `/serene debug units [frame]` | every region and child of a unit frame (size, position, alpha, art, anchor), saved to `SereneDB.unitsDump`; any frame by its name or path, in any case: `compactraidframe1`, `partyframe.memberframe1` |
 | `/serene debug auras` | the same as AuraFrame's debug line |
 | `/serene debug mouse` | the frames under the mouse with their parents, saved to `probeMouse` |
 | `/serene debug menu` | MenuBar's line only |

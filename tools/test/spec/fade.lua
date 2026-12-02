@@ -4,6 +4,8 @@
 -- bar5 = MultiBarLeft; unit = PlayerFrame, PetFrame; buffs = BuffFrame; debuffs = DebuffFrame; minimap = MinimapCluster.
 
 local ns = wow.load({ "Core.lua", "Fade.lua" })
+-- (the raid's frames: the party group)
+CreateFrame("Frame", "CompactRaidFrameContainer", UIParent)
 
 -- (a quiet player: rage at nothing, full health, nothing targeted)
 wow.player.power, wow.player.powerType = 0, 1
@@ -385,6 +387,30 @@ test("fading in a fight with secret values: no errors, the fighting groups shown
 	eq(MainMenuBar:GetAlpha(), 1)
 	eq(BuffFrame:GetAlpha(), 1)
 	wow.secretFight(false)
+	clean()
+end)
+
+test("the party's and the raid's frames: never faded unless asked", function()
+	Calm()
+	eq(CompactRaidFrameContainer:GetAlpha(), 1)
+	clean()
+end)
+
+test("the party's and the raid's frames, fading: back for a ready check or someone hurt", function()
+	Calm({ groups = { party = true } })
+	eq(CompactRaidFrameContainer:GetAlpha(), 0, "faded when calm")
+	wow.fire("READY_CHECK")
+	Run(0.5)
+	eq(CompactRaidFrameContainer:GetAlpha(), 1, "a ready check")
+	Run(40)
+	eq(CompactRaidFrameContainer:GetAlpha(), 0, "away after it")
+	GetNumGroupMembers = function() return 2 end
+	wow.units.party1 = { name = "Ally", exists = true, player = true, health = 40, healthMax = 100 }
+	Run(0.5)
+	eq(CompactRaidFrameContainer:GetAlpha(), 1, "someone hurt")
+	wow.units.party1.health = wow.secret(40)
+	Run(3)
+	eq(CompactRaidFrameContainer:GetAlpha(), 0, "secret health is not hurt")
 	clean()
 end)
 

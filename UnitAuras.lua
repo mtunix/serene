@@ -54,10 +54,14 @@ end
 
 local function Harmful(kind) return kind ~= "buffs" end
 
+-- How thick a ring is (pixels): a buff's, a debuff's.
+local function RingOf(harmful, look)
+	return (look.ring == "all" or (look.ring == "debuffs" and harmful)) and (look.width or 1) or 0
+end
+
 -- Each kind of icon: how large its picture, how thick its ring (pixels).
 local function Measure(kind, look)
-	local width = (look.ring == "all" or (look.ring == "debuffs" and Harmful(kind))) and (look.width or 1) or 0
-	return kind == "mine" and LARGE or SMALL, width
+	return kind == "mine" and LARGE or SMALL, RingOf(Harmful(kind), look)
 end
 
 local function Element(kind)
@@ -79,10 +83,12 @@ end
 
 -- Each icon --------------------------------------------------------------------------------------------------------------
 
--- An icon laid out for the look chosen (when made, and again when the look changes, out of a fight).
+-- An icon laid out for the look chosen (when made, and again when the look changes, out of a fight). An icon of the
+-- party's or the raid's frames carries its own size and whether it is a debuff (PartyAuras.lua).
 local function Dress(button, p)
 	local look = Style()
 	local size, width = Measure(p.kind, look)
+	if p.size then size, width = p.size, RingOf(p.harmful, look) end
 	local px = ns.Pixel(button)
 	local ring = width * px
 	button:SetSize(size + 2 * ring, size + 2 * ring)
@@ -110,7 +116,9 @@ local function Dress(button, p)
 	p.edge:SetVertexColor(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
 	p.edge:SetShown(look.edge ~= false)
 	-- a debuff's ring in its kind's colour
-	if Harmful(p.kind) and DISPEL_STYLE and button.AddDispelTypeTexture then
+	local harmful = p.harmful
+	if harmful == nil then harmful = Harmful(p.kind) end
+	if harmful and DISPEL_STYLE and button.AddDispelTypeTexture then
 		pcall(button.ClearDispelTypeTextures, button)
 		if width > 0 then
 			pcall(button.AddDispelTypeTexture, button, p.ring, { style = DISPEL_STYLE.PreserveAsset,
@@ -143,10 +151,10 @@ local function Dress(button, p)
 	p.count:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
 end
 
--- An icon the container just made: Serene's parts on it, handed to the game.
-local function Maker(kind)
+-- An icon the container just made: Serene's parts on it, handed to the game. (size, harmful: for others' containers)
+local function Maker(kind, size, harmful)
 	return function(button)
-		local p = { kind = kind }
+		local p = { kind = kind, size = size, harmful = harmful }
 		made[button] = p
 		p.edge = button:CreateTexture(nil, "BACKGROUND", nil, -2)
 		p.ring = button:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -166,6 +174,15 @@ local function Maker(kind)
 		if not ok then problem = problem or ("an icon: " .. tostring(why)) end
 	end
 end
+
+-- (the same icons on the party's and the raid's frames: PartyAuras.lua makes them through this, with their sizes)
+ns.AuraIconMaker = Maker
+
+-- Every icon made through it laid out again for the look (out of a fight: the icons are sized).
+local function DressAll()
+	for button, p in pairs(made) do pcall(Dress, button, p) end
+end
+ns.AuraIconsDress = DressAll -- (PartyAuras.lua: its icons, with the target's and focus's off)
 
 -- The containers ------------------------------------------------------------------------------------------------------
 
@@ -259,7 +276,7 @@ local function Apply()
 		Place(c, _G[UNITS[unit]])
 		for order, g in ipairs(GROUPS) do pcall(c.SetAuraGroupLayout, c, g.key, Layout(g.key, order)) end
 	end
-	for button, p in pairs(made) do pcall(Dress, button, p) end
+	DressAll()
 end
 
 local function Init()
