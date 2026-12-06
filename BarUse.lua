@@ -408,7 +408,7 @@ end
 
 local function Init()
 	if not ns.On("actionBars") then return end
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	-- (per character in barUseBy: barUse itself is the on/off setting, a boolean)
 	if type(ns.db.barUseBy) ~= "table" then ns.db.barUseBy = {} end
 	ns.db.barUseBy[who] = ns.db.barUseBy[who] or {}

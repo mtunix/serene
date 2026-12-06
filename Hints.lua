@@ -242,7 +242,7 @@ end
 -- The spell of a group you used last (kept per character, across sessions).
 local function Memory()
 	if type(ns.db.hintLast) ~= "table" then ns.db.hintLast = {} end
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	ns.db.hintLast[who] = type(ns.db.hintLast[who]) == "table" and ns.db.hintLast[who] or {}
 	return ns.db.hintLast[who]
 end

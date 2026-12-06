@@ -182,7 +182,7 @@ function ns.SupplyPickup(key)
 end
 
 local function Init()
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	ns.db.supplies = ns.db.supplies or {}
 	ns.db.supplies[who] = ns.db.supplies[who] or {}
 	store = ns.db.supplies[who]

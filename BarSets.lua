@@ -364,7 +364,7 @@ function ns.BarSetsLost() return store and Count(store.lost) or 0 end
 -- Wiring ---------------------------------------------------------------------------------------------------------------
 
 local function Init()
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	ns.db.barSetsBy = ns.db.barSetsBy or {}
 	ns.db.barSetsBy[who] = ns.db.barSetsBy[who] or {}
 	store = ns.db.barSetsBy[who]

@@ -898,8 +898,11 @@ local function U(unit)
 	return wow.units[unit]
 end
 function UnitExists(unit) return U(unit) ~= nil end
--- (the realm only for another realm's player, as the game gives it)
-function UnitName(unit) local u = U(unit) if u then return u.name, u.realm ~= wow.player.realm and u.realm or nil end end
+-- (second: Forever's surname, else the realm only for another realm's player, as retail gives it)
+function UnitName(unit)
+	local u = U(unit)
+	if u then return u.name, u.surname or (u.realm ~= wow.player.realm and u.realm or nil) end
+end
 function UnitFullName(unit) local u = U(unit) if u then return u.name, u.realm end end
 function GetUnitName(unit, realm) return (UnitName(unit)) end
 function UnitGUID(unit) local u = U(unit) return u and u.guid end

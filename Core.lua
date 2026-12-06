@@ -386,6 +386,47 @@ function ns.Print(text)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff9ad0c2Serene|r: " .. text)
 end
 
+-- Who you are, for what Serene keeps per character: the realm and your name. (On Forever a character has a surname,
+-- and only the two together are yours: two Lindfords are told apart by it. UnitName gives it second, where retail
+-- gives a realm, and the realm reads "".)
+function ns.Me()
+	local first, surname = ns.Safe(UnitName, "player")
+	local name = ns.Clean(first) or "?"
+	surname = ns.Clean(surname)
+	if type(surname) == "string" and surname ~= "" then name = name .. " " .. surname end
+	return ns.Clean(ns.Safe(GetRealmName)) or "?", name
+end
+
+-- The key of your own entry in the stores kept "Realm-Name".
+function ns.Who()
+	local realm, name = ns.Me()
+	return realm .. "-" .. name
+end
+
+-- (what was kept under the first name alone, before the surname was read, becomes the first such character's to log
+-- in; another with the same first name starts afresh, as that was both of theirs)
+local BY_WHO = { "hintLast", "keyLearn", "ranks", "barSetsBy", "barUseBy", "supplies" } -- "Realm-Name"
+local BY_REALM = { "inv", "gold" }                                                      -- realm -> name
+local function Adopt(db)
+	local realm, name = ns.Me()
+	local first = ns.Clean((ns.Safe(UnitName, "player")))
+	if type(first) ~= "string" or first == name then return end
+	local function Move(store, old, new)
+		if type(store) ~= "table" or store[old] == nil then return end
+		local moved = store[new] == nil and store[old]
+		if moved then store[new] = moved end
+		store[old] = nil
+		return moved
+	end
+	for _, key in ipairs(BY_WHO) do
+		local moved = Move(db[key], realm .. "-" .. first, realm .. "-" .. name)
+		-- (only the named sets: the copy of the bars was each one's in turn, so a priest's bars read as a hunter's
+		-- spells gone, "13 left your bars"; BarSets takes a new copy at this login)
+		if key == "barSetsBy" and type(moved) == "table" then moved.copy, moved.lost, moved.armed, moved.stale = {} end
+	end
+	for _, key in ipairs(BY_REALM) do Move(type(db[key]) == "table" and db[key][realm], first, name) end
+end
+
 -- Saved settings, missing keys filled from the defaults (into nested tables too).
 local function Fill(into, from)
 	for key, value in pairs(from) do
@@ -427,6 +468,7 @@ loader:SetScript("OnEvent", function(self, event, name)
 	end
 	-- (PLAYER_LOGIN: every module's init once, in TOC order; one failing doesn't stop the rest)
 	self:UnregisterAllEvents()
+	pcall(Adopt, ns.db)
 	for _, module in ipairs(ns.modules) do
 		if module.init then
 			local ok, problem = pcall(module.init)

@@ -77,7 +77,7 @@ end
 
 local function Init()
 	if not ns.On("actionBars") then return end
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	ns.db.keyLearn = ns.db.keyLearn or {}
 	ns.db.keyLearn[who] = ns.db.keyLearn[who] or {}
 	store = ns.db.keyLearn[who]

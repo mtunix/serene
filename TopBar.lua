@@ -79,8 +79,8 @@ local function Coins(copper, short) return ns.Items.Coins(math.abs(copper or 0),
 
 local session = { money = nil, xp = 0, started = GetTime() }
 
-local function Realm() return Clean(Safe(GetRealmName)) or "?" end
-local function Me() return Clean(Safe(UnitName, "player")) or "?" end
+local function Realm() return (ns.Me()) end
+local function Me() return select(2, ns.Me()) end
 
 local function SaveMoney()
 	local money = Clean(Safe(GetMoney))
