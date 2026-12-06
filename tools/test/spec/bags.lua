@@ -236,6 +236,27 @@ test("at a banker, \"tabs\": how full each tab is, and buying one more on the ga
 	clean()
 end)
 
+test("at a banker with no bank yet: its free first tab bought, as the game's own page does", function()
+	local bought = {}
+	local tabs = {}
+	C_Bank.FetchPurchasedBankTabData = function() return tabs end
+	C_Bank.FetchNextPurchasableBankTabData = function() return { tabCost = tabs[1] and 100000 or 0 } end
+	C_Bank.PurchaseBankTab = function(bankType)
+		bought[#bought + 1] = bankType
+		tabs[#tabs + 1] = { ID = 6, name = "Tab 1" }
+	end
+	wow.bags[6] = { size = 10 }
+	Login()
+	wow.fire("BANKFRAME_OPENED")
+	eq(bought, { Enum.BankType.Character }, "the free tab bought")
+	wow.fire("BANKFRAME_CLOSED")
+	wow.fire("BANKFRAME_OPENED")
+	eq(#bought, 1, "a tab with a price: never bought by itself")
+	wow.fire("BANKFRAME_CLOSED")
+	C_Bank.PurchaseBankTab = nil
+	clean()
+end)
+
 test("an item dropped anywhere on the bags: put down in the first free slot", function()
 	wow.bags[0] = { size = 4, [1] = { id = 2589, count = 5 }, [2] = { id = 4865 } }
 	Login()
