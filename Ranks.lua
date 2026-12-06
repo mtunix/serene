@@ -240,7 +240,7 @@ Upgrade = function()
 end
 
 local function Init()
-	local who = (Clean(Safe(GetRealmName)) or "?") .. "-" .. (Clean(Safe(UnitName, "player")) or "?")
+	local who = ns.Who()
 	ns.db.ranks = ns.db.ranks or {}
 	ns.db.ranks[who] = ns.db.ranks[who] or { seen = {}, pending = {} }
 	store = ns.db.ranks[who]

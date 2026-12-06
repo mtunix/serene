@@ -41,6 +41,8 @@ The client has its own swing timer. It is switched by the CVar `showSwingTimer`,
 
 The client has a day and night cycle. `C_DateAndTime.IsDayTime()` says which it is and the event `DIEL_CYCLE_CHANGED(isDayTime)` announces the change. The game's minimap shows it as a dial (`Blizzard_Minimap/Camelot/Diel.lua`): `MinimapCluster.DielFrame`, a nameless frame on `MinimapCluster.MinimapContainer` at 55, 86 from its centre, with the atlases `UI-HUD-Minimap-DayCycle`, `UI-HUD-Minimap-NightCycle` and the gold ring `UI-HUD-Minimap-Frame-Cycle`. The game places it again when Edit Mode scales the minimap.
 
+A character has a surname, and names are unique only with it: two characters can both be called Lindford, as Lindford Ashbeard and Lindford Whitlock. `UnitName("player")` gives the surname as its second value, where retail gives a realm, and `GetRealmName()` returns `""`. So the first name alone doesn't tell characters apart; Serene keys what it keeps per character by both (`ns.Me`, see [architecture.md](architecture.md#settings-and-saved-data)).
+
 Roll messages in the loot chat start with a hidden link of their own, `|HlootHistory:%d|h[Loot]|h: `, which shifts every argument of the sentence by one. ChatLoot.lua skips such leading arguments.
 
 The sell price in item tooltips isn't a money frame. It's a typed data line (`Enum.TooltipDataLineType.SellPrice`) drawn as a plain text row, with `lineData.price` holding the price of the whole stack. Tooltip.lua rewrites that row in place rather than appending its own line.

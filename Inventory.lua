@@ -14,9 +14,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 local IdOf = ns.Items.IdOf
 local countsIndex -- itemID -> { name -> { bags, bank } }, built when asked
 
-local function Me()
-	return Clean(Safe(GetRealmName)) or "?", Clean(Safe(UnitName, "player")) or "?"
-end
+local Me = ns.Me
 
 local function Realm()
 	local realm = Me()

@@ -29,7 +29,7 @@ The bags, bank and merchant are Serene's own windows. The game's windows still e
 
 ## Inventory.lua
 
-`ns.Inventory` keeps what every character carries in `SereneDB.inv`. Bags.lua stores every scan of the player's own bags or bank with `Remember`, keyed by realm and character name:
+`ns.Inventory` keeps what every character carries in `SereneDB.inv`. Bags.lua stores every scan of the player's own bags or bank with `Remember`, keyed by realm and character name (with the surname, `ns.Me`):
 
 ```lua
 inv[realm][name] = {

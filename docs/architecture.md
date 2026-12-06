@@ -53,7 +53,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `inv` | Bags | every character's bags, bank, money and class, as realm → name → data |
 | `gold` | TopBar | every character's money, as realm → name → `{ money, class }` |
 | `bagPins`, `bagCats`, `bagKeep` | Bags, Items | sections given to items (by item id), your own sections (a list), items never suggested by "make room" |
-| `hintLast`, `keyLearn`, `ranks`, `barSetsBy`, `barUseBy`, `supplies` | Hints, BarKeys, Ranks, BarSets, BarUse, BarSupplies | per character, keyed `"Realm-Name"` |
+| `hintLast`, `keyLearn`, `ranks`, `barSetsBy`, `barUseBy`, `supplies` | Hints, BarKeys, Ranks, BarSets, BarUse, BarSupplies | per character, keyed `"Realm-Name"` (`ns.Who`) |
 | `toastAt`, `auraAt`, `auraDebuffFree`, `topPos`, `bagsPos`, `bankPos` | Toasts, AuraFrame, TopBar, Bags | where you dragged something |
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
@@ -61,6 +61,8 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `partyGameIcons` | PartyAuras | the game's raid-frame icon options, given back when Serene's party auras go |
 | `namesSaved`, `namesKeyGiven`, `tipCompare`, `tipCompareDone`, `merchantNoted`, `bagsNoted`, `ungrouped`, `topHover` | Names, Tooltip, Vendor, Bags, Core | one-time flags and values to give back |
 | `unitsDump`, `probeMouse`, `probeGlow`, `capture`, `capturing` | Units, Auras, ActionBars, Capture | debug dumps and captured test data |
+
+A character's name in these keys is `ns.Me`'s: the first name and the surname, since on Forever only the two together are one character ([forever-client.md](forever-client.md#things-only-this-client-has)). At login, before the modules' `init`, Core's `Adopt` moves an entry kept under the first name alone to the full name, unless the full name has one already, and drops the old entry, so another character with the same first name starts afresh. Of BarSets' entry only the named sets go along: its copy of the bars was each such character's in turn, so its `lost` would hold the other one's spells, and the copy is taken again at that login.
 
 Saved data must never reuse a setting's key: `barUse` is BarUse's on/off switch, so its per-character data lives under `barUseBy`. A key that is neither a setting nor in `ns.STATE` is dropped at every login, so new saved state must be added there. `tools/test/spec/settings.lua` fails on anything a file reads that is neither a setting nor in `ns.STATE`, and on an `ns.STATE` key no file uses.
 
@@ -81,6 +83,7 @@ The rest are for reading the game safely:
 | `ns.Approach(cur, target, elapsed, fadeIn, fadeOut)` | One step of a fade toward `target` |
 | `ns.AnchoredTo(frame, other)` | Whether `frame` is anchored to `other`; used so two windows placed side by side never anchor to each other both ways |
 | `ns.IsRegion(v)`, `ns.IsTexture(v)`, `ns.IsFontString(v)` | Whether a value found among a frame's keys is a region, a texture, a text |
+| `ns.Me()`, `ns.Who()` | The realm and your name with its surname; the two as `"Realm-Name"`, the key of the per-character stores |
 | `ns.Silence(frame)` | Makes one of the game's frames unseen and too small to catch the mouse, again whenever the game resets it (see below) |
 
 `/serene` on its own opens the settings panel, `/serene help` lists the switches, and `/serene debug` calls every module's `*Debug` function. The debug words are listed in [workflow.md](workflow.md).
