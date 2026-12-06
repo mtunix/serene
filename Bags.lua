@@ -16,7 +16,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   to look at; "bank" at the top: the bank, from anywhere. Item tooltips say how many are in the bank or on your
 --   other characters (with the game's tooltip lines: Shift, when calm tooltips keep addons' lines for it).
 -- * Your bag slots: "bags" at the top shows them in a row (the bank's: "bags" there, or "tabs" where each tab holds a
---   bag, Forever's bank: a slot for each tab, the next to buy a "+"). Drop
+--   bag, Forever's bank: a slot for each tab, the next to buy a "+"; a new bank's free first tab: bought by
+--   itself, as the game does). Drop
 --   a bag on one: put on, or swapped; drag one away: taken off; the mouse over one: its items stand out.
 -- * "make room" at the top: the cheapest stack in your bags (what a vendor pays for it), glowing in its cell, in a
 --   small glass above the window. Delete it, or skip it for the next cheapest, until one is gone; or keep it: never
@@ -986,6 +987,16 @@ local function CloseBankInteraction()
 	if _G.CloseBankFrame then Safe(_G.CloseBankFrame) end
 end
 
+-- A new character's bank has no tab yet, and its first is free: the game buys it when its own bank page shows
+-- (PurchaseFirstSlot). That page stays out of sight here, so Serene buys it, the free one only (one with a price: on
+-- the game's page, with its confirmation).
+local function FreeTab()
+	local types = Enum and Enum.BankType
+	if not (types and C_Bank and C_Bank.PurchaseBankTab and C_Bank.FetchNextPurchasableBankTabData) then return end
+	local data = Safe(C_Bank.FetchNextPurchasableBankTabData, types.Character)
+	if type(data) == "table" and Clean(data.tabCost) == 0 then Safe(C_Bank.PurchaseBankTab, types.Character) end
+end
+
 -- (in a hidden parent the game's frames still report IsShown: the game's open and closed logic keeps working, and
 -- its Show and Hide are followed)
 local function HideGameWindows()
@@ -1043,6 +1054,7 @@ local function OnEvent(_, event)
 		if bankLive then Dirty(bank) end
 	elseif event == "BANKFRAME_OPENED" then
 		bankLive = true
+		FreeTab()
 		bank.viewing = nil
 		bank:Show()
 		Dirty(bank)
