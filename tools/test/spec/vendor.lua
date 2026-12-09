@@ -262,6 +262,35 @@ test("the window closes with the visit, the game's back in its place", function(
 	clean()
 end)
 
+-- (the game's panel layout: a window listed in UIPanelWindows takes a place beside the others by its "area")
+UIPanelWindows = { MerchantFrame = { area = "left", pushable = 0 } }
+SetUIPanelAttribute = function(frame, name, value)
+	frame:SetAttribute("UIPanelLayout-defined", true)
+	frame:SetAttribute("UIPanelLayout-" .. name, value)
+end
+
+test("the game's window takes no place in the game's layout (others don't make room for it)", function()
+	Goods()
+	Login()
+	eq(MerchantFrame:GetAttribute("UIPanelLayout-defined"), true)
+	eq(MerchantFrame:GetAttribute("UIPanelLayout-area"), nil)
+	clean()
+end)
+
+test("merchant window switched off during a visit: the game's window back in the layout once it closes", function()
+	Goods()
+	Login()
+	Visit()
+	MerchantFrame:Show()
+	ns.db.merchant = false
+	ns.Refresh()
+	eq(MerchantFrame:GetAttribute("UIPanelLayout-area"), nil, "not while the layout doesn't know it")
+	MerchantFrame:Hide()
+	wow.advance(0.1)
+	eq(MerchantFrame:GetAttribute("UIPanelLayout-area"), "left")
+	clean()
+end)
+
 test("merchant window off: the game's window stays, the junk still sold", function()
 	Goods()
 	Junk()

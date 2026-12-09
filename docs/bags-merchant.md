@@ -102,6 +102,8 @@ The row of bag slots lets the player put on, swap and take off bags (`PutOn` use
 
 The game's `MerchantFrame` stays genuinely open the whole time, because right-click selling from the bags, the game's purchase confirmations and closing the visit all depend on it. `Aside(true)` hides it by setting its alpha to 0, moving it to x = −10000 and turning off clamp-to-screen (clamping would pull it back on screen); `Aside(false)` restores the saved points. It is re-applied from the frame's `OnShow`, from `UpdateUIPanelPositions` (which re-places the game's panels) and once more a frame after `MERCHANT_SHOW`, because the game's window can appear a moment after the event.
 
+Out of sight, the game's window would still hold its place in the game's panel layout: `UIPanelWindows` lists it with `area = "left"`, so the professions, the spellbook or the character window would open beside an empty space. `Unlist` clears its `area` with the game's `SetUIPanelAttribute` while `merchant` is on (with no area, `ShowUIPanel` and `HideUIPanel` just show and hide it) and gives back the listed area when it's off. It does so at login, on every refresh and when the game's window hides, but never while that window is open, since the layout keeps a window it has placed until the window closes.
+
 `Visit(true)` starts a visit on `MERCHANT_SHOW`: it clears the per-visit caches, shows the window and, a frame later, calls `Arrive`. The visit ends on `MERCHANT_CLOSED`, on `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` for the merchant, or when the game's frame hides; closing Serene's window calls `CloseMerchant()`. The `merchant` setting switches live: `OnRefresh` swaps between the two windows even in the middle of a visit.
 
 ### Reading the goods
