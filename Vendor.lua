@@ -1054,6 +1054,19 @@ local function Aside(away)
 	end
 end
 
+-- The game's window out of the game's panel layout while Serene's is used, or back in it. As one of the game's
+-- panels it takes the left place, and the windows opened beside it (professions, the spellbook) make room for a
+-- window nobody sees; without a place it just shows and hides. Changed only while it is closed (a window the layout
+-- has placed keeps its place until it closes).
+local function Unlist()
+	local frame, set, windows = G("MerchantFrame"), G("SetUIPanelAttribute"), G("UIPanelWindows")
+	local listed = type(windows) == "table" and windows.MerchantFrame
+	if not (frame and set and listed) or frame:IsShown() then return end
+	local area = listed.area
+	if Wanted() then area = nil end
+	Safe(set, frame, "area", area)
+end
+
 local function HideWindow()
 	if not (win and win:IsShown()) then return end
 	leaving = true
@@ -1121,6 +1134,7 @@ local function Init()
 	events:SetScript("OnEvent", OnEvent)
 	local frame = G("MerchantFrame")
 	if frame then
+		Unlist()
 		-- (out of sight before its first frame is drawn, and each time the game places its windows again)
 		frame:HookScript("OnShow", function() Aside(Wanted()) end)
 		if G("UpdateUIPanelPositions") then
@@ -1129,7 +1143,10 @@ local function Init()
 		-- (the game's window put away by itself: the visit ends with it; looked at a frame later, so a hide and show
 		-- again at once is no end)
 		frame:HookScript("OnHide", function()
-			C_Timer.After(0, function() if open and not frame:IsShown() then Visit(false) end end)
+			C_Timer.After(0, function()
+				if open and not frame:IsShown() then Visit(false) end
+				Unlist() -- (the setting switched during the visit)
+			end)
 		end)
 	end
 	-- (another addon's merchant window too: two windows)
@@ -1144,6 +1161,7 @@ end
 
 -- (switched in the settings, even at a merchant: the window chosen now is the one shown)
 local function OnRefresh()
+	Unlist()
 	if not Wanted() then
 		Aside(false)
 		HideWindow()
