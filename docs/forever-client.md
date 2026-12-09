@@ -43,6 +43,8 @@ The client has a day and night cycle. `C_DateAndTime.IsDayTime()` says which it 
 
 A character has a surname, and names are unique only with it: two characters can both be called Lindford, as Lindford Ashbeard and Lindford Whitlock. `UnitName("player")` gives the surname as its second value, where retail gives a realm, and `GetRealmName()` returns `""`. So the first name alone doesn't tell characters apart; Serene keys what it keeps per character by both (`ns.Me`, see [architecture.md](architecture.md#settings-and-saved-data)).
 
+Ammo is classic's: the ammo slot is inventory slot 0 (`AmmoSlot`, the number the backpack also has), read with `GetInventoryItemID("player", 0)`. The character window shows it when `UnitUsesAmmo("player")` is true.
+
 Roll messages in the loot chat start with a hidden link of their own, `|HlootHistory:%d|h[Loot]|h: `, which shifts every argument of the sentence by one. ChatLoot.lua skips such leading arguments.
 
 The sell price in item tooltips isn't a money frame. It's a typed data line (`Enum.TooltipDataLineType.SellPrice`) drawn as a plain text row, with `lineData.price` holding the price of the whole stack. Tooltip.lua rewrites that row in place rather than appending its own line.

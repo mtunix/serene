@@ -465,3 +465,103 @@ test("the how-many popup: a Stack button for a merchant's item, buying a stack; 
 	no(SereneStackSplitStackButton:IsShown(), "the bags' split")
 	clean()
 end)
+
+-- The quiver filled ---------------------------------------------------------------------------------------------------
+
+wow.items[2516] = { name = "Light Shot", quality = 1, stack = 200, sell = 1, classID = 6, subclassID = 3, family = 2 }
+wow.items[2512].family = 1
+
+local function Quiver()
+	wow.equipped = { [0] = { id = 2512 } }
+	wow.bags[0] = { size = 16 }
+	wow.bags[1] = { size = 4, family = 1, [1] = { id = 2512, count = 50 } }
+end
+
+local function AmmoWord()
+	local word = SereneMerchant.ammo
+	return word:IsShown() and word.text:GetText() or nil
+end
+
+local function FillIt() SereneMerchant.ammo:GetScript("OnClick")(SereneMerchant.ammo, "LeftButton") end
+
+test("the quiver filled: as much as it still takes, in whole lots, bought in parts", function()
+	Goods()
+	Quiver() -- (3 free slots of 200, and 150 more on the stack of 50: 750, so three lots of 200)
+	Login()
+	Visit()
+	ok(AmmoWord() and AmmoWord():find("^fill quiver 30c"), "the word with its price (got " .. tostring(AmmoWord()) .. ")")
+	FillIt()
+	eq(Bought(), { 200, 200, 200 })
+	no(AmmoWord(), "away until the bags have it")
+	clean()
+end)
+
+test("the quiver filled: never into the ordinary bags; a full quiver, no word", function()
+	Goods()
+	Quiver()
+	wow.bags[1] = { size = 2, family = 1, [1] = { id = 2512, count = 200 }, [2] = { id = 2512, count = 200 } }
+	Login()
+	Visit()
+	no(AmmoWord())
+	clean()
+end)
+
+test("the quiver filled: not for ammo he doesn't sell", function()
+	Goods()
+	Quiver()
+	wow.equipped = { [0] = { id = 2516 } }
+	Login()
+	Visit()
+	no(AmmoWord(), "bullets he doesn't sell")
+	clean()
+end)
+
+test("the quiver filled: the ammo slot not read, the ammo the quiver holds; none there, no word", function()
+	Goods()
+	Quiver()
+	wow.equipped = {}
+	Login()
+	Visit()
+	ok(AmmoWord() and AmmoWord():find("^fill quiver"), "the quiver's arrows (got " .. tostring(AmmoWord()) .. ")")
+	wow.bags[1] = { size = 4, family = 1 }
+	wow.fire("BAG_UPDATE_DELAYED")
+	wow.advance(0.1)
+	no(AmmoWord(), "nothing shot, nothing in the quiver")
+	clean()
+end)
+
+test("the quiver filled: the debug line says what it found", function()
+	Goods()
+	Quiver()
+	Login()
+	Visit()
+	ns.VendorDebug()
+	ok(Said("Rough Arrow %(from the slot%)"), "the ammo and where from")
+	ok(Said("would buy 600"), "what it would buy")
+	clean()
+end)
+
+test("the quiver filled: bullets go in a pouch, not a quiver", function()
+	wow.merchant.items = { { id = 2516, price = 10, stack = 200, numAvailable = -1 } }
+	wow.equipped = { [0] = { id = 2516 } }
+	wow.bags[1] = { size = 4, family = 1 }
+	wow.bags[2] = { size = 2, family = 2 }
+	Login()
+	Visit()
+	ok(AmmoWord() and AmmoWord():find("^fill pouch"), "the pouch (got " .. tostring(AmmoWord()) .. ")")
+	FillIt()
+	eq(Bought(), { 200, 200 })
+	clean()
+end)
+
+test("the quiver filled: fewer when you can't pay for all, said so", function()
+	Goods()
+	Quiver()
+	wow.money = 25
+	Login()
+	Visit()
+	FillIt()
+	eq(Bought(), { 200, 200 })
+	ok(Said("400 bought %(all you can pay for%)"))
+	clean()
+end)
