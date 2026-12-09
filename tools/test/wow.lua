@@ -1086,6 +1086,7 @@ C_Item = {
 	GetItemNameByID = function(id) local i = wow.items[idOf(id)] return i and i.name end,
 	GetItemQualityByID = function(id) local i = wow.items[idOf(id)] return i and i.quality end,
 	GetItemMaxStackSizeByID = function(id) local i = wow.items[idOf(id)] return i and (i.stack or 1) end,
+	GetItemFamily = function(id) local i = wow.items[idOf(id)] return i and (i.family or 0) end, -- (the bags it goes in: 1 a quiver...)
 	GetItemIconByID = function(id) local i = wow.items[idOf(id)] return i and (i.icon or 134400) end,
 	GetItemSpell = function() end,
 	IsItemDataCachedByID = function() return true end,

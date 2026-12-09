@@ -8,6 +8,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- * The game's clicks: right click buys one; Shift-click: how many (with its "Stack"); Alt-click: a full stack;
 --   Ctrl-click: try it on; a left click or a drag: on the cursor, to drop in the bags. An item of the bags dropped
 --   on the window: sold.
+-- * In the header, when he sells the ammo you shoot: "fill quiver" (or pouch) and its price, as much as your quivers
+--   still take, in whole lots (never into the ordinary bags; fewer if you can't pay for all or he has fewer).
 -- * Over the list: a search and "usable only". In the foot: buy and buyback, the repair and the junk beside your
 --   money.
 -- * At every merchant (with this window or the game's): the junk sold (greys, and what you put in the bags' Junk
@@ -262,13 +264,23 @@ local function Proxy(o)
 	return proxy
 end
 
+-- quantity of it bought in parts (he sells at most so many at once).
+local function Parts(o, quantity)
+	local most = math.max(o.lot, math.floor(o.maxStack / o.lot) * o.lot)
+	while quantity > 0 do
+		local now = math.min(quantity, most)
+		Safe(G("BuyMerchantItem"), o.index, now)
+		quantity = quantity - now
+	end
+end
+
 -- (no confirmation of the game's for it: Serene asks)
 local function Ask(o, quantity)
 	if not StaticPopupDialogs.SERENE_MERCHANT_BUY then
 		StaticPopupDialogs.SERENE_MERCHANT_BUY = {
 			text = "Buy %s?", button1 = G("YES") or "Yes", button2 = G("NO") or "No",
 			OnAccept = function(_, data)
-				if data and Still(data.o) then Safe(G("BuyMerchantItem"), data.o.index, data.quantity) end
+				if data and Still(data.o) then Parts(data.o, data.quantity) end
 			end,
 			timeout = 0, whileDead = true, hideOnEscape = true,
 		}
@@ -476,6 +488,107 @@ local function Arrive()
 		if junk[1] then return Sell(junk, Repaired) end
 	end
 	Repaired()
+end
+
+-- The quiver filled --------------------------------------------------------------------------------------------------
+
+local AMMO_SLOT = G("INVSLOT_AMMO") or 0 -- (the character window's ammo slot; the backpack shares its number)
+local PROJECTILE = 6                     -- (the item class of arrows and bullets)
+local BY_SUBCLASS = { [2] = 1, [3] = 2 } -- a projectile's kind -> the bags it goes in: arrows a quiver, bullets a pouch
+local HOLDER = { [1] = "quiver", [2] = "pouch" }
+local Family = (C_Item and C_Item.GetItemFamily) or G("GetItemFamily")
+local StackOf = C_Item and C_Item.GetItemMaxStackSizeByID
+local filledAt = -10    -- (just filled: the word away until the bags have the ammo)
+
+local function ClassOf(id) return Clean(select(6, Safe(Instant, id))) end
+
+-- The bags a projectile goes in: 1 a quiver (arrows), 2 an ammo pouch (bullets).
+local function AmmoFamily(id)
+	local family = Clean(Safe(Family, id))
+	if type(family) == "number" and bit.band(family, 3) ~= 0 then return bit.band(family, 3) end
+	return BY_SUBCLASS[Clean(select(7, Safe(Instant, id)))]
+end
+
+-- Your quivers and ammo pouches: { bag, free, holds }.
+local function Quivers()
+	local list = {}
+	for _, bag in ipairs(Items.Bags()) do
+		local free, holds = Items.FreeSlots(bag)
+		if holds ~= 0 and bit.band(holds, 3) ~= 0 then list[#list + 1] = { bag = bag, free = free, holds = holds } end
+	end
+	return list
+end
+
+-- The ammo you shoot: the ammo slot's, or (the slot not read) what your quivers hold most of. Its id, and where from.
+local function AmmoInUse()
+	local id = Clean(Safe(GetInventoryItemID, "player", AMMO_SLOT))
+	if id and ClassOf(id) == PROJECTILE then return id, "slot" end
+	local counts, most = {}, nil
+	for _, quiver in ipairs(Quivers()) do
+		for slot = 1, Items.NumSlots(quiver.bag) do
+			local info = SlotInfo(quiver.bag, slot)
+			if info and info.id then
+				counts[info.id] = (counts[info.id] or 0) + info.count
+				if not most or counts[info.id] > counts[most] then most = info.id end
+			end
+		end
+	end
+	return most, most and "quiver"
+end
+
+-- The room for this ammo in your quivers (or ammo pouches): their free slots, and what its stacks there still take.
+-- Ordinary bags don't count: filling never spills into them.
+local function QuiverRoom(id, stack)
+	local family = AmmoFamily(id)
+	stack = Clean(Safe(StackOf, id)) or stack
+	if not family or type(stack) ~= "number" or stack <= 1 then return 0, nil, stack end
+	local room = 0
+	for _, quiver in ipairs(Quivers()) do
+		if bit.band(quiver.holds, family) ~= 0 then
+			room = room + quiver.free * stack
+			for slot = 1, Items.NumSlots(quiver.bag) do
+				local info = SlotInfo(quiver.bag, slot)
+				if info and info.id == id then room = room + math.max(0, stack - info.count) end
+			end
+		end
+	end
+	return room, HOLDER[family], stack
+end
+
+-- The ammo you shoot, if he sells it, as much as fills your quivers in whole lots (fewer: all you can pay for, all
+-- he has): { o, count, cost, holder, short }; or nil and why.
+local function AmmoPlan()
+	local id = AmmoInUse()
+	if not id then return nil, "no ammo found" end
+	for index = 1, Clean(Safe(G("GetMerchantNumItems"))) or 0 do
+		if Clean(Safe(G("GetMerchantItemID"), index)) == id then
+			local o = Offer(index)
+			if not o then return nil, "his item not read" end
+			-- (paid in tokens: the game's own buying)
+			if o.extended or not o.purchasable then return nil, "not for gold" end
+			local room, holder = QuiverRoom(id, o.maxStack)
+			local lots, short = math.floor(room / o.lot), nil
+			if lots <= 0 then return nil, ("room for %d, a lot is %d"):format(room, o.lot) end
+			if o.price > 0 and lots * o.price > Money() then lots, short = math.floor(Money() / o.price), "money" end
+			if o.available and o.available >= 0 and o.available < lots then lots, short = o.available, "supply" end
+			if lots <= 0 then return nil, short == "money" and "not enough money" or "sold out" end
+			return { o = o, count = lots * o.lot, cost = lots * o.price, holder = holder or "quiver", short = short }
+		end
+	end
+	return nil, "not sold here"
+end
+
+local function FillQuiver()
+	local plan = GetTime() - filledAt > 1.5 and AmmoPlan()
+	if not (plan and Still(plan.o)) then return end
+	filledAt = GetTime()
+	C_Timer.After(1.6, function() if Draw then Draw() end end)
+	if plan.cost >= HIGH_PRICE then return Ask(plan.o, plan.count) end
+	Parts(plan.o, plan.count)
+	if plan.short then
+		ns.Print(("%d bought (%s)"):format(plan.count, plan.short == "money" and "all you can pay for" or "all the merchant has"))
+	end
+	if Draw then Draw() end
 end
 
 -- The window -----------------------------------------------------------------------------------------------------------
@@ -699,7 +812,15 @@ local function Foot()
 			previous = word
 		end
 	end
+end
+
+-- The header: whose goods; the quiver filled, when he sells the ammo you shoot.
+local function Head()
 	win.title:SetText(Clean(Safe(UnitName, "npc")) or "Merchant")
+	local plan = GetTime() - filledAt > 1.5 and AmmoPlan()
+	win.ammo:SetShown(plan and true or false)
+	if plan then win.ammo:SetWords("fill " .. plan.holder .. " " .. Coins(plan.cost)) end
+	win.title:SetPoint("RIGHT", plan and win.ammo or win.close, "LEFT", -8, 0)
 end
 
 -- Its size: as many rows as his goods (at least FEWEST, at most MOST), the same whatever the search.
@@ -738,6 +859,7 @@ Draw = function()
 			or (ns.On("merchantSearch") and ns.On("merchantUsable")) and "Nothing you can use" or "Nothing for sale")
 		win.empty:Show()
 	end
+	Head()
 	Foot()
 	Thumb()
 end
@@ -787,6 +909,17 @@ local function MakeWindow()
 	win.title:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -9)
 	win.title:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
 	win.title:SetWordWrap(false)
+	win.ammo = Word("", FillQuiver, function(tooltip)
+		local plan = AmmoPlan()
+		if not plan then return end
+		tooltip:AddLine("Fill the " .. plan.holder, SOFT[1], SOFT[2], SOFT[3])
+		tooltip:AddLine(MUTED .. ("%d %s for|r %s"):format(plan.count, plan.o.name, Coins(plan.cost)), nil, nil, nil, true)
+		if plan.short then
+			tooltip:AddLine(MUTED .. (plan.short == "money" and "(all you can pay for)" or "(all the merchant has)") .. "|r")
+		end
+	end)
+	win.ammo:SetPoint("RIGHT", win.close, "LEFT", -4, 0)
+	win.ammo:Hide()
 
 	-- the search, and "usable only"
 	win.usable = Word("usable only", function()
@@ -1026,6 +1159,21 @@ local function OnRefresh()
 end
 
 ns.MerchantFindJunk = FindJunk -- (tests)
+
+-- (/serene debug: the ammo you shoot and where it was found, what it goes in, your quivers, and what "fill" would do)
+function ns.VendorDebug()
+	local id, from = AmmoInUse()
+	local slot = Clean(Safe(GetInventoryItemID, "player", AMMO_SLOT))
+	local bags = {}
+	for _, quiver in ipairs(Quivers()) do bags[#bags + 1] = ("%d:%d free, family %d"):format(quiver.bag, quiver.free, quiver.holds) end
+	local plan, why = AmmoPlan()
+	local _, _, stack = QuiverRoom(id or 0)
+	ns.Print(("merchant: ammo slot %s holds %s; ammo %s (from the %s), family %s, stack %s; quivers: %s; %s"):format(
+		tostring(AMMO_SLOT), tostring(slot), id and (Clean(Safe(C_Item and C_Item.GetItemNameByID, id)) or id) or "none",
+		tostring(from), tostring(id and Clean(Safe(Family, id))), tostring(stack),
+		bags[1] and table.concat(bags, "; ") or "none", not open and "no merchant open"
+		or plan and ("would buy %d for %s"):format(plan.count, Coins(plan.cost)) or why))
+end
 
 -- (the bank beside the bags, opened or closed: this window beside it, or beside the bags again)
 function ns.PlaceMerchant()

@@ -39,7 +39,7 @@ fight, cast, or move the mouse over it.
 
   ![Bags, bank, bag slots and "make room"](docs/screenshots/bags-bank.jpg)
 
-- **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant.
+- **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant, and one click fills your quiver when he sells the ammo you shoot.
 - **A top bar**: zone, coordinates, experience, money, bag space, gear, latency and the time in one glass band.
 
   ![The top bar](docs/screenshots/top-bar.jpg)
