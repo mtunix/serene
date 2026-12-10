@@ -7,7 +7,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- click.
 -- A lower rank put on a bar on purpose (a small heal, kept for its mana) is never touched: only the rank that was
 -- the highest when the new one came. Each character remembers its highest ranks, so ranks learnt while Serene was
--- off are seen at the next login too.
+-- off are seen at the next login too. The totem bar's choices too, on all its pages (Call of the Elements casts them):
+-- a new totem rank is chosen there the game's own way, as its picker does.
 --   (Settings > Action bars > Ranks and reagents)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
@@ -171,7 +172,17 @@ local function Look()
 	end
 	wipe(waiting)
 	local still = {}
-	for slot = 1, Actions.SLOTS do
+	-- (the totem bar's slots: chosen through the game's picker, never dropped on; wherever the game numbers them)
+	local totems, slots = {}, {}
+	Actions.Each(function(button, bar)
+		local slot = bar == "totem" and Actions.Slot(button)
+		if slot then totems[slot] = true end
+	end)
+	for slot = 1, Actions.SLOTS do slots[#slots + 1] = slot end
+	for slot in pairs(totems) do
+		if slot > Actions.SLOTS then slots[#slots + 1] = slot end
+	end
+	for _, slot in ipairs(slots) do
 		local id = SpellOn(slot)
 		local name = id and store.pending[id]
 		local h = name and found[name]
@@ -179,7 +190,8 @@ local function Look()
 			-- (the game's own word, where it has it: already the highest, nothing to do)
 			local top = CAB and CAB.IsHighestSpellRank and Clean(Safe(CAB.IsHighestSpellRank, slot))
 			if top ~= true then
-				waiting[#waiting + 1] = { slot = slot, id = id, name = name, book = h.slot, new = h.id }
+				waiting[#waiting + 1] = { slot = slot, id = id, name = name, book = h.slot, new = h.id,
+					totem = totems[slot] }
 				still[id] = name
 			end
 		end
@@ -211,7 +223,9 @@ Upgrade = function()
 	local done, names = 0, {}
 	for _, w in ipairs(waiting) do
 		-- (only a slot still holding the old rank: it may have changed since the look)
-		if SpellOn(w.slot) == w.id then
+		if SpellOn(w.slot) == w.id and w.totem and _G.SetMultiCastSpell then
+			Safe(_G.SetMultiCastSpell, w.slot, w.new)
+		elseif SpellOn(w.slot) == w.id then
 			if C_SpellBook and C_SpellBook.PickupSpellBookItem then
 				Safe(C_SpellBook.PickupSpellBookItem, w.book, Bank())
 			elseif C_Spell and C_Spell.PickupSpell then

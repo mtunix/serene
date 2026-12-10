@@ -439,6 +439,7 @@ local PAGES = {
 		Toggle(left, "Keys on the buttons", "barKeys", { depends = { "actionBars" } })
 		Toggle(left, "Macro names", "barNames", { depends = { "actionBars" } })
 		Toggle(left, "Show empty slots", "barEmpty", { note = "off: see-through", depends = { "actionBars" } })
+		Toggle(left, "The totem bar", "barTotems", { note = "shamans; reload", reload = true, depends = { "actionBars" } })
 		Note(left, "Where they sit and how big: the game's Edit Mode.", { depends = { "actionBars" } })
 
 		local ready = { "barReady" }

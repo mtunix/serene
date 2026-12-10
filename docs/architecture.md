@@ -42,7 +42,7 @@ Larger files add more of the same pieces: an events frame that schedules a scan 
 
 `ns.DEFAULTS` in `Core.lua` lists every setting with its default and a one-line comment. It's the reference for what a setting does. For a word setting the comment lists its choices in quotes (`castText = "in", -- "in" the bar, "under" it, or "none"`); the tests read those quotes, so keep that form.
 
-Modules read booleans with `ns.On(key)`, which falls back to the default before `ns.db` exists, and everything else straight from `ns.db`. A setting that applies live is re-read in the module's `refresh`. Some settings only take effect after a `/reload`, because the module either returns early from `init` when it's off or installs `hooksecurefunc` hooks, which can't be removed. These are `chat`, `minimap`, `menuBar`, `actionBars`, `units`, `party`, `partyAuras`, `castBar`, `auras`, `auraUnits`, `auraPlates`, `auraFrame`, `bags` and `toast`.
+Modules read booleans with `ns.On(key)`, which falls back to the default before `ns.db` exists, and everything else straight from `ns.db`. A setting that applies live is re-read in the module's `refresh`. Some settings only take effect after a `/reload`, because the module either returns early from `init` when it's off or installs `hooksecurefunc` hooks, which can't be removed. These are `chat`, `minimap`, `menuBar`, `actionBars`, `units`, `party`, `partyAuras`, `castBar`, `auras`, `auraUnits`, `auraPlates`, `auraFrame`, `bags`, `toast` and `barTotems`.
 
 Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module reading it, a control in `Settings.lua` (which binds controls to settings by a path string, `"fade"` or `"groups.bars"`, and marks the ones that need a reload), and optionally a word for `/serene` in Core's `SWITCHES` and `ORDER` and, when the word differs from the setting's key, `KEYS`. The `Toggle`, `Choice` and `Slider` calls in `Settings.lua`'s pages show how a control is declared; [shell.md](shell.md) describes the panel. A setting that needs a reload also goes in Setup.lua's `RELOAD`, and a new feature for the players who already have Serene gets its rows in the next version's entry of Setup.lua's `NEWS` (see [shell.md](shell.md#setuplua)).
 
@@ -211,6 +211,8 @@ The other exports:
 | `ns.OnBarPress` | BarKeys | BarUse |
 | `ns.BarUseFaded` | BarUse | Ready |
 | `ns.BarSetsMine` | BarSets | BarUse |
+| `ns.TotemTint`, `ns.TotemLook` | Totems | ActionBars (a totem button's colour; its parts placed for a new look) |
+| `ns.BarsEdge` | ActionBars | Totems (the line or ring painted again once a button has its element) |
 | `ns.ShowTip`, `ns.HideTip` | Tooltip | most files with a tooltip of their own |
 | `ns.TipHint` | Tooltip | Bags, ChatCard, ChatLines, Minimap, TopBar |
 | `ns.TipHints`, `ns.TipLater` | Tooltip | Merchant |

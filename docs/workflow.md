@@ -110,6 +110,7 @@ Most problems on this client only appear in a fight, because of secret values an
 | BarSets | on, actions in the copy, how many left the bars, the sets |
 | BarSupplies | on, the item chosen for each kind, which macros exist |
 | BarUse | on, hours of play, slots followed, unused now, swaps suggested |
+| Totems | on and your class, the totem bar shown, its page and elements, each totem button's slot and what it holds, whether each element's totem and its time can be read, the game's calls found |
 | Experience | bar found, last mode, last fade |
 | Swing | frames found and how, the CVar, attack state, speeds |
 | Units | per frame: art, badges, emblems, portrait, side |
@@ -133,6 +134,7 @@ Some words after `debug` produce larger dumps:
 | `/serene debug auras` | the same as AuraFrame's debug line |
 | `/serene debug mouse` | the frames under the mouse with their parents, saved to `probeMouse` |
 | `/serene debug menu` | MenuBar's line only |
+| `/serene debug totems` | Totems' lines only |
 | `/serene debug glow` | the shown parts of the action button under the mouse, naming any glow Serene doesn't know, saved to `probeGlow` |
 | `/serene debug taint [frame]` | the keys of a frame (named, or under the mouse) and of its parent that an addon wrote, and by whom, then the same for the game's globals a bag item's click reads (`issecurevariable`), saved to `probeTaint` |
 

@@ -26,7 +26,7 @@ local Header, Toggle, Choice, Slider, Note = kit.Header, kit.Toggle, kit.Choice,
 -- Settings a module only reads at login: changed here, the setup ends with a reload. (Settings.lua marks the same
 -- ones "reload"; spec/setup.lua holds the two lists together.)
 local RELOAD = { "chat", "minimap", "menuBar", "actionBars", "units", "castBar", "auras", "auraUnits", "auraPlates",
-	"auraFrame", "bags", "toast", "party", "partyAuras" }
+	"auraFrame", "bags", "toast", "party", "partyAuras", "barTotems" }
 
 -- The presets: what each sets, the rest of the keys any of them touches going back to Serene's defaults (so picking
 -- one after another never leaves a mix). Settings no preset names are left as they are.
@@ -86,6 +86,12 @@ local NEWS = {
 			{ { "percent", "Percent" }, { "lost", "Health lost" }, { "none", "None" } }, { depends = { "units", "party" } })
 		Toggle(c, "Fade them when calm", "groups.party", { note = "in a fight, hurt, ready check",
 			depends = { "fade", "party" } })
+	end },
+	{ "1.2.0", "The totem bar", function(c)
+		Toggle(c, "The totem bar in the bars' look", "barTotems", { note = "shamans; reload", reload = true,
+			depends = { "actionBars" } })
+		Note(c, "Each totem's time left on its button, a soft glow as it runs out, the pickers on glass.",
+			{ depends = { "actionBars", "barTotems" } })
 	end },
 }
 

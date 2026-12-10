@@ -100,7 +100,7 @@ ns.DEFAULTS = {
 	barStyle = "classic",    -- the buttons' look: "classic" (the game's frame), "glass" or "round" (ActionBars.lua)
 	barStyleSame = true,     -- one look for every bar (off: each bar its own, barStyles)
 	barStyles = { main = "classic", bar2 = "classic", bar3 = "classic", bar4 = "classic", bar5 = "classic",
-		bar6 = "classic", bar7 = "classic", bar8 = "classic", pet = "classic", stance = "classic" },
+		bar6 = "classic", bar7 = "classic", bar8 = "classic", pet = "classic", stance = "classic", totem = "classic" },
 	barCooldown = "style",   -- cooldowns: "style" (the look's own), "sweep", "line" or "none" (BarCooldowns.lua)
 	barCooldownText = "game",-- their numbers: "game" (the game's option), "soon" (last seconds), "always", "never"
 	barGcd = true,           -- the global cooldown off the buttons, one gold line under Action Bar 1 instead
@@ -116,6 +116,7 @@ ns.DEFAULTS = {
 	barSupplies = true,      -- Serene's supply macros kept on the best you carry (BarSupplies.lua)
 	barUse = true,           -- unused buttons pointed out, easier keys suggested (BarUse.lua)
 	barUseHours = 10,        -- unused: not pressed in this many hours of play
+	barTotems = true,        -- the shaman's totem bar in the bars' look, telling what stands (Totems.lua; a reload)
 	hintBuffSoon = true,     -- a class buff running out: what renews it glows faintly (Hints.lua)
 	hintBuffSoonAt = 120,    -- running out: less than this many seconds left
 	xpGain = true,     -- experience gained: its bar shown, the new part lit (Experience.lua)
@@ -685,6 +686,8 @@ SlashCmdList.SERENE = function(msg)
 		ns.Print(("a faded part stays at %d%%"):format(ns.db.rest))
 	elseif a == "debug" and b == "menu" and ns.MenuDebug then
 		return ns.MenuDebug()
+	elseif a == "debug" and b == "totems" and ns.TotemsDebug then
+		return ns.TotemsDebug()
 	elseif a == "debug" and b == "mouse" and ns.AuraMouseDump then
 		return ns.AuraMouseDump()
 	elseif a == "debug" and b == "taint" then
@@ -724,6 +727,7 @@ SlashCmdList.SERENE = function(msg)
 		if ns.BarSetsDebug then ns.BarSetsDebug() end
 		if ns.SuppliesDebug then ns.SuppliesDebug() end
 		if ns.BarUseDebug then ns.BarUseDebug() end
+		if ns.TotemsDebug then ns.TotemsDebug() end
 		if ns.XPDebug then ns.XPDebug() end
 		if ns.SwingDebug then ns.SwingDebug() end
 		if ns.VendorDebug then ns.VendorDebug() end
