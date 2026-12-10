@@ -51,6 +51,7 @@ Tracker.lua
 Names.lua
 Merchant.lua
 Vendor.lua
+Mail.lua
 BagMenu.lua
 Bags.lua
 BagSlots.lua

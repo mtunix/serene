@@ -665,6 +665,9 @@ local PAGES = {
 		Toggle(right, "Buy a full stack", "vendor", { note = "Alt-click" })
 		Note(right, "Right click: buy one.  Shift-click: how many.")
 		Note(right, "Shift held when opening: nothing sold or repaired.")
+		Header(right, "Mail")
+		Toggle(right, "Serene's mail window", "mail", { note = "one list, collecting" })
+		Note(right, "A mail's lock keeps it when collecting; right click: its sender, its kind.", { depends = { "mail" } })
 	end },
 
 	{ "tips", "Tooltips", function(left, right)

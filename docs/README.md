@@ -1,6 +1,6 @@
 # Serene developer documentation
 
-Serene is a user interface addon for the World of Warcraft Forever client, which runs classic-era content on a retail 12.x engine. It changes how the game's interface looks and behaves rather than adding features: the chat sits on glass, the minimap becomes a compass, the unit frames, cast bar, auras, swing timer and action bars are restyled, tooltips are quieter, and most of the interface fades away when it isn't needed. The bags, bank and merchant are Serene's own windows.
+Serene is a user interface addon for the World of Warcraft Forever client, which runs classic-era content on a retail 12.x engine. It changes how the game's interface looks and behaves rather than adding features: the chat sits on glass, the minimap becomes a compass, the unit frames, cast bar, auras, swing timer and action bars are restyled, tooltips are quieter, and most of the interface fades away when it isn't needed. The bags, bank, merchant and mailbox are Serene's own windows.
 
 These pages explain how the code is organised and why it's written the way it is. A lot of it looks roundabout until you know what this client allows: values hidden in combat, frames that can't be touched during a fight, game frames whose parts have to be searched for at runtime.
 
@@ -18,6 +18,7 @@ After that, read the page for the area you're working on:
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
 | [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant |
+| [mail.md](mail.md) | Mail |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
 
 ## The look
@@ -95,6 +96,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `Names.lua` | Hides or shows the names over heads with one key. |
 | `Merchant.lua` | Buys full stacks (Alt-click or the Stack button) and restyles the game's stack-split popup. |
 | `Vendor.lua` | Draws Serene's merchant window, sells junk and repairs at every merchant. |
+| `Mail.lua` | Draws Serene's mail window: every mail in one list, the money in them, collecting and locks. |
 | `BagMenu.lua` | Draws the small menu the bags open: whose bags, an item's section. |
 | `Bags.lua` | Draws Serene's bags and bank windows and shows your other characters' items. |
 | `BagSlots.lua` | Draws the row of bag slots under the bags' header and the bank's tabs under the bank's. |

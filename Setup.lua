@@ -40,7 +40,7 @@ local PRESETS = {
 	{ key = "light", name = "A light touch",
 		text = "The game's own bars, unit frames, buffs and bags. Serene calms the chat, the tooltips and the map.",
 		values = { fade = false, idle = false, tracker = false, actionBars = false, units = false, party = false, castBar = false,
-			auras = false, menuBar = false, bags = false, merchant = false, swing = false, toast = false, top = false,
+			auras = false, menuBar = false, bags = false, merchant = false, mail = false, swing = false, toast = false, top = false,
 			barReady = false, hints = false } },
 }
 
@@ -86,6 +86,10 @@ local NEWS = {
 			{ { "percent", "Percent" }, { "lost", "Health lost" }, { "none", "None" } }, { depends = { "units", "party" } })
 		Toggle(c, "Fade them when calm", "groups.party", { note = "in a fight, hurt, ready check",
 			depends = { "fade", "party" } })
+	end },
+	{ "1.2.0", "The mailbox", function(c)
+		Toggle(c, "Serene's mail window", "mail", { note = "one list, collecting" })
+		Note(c, "Every mail in one list with the money in them summed; collect the money only, all but the locked mails, or all. A lock keeps a mail, a sender or a kind of mail in the mailbox.", { depends = { "mail" } })
 	end },
 	{ "1.2.0", "The totem bar", function(c)
 		Toggle(c, "The totem bar in the bars' look", "barTotems", { note = "shamans; reload", reload = true,
@@ -162,6 +166,7 @@ local PAGES = {
 		build = function(c)
 			Toggle(c, "Serene's bags and bank", "bags", { note = "reload", reload = true })
 			Toggle(c, "Serene's merchant window", "merchant")
+			Toggle(c, "Serene's mail window", "mail")
 			Toggle(c, "Sell the junk", "sellJunk", { note = "greys, the bags' Junk" })
 			Toggle(c, "Repair everything", "autoRepair")
 			Toggle(c, "Counts in item tooltips", "bagCounts", { note = "bank, alts", depends = { "bags" } })
