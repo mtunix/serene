@@ -61,14 +61,15 @@ end
 
 -- The groups ---------------------------------------------------------------------------------------------------------
 
-test("buffs in three groups (world, full, small), debuffs in two (removable, other)", function()
+test("buffs in four groups (kept, world, full, small), debuffs in two (removable, other)", function()
 	wow.login({})
 	local buffs, order = Groups(SereneAuras)
-	eq(order, { "world", "full", "small" }, "buff groups")
+	eq(order, { "kept", "world", "full", "small" }, "buff groups")
 	eq(buffs.full.filter, "HELPFUL")
 	local _, debuffOrder = Groups(SereneDebuffs)
 	eq(debuffOrder, { "removable", "other" }, "debuff groups")
-	-- (each group after the first starts a new line: the top row is the first group shown)
+	-- (the charges and the world shelf on the enchants' line; the short buffs and the small row each on a new one)
+	no(buffs.kept.opts.layout.forceNewLine, "kept")
 	no(buffs.world.opts.layout.forceNewLine, "world")
 	ok(buffs.full.opts.layout.forceNewLine, "full")
 	ok(buffs.small.opts.layout.forceNewLine, "small")
@@ -85,10 +86,25 @@ test("full holds what is short and not a world buff; the world shelf holds the w
 	clean()
 end)
 
-test("with tiers and world buffs off, full holds every buff and the other two groups are switched off", function()
+test("Lightning Shield keeps full size, its charges in sight: in its own group, out of full and the small row", function()
+	wow.login({})
+	local buffs = Groups(SereneAuras)
+	for _, id in ipairs({ 324, 10432 }) do -- (its first rank and its last)
+		ok(buffs.kept.opts.candidateFilters.includeSpellIDs[id], "kept")
+		ok(buffs.full.opts.candidateFilters.excludeSpellIDs[id], "not twice")
+		ok(buffs.small.opts.candidateFilters.excludeSpellIDs[id], "never a small ring")
+	end
+	local kept = Make(SereneAuras, "kept", 1)[1]
+	local full = Make(SereneAuras, "full", 1)[1]
+	eq(kept:GetWidth(), full:GetWidth(), "as large as the short buffs")
+	clean()
+end)
+
+test("with tiers and world buffs off, full holds every buff and the other groups are switched off", function()
 	wow.login({ auraTiers = false, auraWorld = false })
 	local buffs = Groups(SereneAuras)
 	eq(buffs.full.opts.candidateFilters, {}, "full: everything")
+	eq(Last(SereneAuras, "SetAuraGroupEnabled", "kept"), false, "kept off: full holds the charges too")
 	eq(Last(SereneAuras, "SetAuraGroupEnabled", "small"), false, "small off")
 	eq(Last(SereneAuras, "SetAuraGroupEnabled", "world"), false, "world off")
 	clean()
@@ -222,6 +238,15 @@ test("the top row is the first group shown: the small row and the world shelf st
 	local world = Make(SereneAuras, "world", 1)
 	ns.Refresh()
 	near(GhostOffset(), -(world[1]:GetWidth() + GAP), "the world shelf on top, alone")
+	clean()
+end)
+
+test("Lightning Shield on the top row, the short buffs on the line below", function()
+	wow.login({})
+	local kept = Make(SereneAuras, "kept", 1)
+	Make(SereneAuras, "full", 3)
+	ns.Refresh()
+	near(GhostOffset(), -(kept[1]:GetWidth() + GAP), "the charges alone on top")
 	clean()
 end)
 

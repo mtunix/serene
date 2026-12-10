@@ -9,6 +9,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --     hour of Fortitude, an aura, Well Fed) in a row of small rings under them.
 --     (The containers can't keep an aura out of one group because another took it: so the small row leaves out the
 --     buffs Serene has seen to be short, out of a fight. One never seen before may show in both rows, once.)
+--     A long buff that counts charges (Lightning Shield) never steps back: its charges are what to watch. It stands
+--     at full size first, beside the weapon enchants.
 --   - Time as a shape: the icon and its ring darken as the time runs out (the game's own swipe). The number in the
 --     last stretch (or always, or never), soft white in the last seconds.
 --   - World buffs (Songflower, Rallying Cry, Darkmoon Faire, Dire Maul...) on a shelf of their own, a fuller gold
@@ -48,6 +50,10 @@ local WORLD = {
 	[23735] = true, [23736] = true, [23737] = true, [23738] = true, -- Sayge's Dark Fortunes
 	[23766] = true, [23767] = true, [23768] = true, [23769] = true,
 	[349981] = true, -- Supercharged Chronoboon Displacer
+}
+-- Long buffs that count charges, kept at full size whatever their length (the small row shows no count): every rank.
+local KEEP = {
+	[324] = true, [325] = true, [905] = true, [945] = true, [8134] = true, [10431] = true, [10432] = true, -- Lightning Shield
 }
 -- What your class can remove, by the spell that does it (any rank; a pet's for the warlock's felhunter).
 local DISPELS = {
@@ -352,17 +358,23 @@ local function ShortSpells()
 end
 
 local function Filters(kind)
-	local world = S("auraWorld", true)
+	local world, tiers = S("auraWorld", true), S("auraTiers", true)
 	if kind == "world" then
 		return { includeSpellIDs = WORLD }
+	elseif kind == "kept" then
+		return { includeSpellIDs = KEEP }
 	elseif kind == "full" then
-		local f = {}
-		if world then f.excludeSpellIDs = WORLD end
-		if S("auraTiers", true) then f.maxDuration = Num("auraShort", 180, 10, 3600) end
+		local f, out = {}, {}
+		if world then for id in pairs(WORLD) do out[id] = true end end
+		-- (with tiers the charges have their own group; without, full holds them like every buff)
+		if tiers then for id in pairs(KEEP) do out[id] = true end end
+		if next(out) then f.excludeSpellIDs = out end
+		if tiers then f.maxDuration = Num("auraShort", 180, 10, 3600) end
 		return f
 	elseif kind == "small" then
 		local out = {}
 		if world then for id in pairs(WORLD) do out[id] = true end end
+		for id in pairs(KEEP) do out[id] = true end
 		for id in pairs(ShortSpells()) do out[id] = true end
 		return next(out) and { excludeSpellIDs = out } or {}
 	elseif kind == "removable" then
@@ -375,22 +387,25 @@ end
 
 local function Enabled(kind)
 	if kind == "world" then return S("auraWorld", true) and true or false end
-	if kind == "small" then return S("auraTiers", true) and true or false end
+	if kind == "small" or kind == "kept" then return S("auraTiers", true) and true or false end
 	if kind == "removable" then return (S("auraDispel", true) and next(canRemove)) and true or false end
 	return true
 end
 
-local BUFF_GROUPS = { { "world", 1 }, { "full", 2 }, { "small", 3 } }
-local DEBUFF_GROUPS = { { "removable", 1 }, { "other", 2 } }
+-- Each group: its kind, its place, and whether it starts a line of its own (the game starts one whenever anything, the
+-- enchants too, was placed before it). The charges and the world shelf share the enchants' line; the short buffs
+-- and the small row each start their own.
+local BUFF_GROUPS = { { "kept", 1, false }, { "world", 2, false }, { "full", 3, true }, { "small", 4, true } }
+local DEBUFF_GROUPS = { { "removable", 1, false }, { "other", 2, true } }
 
 local function AddGroups(c, filter, list)
-	for index, g in ipairs(list) do
-		local kind, order = g[1], g[2]
+	for _, g in ipairs(list) do
+		local kind, order, newLine = g[1], g[2], g[3]
 		local ok, why = pcall(c.AddAuraGroup, c, kind, filter, {
 			initializeFrame = Maker(kind),
 			candidateFilters = Filters(kind),
 			sortMethod = SORT_BY, sortDirection = SORT_WAY,
-			layout = Layout(kind, order, index > 1), -- (TopRowWidth counts on this)
+			layout = Layout(kind, order, newLine), -- (TopRowWidth counts on this)
 		})
 		if not ok then
 			problem = problem or (kind .. ": " .. tostring(why))
@@ -402,10 +417,10 @@ local function AddGroups(c, filter, list)
 end
 
 local function UpdateGroups(c, list)
-	for index, g in ipairs(list) do
-		local kind, order = g[1], g[2]
+	for _, g in ipairs(list) do
+		local kind, order, newLine = g[1], g[2], g[3]
 		pcall(c.SetAuraGroupCandidateFilters, c, kind, Filters(kind))
-		pcall(c.SetAuraGroupLayout, c, kind, Layout(kind, order, index > 1))
+		pcall(c.SetAuraGroupLayout, c, kind, Layout(kind, order, newLine))
 		pcall(c.SetAuraGroupEnabled, c, kind, Enabled(kind))
 	end
 end
@@ -472,6 +487,8 @@ local function Counted()
 		if type(id) ~= "number" or type(duration) ~= "number" then return nil end
 		if world and WORLD[id] then
 			counts.world = (counts.world or 0) + 1
+		elseif tiers and KEEP[id] then
+			counts.kept = (counts.kept or 0) + 1
 		else
 			if not tiers or (duration > 0 and duration <= limit) then counts.full = (counts.full or 0) + 1 end
 			if not short[id] then counts.small = (counts.small or 0) + 1 end
@@ -489,11 +506,11 @@ local function TopRowWidth()
 	local counts = Shown() or Counted()
 	if not counts then return nil end
 	local steps = { { counts.enchant or 0, Element("enchant"), GAP, 0, false } }
-	for index, g in ipairs(BUFF_GROUPS) do
+	for _, g in ipairs(BUFF_GROUPS) do
 		local n = Enabled(g[1]) and (counts[g[1]] or 0) or 0
-		-- (a new line for every group after the first, as Layout tells the game: the game starts one whenever
-		-- anything, the enchants too, was placed before it)
-		steps[#steps + 1] = { n, Element(g[1]), g[1] == "small" and SMALL_GAP or GAP, GAP, index > 1 }
+		-- (a new line where Layout tells the game to start one: the game starts it whenever anything, the enchants
+		-- too, was placed before it)
+		steps[#steps + 1] = { n, Element(g[1]), g[1] == "small" and SMALL_GAP or GAP, GAP, g[3] }
 	end
 	local most = Num("auraPerRow", 12, 3, 30) * (Element("full") + GAP)
 	local line, placed, spacing = 0, false, 0
