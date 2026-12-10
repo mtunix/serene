@@ -214,46 +214,131 @@ test("\"bags\": a row of your bag slots, each with its bag's icon and the room l
 	clean()
 end)
 
-test("at a banker, \"tabs\": how full each tab is, and buying one more on the game's own bank page", function()
+test("at a banker, \"tabs\": a slot for each tab, how full it is, and one more bought through the game's question", function()
+	local bought = {}
 	C_Bank.FetchPurchasedBankTabData = function() return { { ID = 6, name = "Tab 1" } } end
 	C_Bank.CanPurchaseBankTab = function() return true end
 	C_Bank.FetchNextPurchasableBankTabData = function() return { tabCost = 100000 } end
+	C_Bank.PurchaseBankTab = function(bankType) bought[#bought + 1] = bankType end
 	wow.bags[6] = { size = 10, [1] = { id = 2589, count = 5 }, [2] = { id = 2592, count = 2 } }
 	Login()
 	wow.fire("BANKFRAME_OPENED")
 	wow.advance(0.2)
 	ok(SereneBank:IsShown(), "the bank")
 	SereneBank.tabsWord:GetScript("OnClick")(SereneBank.tabsWord, "LeftButton")
-	ok(SereneBank.tabsText:IsShown(), "the tabs as words")
-	eq(SereneBank.tabsText:GetText(), "Tab 1 2/10")
-	ok(SereneBank.buyWord:IsShown(), "one more to buy")
-	ok(SereneBank.buyWord.text:GetText():find("buy a tab"), "a tab")
-	SereneBank.buyWord:GetScript("OnClick")(SereneBank.buyWord, "LeftButton")
-	eq(BankFrame:GetParent(), UIParent, "the game's own bank page shown")
-	no(SereneBank:IsShown(), "Serene's bank away meanwhile")
+	local first, plus = SereneBank.slots[1], SereneBank.slots[2]
+	ok(first and first:IsShown(), "the first tab")
+	ok(first.slot.own, "the bank's own room: no bag in it")
+	eq(first.free:GetText(), 8, "eight of ten free")
+	ok(plus and plus:IsShown() and plus.plus:IsShown(), "the next to buy: a \"+\"")
+	no(first.sereneBuyer and first.sereneBuyer:IsShown(), "a bought tab: Serene's own slot")
+	ok(SereneBank.buyWord:IsShown() and SereneBank.buyWord.text:GetText():find("buy a tab"), "and the word")
+	local buyer = SereneBank.buyWord.sereneBuyer
+	ok(buyer and buyer:IsShown(), "the game's own button over the word")
+	eq(wow.state(buyer).templates, "BankPanelPurchaseButtonScriptTemplate")
+	ok(plus.sereneBuyer and plus.sereneBuyer:IsShown(), "and over the \"+\"")
+	plus.sereneBuyer:Click()
+	eq(wow.popup and wow.popup.which, "CONFIRM_BUY_BANK_TAB", "the game asks first")
+	eq(wow.popup.data.bankType, Enum.BankType.Character, "for the character's bank")
+	eq(#bought, 0, "nothing bought by Serene itself")
+	ok(SereneBank:IsShown(), "Serene's bank stays")
+	ok(BankFrame:GetParent() ~= UIParent, "the game's bank page out of sight")
 	wow.fire("BANKFRAME_CLOSED")
-	ok(BankFrame:GetParent() ~= UIParent, "the game's bank out of sight again")
+	C_Bank.PurchaseBankTab = nil
 	clean()
 end)
 
-test("at a banker with no bank yet: its free first tab bought, as the game's own page does", function()
-	local bought = {}
-	local tabs = {}
+test("a bank with no tab yet: the game's own page shows at the banker, out of sight, and buys the free tab itself", function()
+	local bought, tabs = {}, {}
 	C_Bank.FetchPurchasedBankTabData = function() return tabs end
+	C_Bank.CanPurchaseBankTab = function() return true end
 	C_Bank.FetchNextPurchasableBankTabData = function() return { tabCost = tabs[1] and 100000 or 0 } end
-	C_Bank.PurchaseBankTab = function(bankType)
-		bought[#bought + 1] = bankType
-		tabs[#tabs + 1] = { ID = 6, name = "Tab 1" }
-	end
+	C_Bank.PurchaseBankTab = function(bankType) bought[#bought + 1] = bankType end
 	wow.bags[6] = { size = 10 }
 	Login()
+	eq(BankFrame:GetParent(), UIParent, "the game's page waits where the game can show it")
+	BankFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116) -- (the game: its panel layout's left place)
+	BankFrame:Show()
 	wow.fire("BANKFRAME_OPENED")
-	eq(bought, { Enum.BankType.Character }, "the free tab bought")
+	wow.advance(0.2)
+	eq(#bought, 0, "C_Bank.PurchaseBankTab: the game's page alone (an addon calling it is blocked)")
+	eq(BankFrame:GetAlpha(), 0, "the page out of sight")
+	local _, _, _, x = BankFrame:GetPoint(1)
+	eq(x, -10000, "off the screen")
+	ok(SereneBank:IsShown(), "Serene's bank instead")
+	tabs[1] = { ID = 6, name = "Tab 1" } -- (the game's page bought it)
+	wow.fire("BANK_TABS_CHANGED")
+	BankFrame:Hide()
 	wow.fire("BANKFRAME_CLOSED")
+	wow.advance(0.1)
+	ok(BankFrame:GetParent() ~= UIParent, "a tab now: the page away with the game's other windows")
+	clean()
+end)
+
+test("a bank remembered with room: its page away from the start, even before the game says it has tabs", function()
+	C_Bank.PurchaseBankTab = function() end
+	Login()
 	wow.fire("BANKFRAME_OPENED")
-	eq(#bought, 1, "a tab with a price: never bought by itself")
+	wow.advance(0.2)
 	wow.fire("BANKFRAME_CLOSED")
+	wow.advance(0.1)
+	eq(BankFrame:GetParent(), UIParent, "no tab, nothing remembered: still waiting where the game can show it")
+	local inv = ns.db.inv
+	for _, characters in pairs(inv) do
+		for _, me in pairs(characters) do me.bank, me.bankFree = {}, 10 end
+	end
+	BankFrame:Show()
+	BankFrame:Hide()
+	wow.advance(0.1)
+	ok(BankFrame:GetParent() ~= UIParent, "remembered with room: away")
 	C_Bank.PurchaseBankTab = nil
+	clean()
+end)
+
+test("at a banker, the next tab bought through the game's own question; the free one shows as free", function()
+	C_Bank.FetchPurchasedBankTabData = function() return {} end
+	C_Bank.CanPurchaseBankTab = function() return true end
+	C_Bank.FetchNextPurchasableBankTabData = function() return { tabCost = 0 } end
+	Login()
+	wow.fire("BANKFRAME_OPENED")
+	wow.advance(0.2)
+	eq(SereneBank.tabsText:GetText(), "No tabs yet")
+	ok(SereneBank.buyWord.text:GetText():find("buy a tab  free"), "the first tab: free")
+	local buyer = SereneBank.buyWord.sereneBuyer
+	ok(buyer and buyer:IsShown(), "bought through the game's own button")
+	buyer:Click()
+	eq(wow.popup and wow.popup.which, "CONFIRM_BUY_BANK_TAB", "the game asks first")
+	wow.fire("BANKFRAME_CLOSED")
+	clean()
+end)
+
+test("a bag put in a tab after the first, and taken out: where the game's own page keeps tabs' bags", function()
+	local TAB_BAGS = Enum.BagIndex.Characterbanktab
+	wow.items[4500] = { name = "Traveler's Backpack", quality = 1, classID = 1, icon = 133628, equipLoc = "INVTYPE_BAG" }
+	C_Bank.FetchPurchasedBankTabData = function() return { { ID = 6, name = "Tab 1" }, { ID = 7, name = "Tab 2" } } end
+	wow.bags[6] = { size = 28 }
+	wow.bags[TAB_BAGS] = { size = 9 } -- (the game's container of the tabs' bags: a tab's bag at its number)
+	Login()
+	wow.fire("BANKFRAME_OPENED")
+	wow.advance(0.2)
+	SereneBank.tabsWord:GetScript("OnClick")(SereneBank.tabsWord, "LeftButton")
+	local first, second = SereneBank.slots[1], SereneBank.slots[2]
+	ok(second and second:IsShown(), "the second tab")
+	eq(second.slot.has, nil, "no bag in it yet")
+	wow.cursor = { "item", 4500 }
+	first:GetScript("OnClick")(first, "LeftButton")
+	eq(wow.cursor and wow.cursor[2], 4500, "the first tab takes no bag: still on the cursor")
+	second:GetScript("OnReceiveDrag")(second)
+	eq(wow.bags[TAB_BAGS][2] and wow.bags[TAB_BAGS][2].id, 4500, "dropped on the second: in the tabs' bags, at 2")
+	eq(wow.cursor, nil, "off the cursor")
+	wow.bags[7] = { size = 16 }
+	wow.fire("BAG_CONTAINER_UPDATE")
+	wow.advance(0.2)
+	eq(second.slot.has, 133628, "its icon")
+	eq(second.free:GetText(), 16, "its room")
+	second:GetScript("OnClick")(second, "LeftButton")
+	eq(wow.cursor and wow.cursor[2], 4500, "clicked: taken out onto the cursor")
+	wow.fire("BANKFRAME_CLOSED")
 	clean()
 end)
 

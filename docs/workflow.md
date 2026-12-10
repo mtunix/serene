@@ -120,7 +120,7 @@ Most problems on this client only appear in a fight, because of secret values an
 | Party | tiles dressed and how many show power, groups restyled, tiles waiting for a fight to end |
 | PartyAuras | tiles and cards with Serene's auras, the game's aura holders put away, the game's raid-frame icon CVars, the missing buffs shown, the lanes' sizes on one tile and one card (an empty one should be 0 wide), what you can remove, or why not |
 | Vendor | the ammo slot's item, the ammo taken as yours and where from, its family and stack, your quivers and pouches (bag, free slots, family), and what "fill quiver" would buy or why not |
-| Bags | shown state, protected buttons, bank tab inventory slots by index and by id |
+| Bags | shown state, protected buttons, each bank tab with its size and the bag it holds |
 | MenuBar | micro buttons with their labels and state |
 | TopBar | geometry, alpha, mouse-over now and after 3 s, Fade's view of it |
 | Toasts | anchor, alert systems found, and per toast its parts, icon, masks and any game art still showing |

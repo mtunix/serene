@@ -4,9 +4,10 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- The row under the bags' header, and under the bank's (Bags.lua draws the windows; this, the slots in them):
 -- * "bags" on the bags: your bag slots, each with its bag's icon and the room left in it. Drop a bag on one: put on,
 --   or swapped; drag one away (or click it): taken off; the mouse over one: its items stand out, the rest fade.
--- * "tabs" on the bank (at a banker): the bank's tabs, how full each is, and one more to buy (on the game's own bank
---   page: its price, its confirmation). Forever's bank, where each tab holds a bag: a slot for each tab, the next to
---   buy a "+". A bank of the older kind: its bag slots, the next to buy among them.
+-- * "tabs" on the bank (at a banker): the bank's tabs, how full each is, and one more to buy (a click: the game asks
+--   first, its price in its question; a new bank's first tab is free). Forever's bank, where each tab after the first
+--   holds a bag: a slot for each tab (the first: the bank's own room, no bag), the next to buy a "+". A bank of the
+--   older kind: its bag slots, the next to buy among them (on the game's own bank page: its price, its confirmation).
 
 local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local SLOT = 26                       -- a bag slot in the row
@@ -62,33 +63,28 @@ local function BankBagSlots()
 	return list
 end
 
--- The newer bank's tabs as slots (Forever): each tab holds a bag of its own, in an inventory slot the game names
--- (C_Bank.BankBagTypeAndIDToInvSlot). Empty when the game has no such slots: the tabs are then only words.
-local TabInvSlot = C_Bank and C_Bank.BankBagTypeAndIDToInvSlot
-local function TabInv(index, id)
-	local types = Enum and Enum.BankType
-	if not (TabInvSlot and types) then return nil end
-	-- (unknown whether the game wants the tab's index or its id: both asked, /serene debug shows each)
-	for _, key in ipairs({ index, id }) do
-		local inv = Clean(Safe(TabInvSlot, types.Character, key))
-		if type(inv) == "number" and inv > 0 then return inv end
-	end
-end
-
+-- The newer bank's tabs as slots (Forever). The first tab is the bank's own room and holds no bag; every later one
+-- holds a bag, which the game keeps in a container of its own (Enum.BagIndex.Characterbanktab), at the tab's number:
+-- read, picked up and put down there, as the game's own bank page does. Empty where the game has no such container:
+-- the tabs are then only words.
+local TAB_BAGS = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
 local function BankTabSlots()
-	local list, any = {}, false
+	local list = {}
+	if not (TAB_BAGS and Container.PickupContainerItem) then return list end
 	for index, tab in ipairs(BankTabs()) do
-		local inv = TabInv(index, tab.id)
-		any = any or inv ~= nil
-		list[#list + 1] = { bag = tab.id, index = index, tab = true, tabInv = inv or false,
+		list[#list + 1] = { bag = tab.id, index = index, tab = true, own = index == 1,
 			name = tab.name or ("Tab " .. index) }
 	end
-	return any and list or {}
+	return list
 end
 
 local function ReadSlot(slot)
 	if slot.tab then
-		slot.inv = slot.tabInv or nil
+		slot.inv = nil
+		local info = not (slot.own or slot.locked) and Safe(Container.GetContainerItemInfo, TAB_BAGS, slot.index)
+		slot.has = type(info) == "table" and Clean(info.iconFileID) or nil
+		slot.busy = slot.has and Clean(info.isLocked) and true or false
+		return slot
 	else
 		-- (the older bank's bag slots: by their number, 1 asking for a bag slot rather than an item slot)
 		slot.inv = InvSlot(slot.bag) or (slot.index and Clean(Safe(_G.BankButtonIDToInvSlotID, slot.index, 1))) or nil
@@ -104,9 +100,52 @@ local EMPTY_SLOT = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
 local PutBag = _G.PutItemInBag or Container.PutItemInBag
 local PickupBag = _G.PickupBagFromSlot or Container.PickupBagFromSlot
 
-local function PutOn(inv)
-	if PutBag then return Safe(PutBag, inv) end
-	if _G.EquipCursorItem then Safe(_G.EquipCursorItem, inv) end
+-- (a slot that holds a bag: one of yours, the older bank's, or a bought tab after the first)
+local function Holds(slot)
+	return slot.inv ~= nil or (slot.tab and not (slot.own or slot.locked)) or false
+end
+
+-- The bag on the cursor put in the slot (swapped with the one there).
+local function PutOn(slot)
+	if slot.tab then return Safe(Container.PickupContainerItem, TAB_BAGS, slot.index) end
+	if PutBag then return Safe(PutBag, slot.inv) end
+	if _G.EquipCursorItem then Safe(_G.EquipCursorItem, slot.inv) end
+end
+
+-- The slot's bag taken onto the cursor.
+local function TakeOff(slot)
+	if slot.tab then return Safe(Container.PickupContainerItem, TAB_BAGS, slot.index) end
+	if PickupBag then Safe(PickupBag, slot.inv) end
+end
+
+-- The game's own button for buying a bank tab, over one of Serene's (the "buy a tab" word, the "+" slot). The game
+-- keeps C_Bank.PurchaseBankTab from addons, so a click on Serene's own button is blocked; a button of this template
+-- is the game's way in for addons: its click puts the game's question up (CONFIRM_BUY_BANK_TAB), and "Yes" buys.
+-- Its own page would buy a new bank's free first tab as it shows, but that page stays out of sight here, so the
+-- free one is bought this way too. Shown or hidden with `on`; false where the client has no such template.
+local function Buyer(over, on)
+	local buyer = over.sereneBuyer
+	if buyer == nil and on then
+		local types = Enum and Enum.BankType
+		local made, frame = pcall(CreateFrame, "Button", nil, over, "BankPanelPurchaseButtonScriptTemplate")
+		buyer = types and made and frame or false
+		if buyer then
+			buyer:SetAttribute("overrideBankType", types.Character)
+			buyer:SetAllPoints()
+			buyer:SetFrameLevel(over:GetFrameLevel() + 1)
+			-- (the mouse over it: as over what it covers, its tooltip and its light)
+			buyer:SetScript("OnEnter", function() local enter = over:GetScript("OnEnter") if enter then enter(over) end end)
+			buyer:SetScript("OnLeave", function() local leave = over:GetScript("OnLeave") if leave then leave(over) end end)
+			if over.light then
+				local light = buyer:CreateTexture(nil, "HIGHLIGHT")
+				light:SetAllPoints()
+				light:SetColorTexture(1, 1, 1, 0.08)
+			end
+		end
+		over.sereneBuyer = buyer
+	end
+	if buyer then buyer:SetShown(on) end
+	return buyer and true or false
 end
 
 -- (the mouse over a bag: the cells holding what is in it stay, the others fade)
@@ -129,7 +168,11 @@ local function SlotTip(win, button)
 	if not slot or not ns.ShowTip then return end
 	ns.ShowTip(button, function(tooltip)
 		if slot.has then
-			Safe(tooltip.SetInventoryItem, tooltip, "player", slot.inv)
+			if slot.tab then
+				Safe(tooltip.SetBagItem, tooltip, TAB_BAGS, slot.index)
+			else
+				Safe(tooltip.SetInventoryItem, tooltip, "player", slot.inv)
+			end
 			if slot.tab then tooltip:AddLine(ns.MUTED .. "In " .. slot.name .. "|r") end
 			local size = NumSlots(slot.bag)
 			if size > 0 then tooltip:AddLine(ns.MUTED .. ("%d of %d free"):format(FreeSlots(slot.bag), size) .. "|r") end
@@ -141,14 +184,16 @@ local function SlotTip(win, button)
 			tooltip:AddLine(slot.name, SOFT[1], SOFT[2], SOFT[3])
 			tooltip:AddLine(ns.MUTED .. "Not bought yet|r")
 			if slot.buyable and win.buy then
-				if win.buyCost then tooltip:AddLine(Money(win.buyCost), 1, 1, 1) end
-				if ns.TipHint then ns.TipHint(tooltip, "Click: buy it (on the game's own bank page)") end
+				if win.buyCost then tooltip:AddLine(win.buyCost == 0 and "Free" or Money(win.buyCost), 1, 1, 1) end
+				if ns.TipHint then ns.TipHint(tooltip, "Click: buy it (" .. win.buyHow:lower() .. ")") end
 			end
 		else
 			tooltip:AddLine(slot.name, SOFT[1], SOFT[2], SOFT[3])
 			local size = slot.bag and NumSlots(slot.bag) or 0
 			if size > 0 then tooltip:AddLine(ns.MUTED .. ("%d of %d free"):format(FreeSlots(slot.bag), size) .. "|r") end
-			if slot.inv then
+			if slot.own then
+				tooltip:AddLine(ns.MUTED .. "The bank's own room: no bag in this one|r")
+			elseif Holds(slot) then
 				tooltip:AddLine(ns.MUTED .. (slot.tab and "No bag in it" or "Empty") .. "|r")
 				if ns.TipHint then ns.TipHint(tooltip, "Drop a bag here: put it on") end
 			end
@@ -176,9 +221,9 @@ local function SlotButton(win, index)
 	button.plus = Text(button, "GameFontHighlight", MUTED_RGB)
 	button.plus:SetPoint("CENTER")
 	button.plus:SetText("+")
-	local light = button:CreateTexture(nil, "HIGHLIGHT")
-	light:SetAllPoints()
-	light:SetColorTexture(1, 1, 1, 0.08)
+	button.light = button:CreateTexture(nil, "HIGHLIGHT")
+	button.light:SetAllPoints()
+	button.light:SetColorTexture(1, 1, 1, 0.08)
 	button:SetScript("OnClick", function(self, mouse)
 		local slot = self.slot
 		if not slot then return end
@@ -186,22 +231,23 @@ local function SlotButton(win, index)
 			if slot.buyable and win.buy then win.buy() end
 			return
 		end
-		if not slot.inv then return end
-		if CursorHasItem and CursorHasItem() then return PutOn(slot.inv) end
+		if not Holds(slot) then return end
+		if CursorHasItem and CursorHasItem() then return PutOn(slot) end
 		if not slot.has then return end
 		if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
-			local link = Clean(Safe(GetInventoryItemLink, "player", slot.inv))
+			local link = slot.tab and Clean(Safe(Container.GetContainerItemLink, TAB_BAGS, slot.index))
+				or Clean(Safe(GetInventoryItemLink, "player", slot.inv))
 			if link and Safe(HandleModifiedItemClick, link) then return end
 		end
-		if mouse == "LeftButton" and PickupBag then Safe(PickupBag, slot.inv) end
+		if mouse == "LeftButton" then TakeOff(slot) end
 	end)
 	button:SetScript("OnDragStart", function(self)
 		local slot = self.slot
-		if slot and slot.has and PickupBag then Safe(PickupBag, slot.inv) end
+		if slot and slot.has then TakeOff(slot) end
 	end)
 	button:SetScript("OnReceiveDrag", function(self)
 		local slot = self.slot
-		if slot and slot.inv and not slot.locked then PutOn(slot.inv) end
+		if slot and Holds(slot) then PutOn(slot) end
 	end)
 	button:SetScript("OnEnter", function(self)
 		SlotTip(win, self)
@@ -247,6 +293,7 @@ local function PlaceSlots(win, list)
 			button.free:SetText(size > 0 and FreeSlots(slot.bag) or "")
 		end
 		button.plus:SetShown(slot.buyable and win.buy ~= nil or false)
+		Buyer(button, slot.buyable and win.buyTab or false)
 		local faint = slot.locked and not slot.buyable
 		for _, side in ipairs({ "top", "bottom", "left", "right" }) do button.lines[side]:SetAlpha(faint and 0.35 or 1) end
 		button.lines:Fit()
@@ -275,14 +322,14 @@ function ns.BagSlotsRow(win, live)
 	win.rowHeight = SLOTS_ROW
 end
 
--- The bank's tabs row: how full each is, and one more to buy (on the game's own page: its confirmation, its price).
--- A bank with bag slots: the slots instead (the next to buy among them).
+-- The bank's tabs row: how full each is, and one more to buy (the game asks first). A bank with bag slots: the slots
+-- instead (the next to buy among them, on the game's own page: its confirmation, its price).
 function ns.BankTabsRow(win, live)
 	win.rowHeight = 0
 	win.tabsWord:SetShown(live)
 	win.tabsText:Hide()
 	win.buyWord:Hide()
-	win.buy, win.buyCost = nil, nil
+	win.buy, win.buyCost, win.buyTab = nil, nil, false
 	if not live then return HideSlots(win) end
 	local slots = BankBagSlots()
 	win.bankBags = slots[1] ~= nil
@@ -318,10 +365,12 @@ function ns.BankTabsRow(win, live)
 			cost, what = Clean(Safe(_G.GetBankSlotCost, bought)), "bag slot"
 		end
 	end
+	win.buyTab = Buyer(win.buyWord, what == "tab")
 	if what then
 		win.buyTip, win.buyCost = "Buy a " .. what, cost
-		win.buyWord:SetWords("buy a " .. what .. (cost and ("  " .. Money(cost)) or ""))
-		win.buy = win.Reveal
+		win.buyWord:SetWords("buy a " .. what .. (cost and ("  " .. (cost == 0 and "free" or Money(cost))) or ""))
+		win.buy = win.Reveal -- (what a click on the word or the "+" does where no button of the game's covers it)
+		win.buyHow = win.buyTab and "The game asks first" or "On the game's own bank page"
 	end
 	if win.bankBags then
 		-- (the slots, the one to buy among them: a "+")
@@ -334,7 +383,7 @@ function ns.BankTabsRow(win, live)
 	win.tabBags = tabSlots[1] ~= nil
 	if win.tabBags then
 		if what == "tab" then
-			tabSlots[#tabSlots + 1] = { tab = true, tabInv = false, locked = true, buyable = true,
+			tabSlots[#tabSlots + 1] = { tab = true, index = #tabSlots + 1, locked = true, buyable = true,
 				name = "Tab " .. (#tabSlots + 1) }
 		end
 		PlaceSlots(win, tabSlots)
@@ -349,15 +398,13 @@ function ns.BankTabsRow(win, live)
 	if what then win.buyWord:Show() end
 end
 
--- /serene debug (from Bags'): each tab, the inventory slot its bag sits in, asked by the tab's index and by its id.
+-- /serene debug (from Bags'): each tab, its container, its size, and the bag it holds.
 function ns.BankTabsDebug()
 	local tabs = {}
 	for index, tab in ipairs(BankTabs()) do
-		local types = Enum and Enum.BankType
-		local byIndex = TabInvSlot and types and Clean(Safe(TabInvSlot, types.Character, index))
-		local byId = TabInvSlot and types and Clean(Safe(TabInvSlot, types.Character, tab.id))
-		tabs[#tabs + 1] = ("%d (bag %s): slot %s / by id %s, %d slots"):format(index, tostring(tab.id), tostring(byIndex),
-			tostring(byId), NumSlots(tab.id))
+		local bag = TAB_BAGS and index > 1 and Clean(Safe(Container.GetContainerItemLink, TAB_BAGS, index))
+		tabs[#tabs + 1] = ("%d (bag %s): %d slots, %s"):format(index, tostring(tab.id), NumSlots(tab.id),
+			index == 1 and "the bank's own" or (bag or "no bag"))
 	end
-	ns.Print("bank tabs: " .. (tabs[1] and table.concat(tabs, "; ") or "none") .. (TabInvSlot and "" or " (no bag slots API)"))
+	ns.Print("bank tabs: " .. (tabs[1] and table.concat(tabs, "; ") or "none") .. (TAB_BAGS and "" or " (no tab bags)"))
 end
