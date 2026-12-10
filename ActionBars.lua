@@ -54,7 +54,7 @@ local Actions = ns.Actions
 local Region, Glows = Actions.Region, Actions.Glows
 ns.BAR_KEYS = { { "main", "Action Bar 1" }, { "bar2", "Action Bar 2" }, { "bar3", "Action Bar 3" },
 	{ "bar4", "Action Bar 4" }, { "bar5", "Action Bar 5" }, { "bar6", "Action Bar 6" }, { "bar7", "Action Bar 7" },
-	{ "bar8", "Action Bar 8" }, { "pet", "Pet bar" }, { "stance", "Stance bar" } }
+	{ "bar8", "Action Bar 8" }, { "pet", "Pet bar" }, { "stance", "Stance bar" }, { "totem", "Totem bar" } }
 local BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight",
 	"MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar" }
 -- The art of the older bar (where the game still has it): textures only, never the frames holding buttons.
@@ -130,11 +130,11 @@ local function Empty(button)
 	end
 end
 
--- The glass's line and the ring: soft gold, soft red out of range.
+-- The glass's line and the ring: soft gold (a totem's in its element's colour, Totems.lua), soft red out of range.
 local function Edge(button)
 	local p = parts[button]
 	if not p then return end
-	local c = button.sereneFar and RANGE or LINE
+	local c = button.sereneFar and RANGE or (ns.TotemTint and ns.TotemTint(button)) or LINE
 	local a = button.sereneFar and 0.9 or GLASS_LINE
 	for _, side in ipairs({ "top", "bottom", "left", "right" }) do
 		pcall(p.lines[side].SetColorTexture, p.lines[side], c[1], c[2], c[3], a)
@@ -606,6 +606,7 @@ local function Look(button)
 	glowLit[button] = HasProc(button)
 	Proc(button, glowLit[button])
 	if ns.CooldownLook then ns.CooldownLook(button) end
+	if ns.TotemLook then ns.TotemLook(button) end
 end
 
 local function Dress(button)
@@ -760,6 +761,11 @@ function ns.BarsKey(button)
 			pcall(key.SetVertexColor, key, MUTED[1], MUTED[2], MUTED[3])
 		end
 	end
+end
+
+-- The glass's line or the ring painted again (Totems.lua: once the game has given a totem button its element).
+function ns.BarsEdge(button)
+	if dressed[button] then Edge(button) end
 end
 
 function ns.BarsEach(fn)

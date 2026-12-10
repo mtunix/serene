@@ -16,7 +16,7 @@ After that, read the page for the area you're working on:
 | [tooltips-toasts.md](tooltips-toasts.md) | Tooltip, Toasts |
 | [units.md](units.md) | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience |
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
-| [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse |
+| [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
 | [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
 
@@ -75,6 +75,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `BarSets.lua` | Keeps a copy of your bars, puts back what left them by itself (a talent reset), and saves named sets. |
 | `BarSupplies.lua` | Keeps macros pointing at the best food, water, potions and bandages you carry. |
 | `BarUse.lua` | Notices buttons you never press and suggests easier keys for the ones you press most (`/serene review`). |
+| `Totems.lua` | Puts the shaman's totem bar in the bars' look, with each totem's time left on its button and the pickers on glass. |
 | `MenuBar.lua` | Replaces the micro menu and bag buttons with a band of words under the top bar. |
 | `Experience.lua` | Shows the experience bar for a moment when you gain experience, with the new part lit gold. |
 | `Toasts.lua` | Restyles the recipe and achievement toasts and lets you move them. |

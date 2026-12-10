@@ -34,7 +34,7 @@ At the start of any task touching code:
    | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience | [docs/units.md](docs/units.md) |
    | Auras, AuraFrame, UnitAuras, PartyAuras | [docs/auras.md](docs/auras.md) |
    | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant | [docs/bags-merchant.md](docs/bags-merchant.md) |
-   | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse | [docs/action-bars.md](docs/action-bars.md) |
+   | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems | [docs/action-bars.md](docs/action-bars.md) |
    | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup | [docs/shell.md](docs/shell.md) |
    | A game API, a frame of the game's, what is secret, textures | [docs/forever-client.md](docs/forever-client.md) |
    | Secret values and combat lockdown in code, hooks, the module shape, settings and saved data | [docs/architecture.md](docs/architecture.md) |

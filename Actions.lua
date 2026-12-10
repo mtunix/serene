@@ -5,7 +5,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- Hints, BarCooldowns, BarPing, BarUse, Ranks, Reagents...). Only reading: nothing here changes a button or a slot.
 --   ns.Actions.Buttons(all) / Each(fn, all)  the game's action buttons (all: the pet's, stances' and possess' too),
 --                                            whether or not Serene's action bars are on
---   BarOf(button), BarButtons(button)        its bar's key ("main", "bar2"... "pet", "stance"), that bar's buttons
+--   BarOf(button), BarButtons(button)        its bar's key ("main", "bar2"... "pet", "stance", "totem"), that bar's
+--                                            buttons
 --   Slot(button)                             the action slot it shows (nil: none, or not an action button)
 --   What(slot)                               what is on a slot, as a word that stays the same while it does
 --                                            ("spell:133", "macro:<name>"; saved by BarUse.lua, so never change it)
@@ -22,7 +23,8 @@ Actions.SLOTS = 180 -- every action slot (all pages, stances and forms)
 local GCD_HOLD = 1.6 -- a cooldown with no word on the global one counts once it lasts longer than this
 
 -- Each family of buttons: how many, the bar it is for the looks (Edit Mode's names, Action Bar 1 to 8), its
--- binding's name and its bar's name as said to the player. The first eight hold action slots.
+-- binding's name and its bar's name as said to the player. The first eight and the totem bar's hold action slots;
+-- a family of single buttons lists their names (the totem bar's Call and Recall buttons cast a spell, no slot).
 Actions.FAMILIES = {
 	{ prefix = "ActionButton", count = 12, bar = "main", binding = "ACTIONBUTTON", label = "Bar 1", slots = true },
 	{ prefix = "MultiBarBottomLeftButton", count = 12, bar = "bar2", binding = "MULTIACTIONBAR1BUTTON", label = "Bar 2", slots = true },
@@ -35,6 +37,10 @@ Actions.FAMILIES = {
 	{ prefix = "PetActionButton", count = 10, bar = "pet" },
 	{ prefix = "StanceButton", count = 10, bar = "stance" },
 	{ prefix = "PossessButton", count = 2, bar = "stance" },
+	-- (the shaman's totem bar: an element's choice on each of its three pages, MultiCastActionBarFrame)
+	{ prefix = "MultiCastActionButton", count = 12, bar = "totem", binding = "MULTICASTACTIONBUTTON", label = "Totems",
+		slots = true },
+	{ names = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }, bar = "totem" },
 }
 
 local CAB = _G.C_ActionBar
@@ -44,14 +50,14 @@ local CAB = _G.C_ActionBar
 local slotButtons, allButtons -- the lists, once found after login
 local barOf = {}     -- button -> its bar's key
 local byBar = {}     -- bar key -> its slot buttons, in order
-local holdsSlot = {} -- button -> true for the eight families that hold action slots
+local holdsSlot = {} -- button -> true for the families that hold action slots
 
 local function Collect()
 	local slots, all = {}, {}
 	wipe(byBar)
 	for _, family in ipairs(Actions.FAMILIES) do
-		for index = 1, family.count do
-			local button = _G[family.prefix .. index]
+		for index = 1, family.names and #family.names or family.count do
+			local button = _G[family.names and family.names[index] or (family.prefix .. index)]
 			if type(button) == "table" and button.GetObjectType and button.SetAlpha then
 				all[#all + 1] = button
 				barOf[button] = family.bar
