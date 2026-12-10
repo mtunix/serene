@@ -713,6 +713,13 @@ local TEMPLATE_PARTS = {
 		f.ScrollBar = bar
 	end,
 	InputBoxTemplate = function(f) end,
+	-- (the game's button for addons to buy a bank tab: a click puts the game's question up, for the bank type in
+	-- its "overrideBankType" attribute)
+	BankPanelPurchaseButtonScriptTemplate = function(f)
+		f:SetScript("OnClick", function(self)
+			StaticPopup_Show("CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = self:GetAttribute("overrideBankType") })
+		end)
+	end,
 }
 
 function CreateFrame(kind, name, parent, templates)
@@ -1287,8 +1294,8 @@ TooltipDataProcessor = { AllTypes = "ALL",
 Enum = {
 	TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4, Currency = 5, Macro = 25, Toy = 21 },
 	TooltipDataLineType = { None = 0, Blank = 1, UnitName = 2, SellPrice = 11 },
-	BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = 5, Bank = -1, Keyring = -2,
-		Characterbanktab = 6, AccountBankTab_1 = 12 },
+	BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = 5, Keyring = -1,
+		Characterbanktab = -2, Accountbanktab = -3, CharacterBankTab_1 = 6, AccountBankTab_1 = 15 },
 	ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Artifact = 6, Heirloom = 7 },
 	ItemClass = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Projectile = 6,
 		Tradegoods = 7, Recipe = 9, Quiver = 11, Questitem = 12, Key = 13, Miscellaneous = 15 },

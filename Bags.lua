@@ -16,8 +16,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   to look at; "bank" at the top: the bank, from anywhere. Item tooltips say how many are in the bank or on your
 --   other characters (with the game's tooltip lines: Shift, when calm tooltips keep addons' lines for it).
 -- * Your bag slots: "bags" at the top shows them in a row (the bank's: "bags" there, or "tabs" where each tab holds a
---   bag, Forever's bank: a slot for each tab, the next to buy a "+"; a new bank's free first tab: bought by
---   itself, as the game does). Drop
+--   bag, Forever's bank: a slot for each tab, the next to buy a "+": a click, and the game asks first; a new
+--   bank's free first tab: bought by the game itself, as without Serene). Drop
 --   a bag on one: put on, or swapped; drag one away: taken off; the mouse over one: its items stand out.
 -- * "make room" at the top: the cheapest stack in your bags (what a vendor pays for it), glowing in its cell, in a
 --   small glass above the window. Delete it, or skip it for the next cheapest, until one is gone; or keep it: never
@@ -57,7 +57,7 @@ local protectedButtons = false -- the game's item buttons are protected here: la
 local glowAt, glowed = {}, {}  -- "bag:slot" -> when its glow began / glowed this opening
 local glowUntil = 0            -- (no glow after this: nothing to animate)
 local bagsByBank = false       -- the bags opened because a banker was spoken to (closed with the bank)
-local Refresh, PutDown         -- (below)
+local Refresh, PutDown, Aside  -- (below)
 local Menu = ns.BagMenu        -- (the small menu: whose bags, an item's section; BagMenu.lua)
 
 -- Reading the bags ----------------------------------------------------------------------------------------------------
@@ -751,12 +751,13 @@ local function MakeWindow(kind)
 			end
 		end)
 		win.tabsWord:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
-		-- (buying one more: the game's own bank page, with its price and confirmation; put away again on
-		-- BANKFRAME_CLOSED)
+		-- (buying a bag slot, or a tab where the client has no button of its own for it: the game's own bank page,
+		-- with its price and confirmation; put away again on BANKFRAME_CLOSED)
 		function win.Reveal()
 			local frame = _G.BankFrame
 			if not frame then return end
 			revealing = true
+			Aside(false)
 			frame:SetParent(UIParent)
 			win:Hide()
 		end
@@ -764,7 +765,7 @@ local function MakeWindow(kind)
 		win.tabsText:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -HEAD - 4)
 		win.buyWord = Word(win, "", function() if win.buy then win.buy() end end, function(tooltip)
 			tooltip:AddLine(win.buyTip or "", SOFT[1], SOFT[2], SOFT[3])
-			tooltip:AddLine(ns.MUTED .. "Opens the game's own bank page for it|r", nil, nil, nil, true)
+			tooltip:AddLine(ns.MUTED .. (win.buyHow or "") .. "|r", nil, nil, nil, true)
 		end)
 		win.buyWord:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -HEAD - 1)
 	end
@@ -987,14 +988,62 @@ local function CloseBankInteraction()
 	if _G.CloseBankFrame then Safe(_G.CloseBankFrame) end
 end
 
--- A new character's bank has no tab yet, and its first is free: the game buys it when its own bank page shows
--- (PurchaseFirstSlot). That page stays out of sight here, so Serene buys it, the free one only (one with a price: on
--- the game's page, with its confirmation).
-local function FreeTab()
-	local types = Enum and Enum.BankType
-	if not (types and C_Bank and C_Bank.PurchaseBankTab and C_Bank.FetchNextPurchasableBankTabData) then return end
-	local data = Safe(C_Bank.FetchNextPurchasableBankTabData, types.Character)
-	if type(data) == "table" and Clean(data.tabCost) == 0 then Safe(C_Bank.PurchaseBankTab, types.Character) end
+-- A new character's bank has no tab yet, and its first is free: the game's own bank page buys it as it shows
+-- (PurchaseFirstSlot), and only that page may (C_Bank.PurchaseBankTab is the game's alone: an addon calling it, or
+-- showing the page itself, is blocked). In `hidden` the page never truly shows, so until the bank has a tab it waits
+-- under UIParent instead: the game shows it at the banker and buys the tab, and Serene sets it aside as it shows.
+-- (Known from the game, or, away from a banker, from the bank remembered with room in it.)
+local function NoTabYet()
+	if not (Enum and Enum.BankType and C_Bank and C_Bank.PurchaseBankTab) then return false end
+	if Items.BankTabs()[1] then return false end
+	local me = Mine()
+	return not (type(me.bank) == "table" and (me.bank[1] or (me.bankFree or 0) > 0))
+end
+
+-- The game's bank page where it waits between visits: in `hidden`, or under UIParent while the bank has no tab.
+-- (never while it is open: leaving the screen would end the visit, its OnHide closing the bank)
+local function Stow()
+	local frame = _G.BankFrame
+	if not (frame and hidden) or revealing or frame:IsShown() then return end
+	frame:SetParent(NoTabYet() and UIParent or hidden)
+end
+
+-- The game's bank page shown by the game but out of sight: no opacity, off the screen (clamping would pull it back),
+-- or back where the game's panel layout put it. (The layout still keeps the left place for it during that visit.)
+local OFF_SCREEN = -10000
+local kept, clamped
+function Aside(away)
+	local frame = _G.BankFrame
+	if not frame then return end
+	if away then
+		local _, _, _, x = frame:GetPoint(1)
+		-- (already aside: the points kept are still the game's, not overwritten with these)
+		if x ~= OFF_SCREEN then
+			kept = {}
+			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
+		end
+		if frame.IsClampedToScreen and frame:IsClampedToScreen() then
+			clamped = true
+			frame:SetClampedToScreen(false)
+		end
+		frame:SetAlpha(0)
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
+	elseif kept then
+		frame:SetAlpha(1)
+		frame:ClearAllPoints()
+		for _, point in ipairs(kept) do frame:SetPoint(point[1], point[2], point[3], point[4], point[5]) end
+		kept = nil
+		if clamped then frame:SetClampedToScreen(true) end
+		clamped = nil
+	end
+end
+
+-- (the page truly showing, and not to buy a tab: aside; again whenever the game's layout places its panels, and a
+-- frame later, should the game place it once more)
+local function AsideIfShown()
+	local frame = _G.BankFrame
+	if frame and not revealing and frame:GetParent() == UIParent and frame:IsShown() then Aside(true) end
 end
 
 -- (in a hidden parent the game's frames still report IsShown: the game's open and closed logic keeps working, and
@@ -1003,7 +1052,16 @@ local function HideGameWindows()
 	hidden = CreateFrame("Frame", nil, UIParent)
 	hidden:Hide()
 	for _, frame in ipairs(GameBagFrames()) do frame:SetParent(hidden) end
-	if _G.BankFrame then _G.BankFrame:SetParent(hidden) end
+	local page = _G.BankFrame
+	if page then
+		Stow()
+		page:HookScript("OnShow", function()
+			AsideIfShown()
+			C_Timer.After(0, AsideIfShown)
+		end)
+		page:HookScript("OnHide", function() C_Timer.After(0, Stow) end)
+		if type(_G.UpdateUIPanelPositions) == "function" then hooksecurefunc("UpdateUIPanelPositions", AsideIfShown) end
+	end
 	for _, name in ipairs({ "OpenAllBags", "CloseAllBags", "ToggleAllBags", "OpenBackpack", "CloseBackpack",
 		"ToggleBackpack", "OpenBag", "CloseBag", "ToggleBag" }) do
 		if type(_G[name]) == "function" then hooksecurefunc(name, Sync) end
@@ -1054,7 +1112,6 @@ local function OnEvent(_, event)
 		if bankLive then Dirty(bank) end
 	elseif event == "BANKFRAME_OPENED" then
 		bankLive = true
-		FreeTab()
 		bank.viewing = nil
 		bank:Show()
 		Dirty(bank)
@@ -1066,10 +1123,8 @@ local function OnEvent(_, event)
 		Sync()
 	elseif event == "BANKFRAME_CLOSED" then
 		bankLive = false
-		if revealing then
-			revealing = false
-			if _G.BankFrame and hidden then _G.BankFrame:SetParent(hidden) end
-		end
+		revealing = false
+		C_Timer.After(0, Stow) -- (the game's page put away again: hidden by now)
 		if bank:IsShown() and not bank.viewing then bank:Hide() end -- (another character's bank stays open)
 		if bagsByBank and bags:IsShown() then bags:Hide() end
 		bagsByBank = false
