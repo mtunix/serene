@@ -1197,6 +1197,101 @@ C_MerchantFrame = { GetNumJunkItems = function() return 0 end, IsSellAllJunkEnab
 }
 
 -- Spells -----------------------------------------------------------------------------------------------------------------
+-- The mailbox (wow.mail = { { sender, subject, money, cod, days, items = { [slot] = { id, count } }, text, read,
+-- returned, gm, canDelete } }; wow.mailTotal: more than the client shows). A take answers at once, and the mailbox
+-- is announced (MAIL_INBOX_UPDATE) a moment later, as the server does. Every take, delete and return goes into
+-- wow.mailCalls.
+wow.mail = {}
+wow.mailCalls = {}
+local function mailItems(m)
+	local count, first = 0, nil
+	for slot = 1, 16 do
+		local s = m.items and m.items[slot]
+		if s then count, first = count + 1, first or s end
+	end
+	return count, first
+end
+local function mailChanged() C_Timer.After(0.05, function() wow.fire("MAIL_INBOX_UPDATE") end) end
+-- (a mail with nothing left and no letter goes, as the server deletes it)
+local function mailEmptied(index)
+	local m = wow.mail[index]
+	if m and (m.money or 0) == 0 and mailItems(m) == 0 and not m.text then table.remove(wow.mail, index) end
+end
+function GetInboxNumItems() return #wow.mail, math.max(#wow.mail, wow.mailTotal or 0) end
+function GetInboxHeaderInfo(index)
+	local m = wow.mail[index]
+	if not m then return nil end
+	local count, first = mailItems(m)
+	local item = first and wow.items[first.id]
+	return first and (item and item.icon or 134400) or nil, 133465, m.sender, m.subject or "", m.money or 0, m.cod or 0,
+		m.days or 30, count > 0 and count or nil, m.read or false, m.returned or false, false, m.sender ~= nil,
+		m.gm or false, first and (first.count or 1) or nil, first and wow.link(first.id) or nil
+end
+function GetInboxText(index)
+	local m = wow.mail[index]
+	if not m then return nil end
+	m.read = true
+	return m.text
+end
+function HasInboxItem(index, slot) local m = wow.mail[index] return (m and m.items and m.items[slot]) ~= nil end
+function GetInboxItem(index, slot)
+	local m = wow.mail[index]
+	local s = m and m.items and m.items[slot]
+	if not s then return nil end
+	local i = wow.items[s.id] or {}
+	return i.name, s.id, i.icon or 134400, s.count or 1, i.quality or 1, true
+end
+function GetInboxItemLink(index, slot)
+	local m = wow.mail[index]
+	local s = m and m.items and m.items[slot]
+	return s and wow.link(s.id)
+end
+function InboxItemCanDelete(index) local m = wow.mail[index] return m ~= nil and m.canDelete ~= false end
+function TakeInboxMoney(index)
+	table.insert(wow.mailCalls, { "money", index })
+	local m = wow.mail[index]
+	if not m or (m.money or 0) == 0 then return end
+	wow.money, m.money = wow.money + m.money, 0
+	mailEmptied(index)
+	mailChanged()
+end
+function TakeInboxItem(index, slot)
+	table.insert(wow.mailCalls, { "item", index, slot })
+	local m = wow.mail[index]
+	local s = m and m.items and m.items[slot]
+	if not s then return end
+	-- (into the first free slot of the bags; none: the server refuses)
+	for bag = 0, NUM_BAG_SLOTS do
+		local b = wow.bags[bag]
+		for at = 1, b and b.size or 0 do
+			if not b[at] then
+				b[at] = { id = s.id, count = s.count }
+				m.items[slot] = nil
+				if (m.cod or 0) > 0 then wow.money, m.cod = wow.money - m.cod, 0 end
+				mailEmptied(index)
+				mailChanged()
+				return
+			end
+		end
+	end
+	C_Timer.After(0.05, function() wow.fire("MAIL_FAILED", s.id) end)
+end
+function DeleteInboxItem(index) table.insert(wow.mailCalls, { "delete", index }) table.remove(wow.mail, index) mailChanged() end
+function ReturnInboxItem(index) table.insert(wow.mailCalls, { "return", index }) table.remove(wow.mail, index) mailChanged() end
+-- (the mailbox closed: the server says so, and the game puts its window away)
+function CloseMail()
+	wow.mailClosed = true
+	C_Timer.After(0, function()
+		wow.fire("MAIL_CLOSED")
+		MailFrame:Hide()
+	end)
+end
+function CheckInbox() end
+function MailFrameTab_OnClick(_, tab) wow.mailTab = tab end
+C_Mail = { IsCommandPending = function() return false end, CanCheckInbox = function() return true, 0 end,
+	HasInboxMoney = function(index) local m = wow.mail[index] return m ~= nil and (m.money or 0) > 0 end,
+	SetOpeningAll = function() end }
+
 wow.spells = {}
 C_Spell = {
 	GetSpellInfo = function(id)
@@ -1303,7 +1398,7 @@ Enum = {
 	PlayerSwingType = { MainHand = 0, OffHand = 1, Ranged = 2 },
 	EditModeSwingTimerSystemIndices = { MainHand = 1, OffHand = 2 },
 	BankType = { Character = 0, Guild = 1, Account = 2 },
-	PlayerInteractionType = { Merchant = 5, Banker = 8 },
+	PlayerInteractionType = { Merchant = 5, Banker = 8, MailInfo = 17 },
 	StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
 	UnitAuraSortRule = { Default = 0, BigDefensive = 1, Expiration = 2, Name = 3 },
 	UnitAuraSortDirection = { Normal = 0, Reverse = 1 },
@@ -1545,7 +1640,7 @@ end
 for _, name in ipairs({ "PlayerFrame", "TargetFrame", "FocusFrame", "PetFrame", "TargetFrameToT", "FocusFrameToT",
 	"BuffFrame", "DebuffFrame", "MainMenuBarArtFrame", "MicroButtonAndBagsBar", "MicroMenu", "BagsBar",
 	"MainStatusTrackingBarContainer", "StatusTrackingBarManager", "ObjectiveTrackerFrame", "QuestWatchFrame",
-	"MerchantFrame", "BankFrame", "PlayerCastingBarFrame", "CastingBarFrame", "EditModeManagerFrame",
+	"MerchantFrame", "MailFrame", "BankFrame", "PlayerCastingBarFrame", "CastingBarFrame", "EditModeManagerFrame",
 	"ContainerFrameCombinedBags", "ChatFrameMenuButton", "QuickJoinToastButton", "ChatFrameChannelButton",
 	"GameMenuFrame", "LootFrame", "StackSplitFrame", "AlertFrame", "ZoneTextFrame", "UIErrorsFrame" }) do
 	CreateFrame("Frame", name, UIParent)
@@ -1553,6 +1648,9 @@ end
 for index = 1, NUM_CONTAINER_FRAMES do CreateFrame("Frame", "ContainerFrame" .. index, UIParent):Hide() end
 ContainerFrameCombinedBags:Hide()
 MerchantFrame:Hide()
+MailFrame:Hide()
+CreateFrame("EditBox", "SendMailNameEditBox", MailFrame)
+CreateFrame("EditBox", "SendMailSubjectEditBox", MailFrame)
 BankFrame:Hide()
 EditModeManagerFrame:Hide()
 -- (the how-many popup's parts, as the newer template keys them: a key read as a method otherwise, CancelButton

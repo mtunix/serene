@@ -1,6 +1,6 @@
 # Architecture
 
-Serene is about forty Lua files that share one namespace. Most of them take a piece of the game's interface (the chat, the unit frames, the action bars) and restyle it in place; a few build windows of their own (bags, bank, merchant, the menu band, the buff frame). This page covers what all of them have in common: how they load, how settings and saved data work, the helpers in `Core.lua`, the usual shape of a module, and the handful of techniques you'll see in nearly every file. The area pages assume you've read it, and it assumes you've read [forever-client.md](forever-client.md), which explains the client these techniques work around.
+Serene is about forty Lua files that share one namespace. Most of them take a piece of the game's interface (the chat, the unit frames, the action bars) and restyle it in place; a few build windows of their own (bags, bank, merchant, mailbox, the menu band, the buff frame). This page covers what all of them have in common: how they load, how settings and saved data work, the helpers in `Core.lua`, the usual shape of a module, and the handful of techniques you'll see in nearly every file. The area pages assume you've read it, and it assumes you've read [forever-client.md](forever-client.md), which explains the client these techniques work around.
 
 ## Files and the namespace
 
@@ -55,6 +55,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `bagPins`, `bagCats`, `bagKeep` | Bags, Items | sections given to items (by item id), your own sections (a list), items never suggested by "make room" |
 | `hintLast`, `keyLearn`, `ranks`, `barSetsBy`, `barUseBy`, `supplies` | Hints, BarKeys, Ranks, BarSets, BarUse, BarSupplies | per character, keyed `"Realm-Name"` (`ns.Who`) |
 | `toastAt`, `auraAt`, `auraDebuffFree`, `topPos`, `bagsPos`, `bankPos` | Toasts, AuraFrame, TopBar, Bags | where you dragged something |
+| `mailLocks` | Mail | the mails, senders and kinds kept in the mailbox when collecting |
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
 | `setupSeen` | Setup | the newest version whose news has been shown |
@@ -92,7 +93,7 @@ The rest are for reading the game safely:
 
 ### Restyle, don't rebuild
 
-Serene finds the game's frame and changes only how it looks: textures, colours, alpha, fonts, the points of the frame's own child regions, and extra textures of its own on top. The game keeps filling, showing, hiding and placing the frame, through Edit Mode where it applies. That's what keeps Serene working in combat, in Edit Mode and through the game's own updates, and it's the default for anything new. Bags, bank, merchant, the menu band and the buff frame are Serene's own windows because they do things the game's frames can't. Replacing another game frame is a design decision, not an implementation detail.
+Serene finds the game's frame and changes only how it looks: textures, colours, alpha, fonts, the points of the frame's own child regions, and extra textures of its own on top. The game keeps filling, showing, hiding and placing the frame, through Edit Mode where it applies. That's what keeps Serene working in combat, in Edit Mode and through the game's own updates, and it's the default for anything new. Bags, bank, merchant, mailbox, the menu band and the buff frame are Serene's own windows because they do things the game's frames can't. Replacing another game frame is a design decision, not an implementation detail.
 
 ### Finding the parts
 
@@ -108,7 +109,7 @@ Serene never calls `Hide()` on the game's regions, because the game calls `Show(
 | Reparented to a frame that's never shown | Art with animations, which would restore its alpha | CastBar (`hidden`), Units, Chat and Minimap (`Tuck`), Toasts (`PutAway` into `attic`) |
 | Silenced: alpha 0 and scale 0.01, re-applied from `SetAlpha`/`SetScale` hooks | Frames that must stay shown and keep working but must not catch the mouse | The game's aura containers (AuraFrame, UnitAuras), through `ns.Silence` in Core |
 | The whole window reparented into a hidden frame | Bag windows: `IsShown()` still reports true, so the game's open/closed state can drive Serene's | Bags |
-| Alpha 0 and moved off-screen | A window that has to stay really open, with its right-click selling, confirmations and closing | Vendor (MerchantFrame) |
+| Alpha 0 and moved off-screen | A window that has to stay really open, with its right-click selling, confirmations and closing | Vendor (MerchantFrame), Mail (MailFrame) |
 
 The function names aren't consistent between files: `PutAway` holds alpha at 0 in Units.lua but reparents into an attic in Toasts.lua, so read the function before assuming which technique it is.
 

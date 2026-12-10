@@ -25,6 +25,8 @@ local ADDON, ns = ...
 --                item tooltips; the game's own item buttons, its bag windows kept out of sight.
 --   Vendor.lua   the merchant in glass: his goods in one list (search, usable only, how many you have), buyback;
 --                at every merchant the junk sold and everything repaired. The game's window kept out of sight.
+--   Mail.lua     the mailbox in glass: every mail in one list, the money in them summed, collecting (money only, all
+--                but the locked, all), locks on a mail, a sender or a kind. The game's window kept out of sight.
 --   ActionBars.lua  the action bars made calm: the game's own buttons and frames, the key small and quiet in a
 --                corner (soft red out of range), macro names and the bars' art away, empty slots see-through.
 --   Ready.lua    readiness: an action button as present as it is ready; on cooldown, short of mana, unusable or
@@ -216,6 +218,7 @@ ns.DEFAULTS = {
 	sellJunk = true,       -- at a merchant: the junk sold (greys, and what is in the bags' Junk section)
 	autoRepair = true,     -- at a merchant: everything repaired
 	repairGuild = false,   -- with the guild's money first, when it allows
+	mail = true,           -- Serene's mail window (Mail.lua)
 }
 
 -- Saved, but not settings: what the files keep in SereneDB themselves (so no default). Anything saved that is neither
@@ -238,6 +241,7 @@ ns.STATE = {
 	tipCompare = true, tipCompareDone = true,         -- Tooltip.lua
 	merchantNoted = true, bagsNoted = true,           -- one-time notes said
 	bankPos = true, bagsPos = true,                   -- Bags.lua windows placed by hand
+	mailLocks = true,                                 -- mails, senders and kinds kept when collecting (Mail.lua)
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
 	capture = true, capturing = true,                 -- Capture.lua
@@ -611,12 +615,13 @@ local SWITCHES = {
 	merchant = "the merchant in glass: one list, search, buyback",
 	junk = "junk sold at merchants (greys, and the bags' Junk section)",
 	repair = "everything repaired at merchants",
+	mail = "the mailbox in glass: one list, the money in it, collecting, locks",
 }
 local GROUPS = {
 	bars = "action bars", unit = "your portrait and pet", minimap = "the compass",
 	buffs = "buffs and debuffs", menu = "menu, bags, experience", party = "party and raid frames",
 }
-local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "idle" }
+local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "mail", "idle" }
 local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair", bars = "actionBars",
 	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
 local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
@@ -731,6 +736,7 @@ SlashCmdList.SERENE = function(msg)
 		if ns.XPDebug then ns.XPDebug() end
 		if ns.SwingDebug then ns.SwingDebug() end
 		if ns.VendorDebug then ns.VendorDebug() end
+		if ns.MailDebug then ns.MailDebug() end
 		if ns.UnitsDebug then ns.UnitsDebug() end
 		if ns.CastDebug then ns.CastDebug() end
 		if ns.AurasDebug then ns.AurasDebug() end

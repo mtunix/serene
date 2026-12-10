@@ -2,7 +2,7 @@
 
 A calm interface for World of Warcraft's **Forever** client: a retail 12.x engine running classic-era content. The
 game's own frames are restyled in place (chat, minimap, action bars, unit frames, auras, tooltips), plus Serene's own
-bags, bank and merchant windows, and a fade that puts everything away when it isn't needed. Lua, one shared
+bags, bank, merchant and mail windows, and a fade that puts everything away when it isn't needed. Lua, one shared
 namespace (`ns`), no libraries.
 
 | Path | What |
@@ -34,6 +34,7 @@ At the start of any task touching code:
    | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience | [docs/units.md](docs/units.md) |
    | Auras, AuraFrame, UnitAuras, PartyAuras | [docs/auras.md](docs/auras.md) |
    | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant | [docs/bags-merchant.md](docs/bags-merchant.md) |
+   | Mail | [docs/mail.md](docs/mail.md) |
    | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems | [docs/action-bars.md](docs/action-bars.md) |
    | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup | [docs/shell.md](docs/shell.md) |
    | A game API, a frame of the game's, what is secret, textures | [docs/forever-client.md](docs/forever-client.md) |
