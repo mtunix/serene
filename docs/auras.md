@@ -75,7 +75,7 @@ Auras.lua also provides what the other two files build on: `ns.AuraStyle` (`Look
 
 With `auraFrame = "serene"`, the player's auras are drawn on two containers, `SereneAuras` and `SereneDebuffs`. They have global names because Fade looks them up by name. The game's own frame stays available as `auraFrame = "game"`, where Auras.lua restyles it instead.
 
-On screen the buffs are split into rows. Short buffs, the ones worth watching, are shown at full size; long, steady buffs such as an armor or a blessing step back into a row of small rings; world buffs get a shelf of their own, and weapon enchants come first.
+On screen the buffs are split into rows. Short buffs, the ones worth watching, are shown at full size; long, steady buffs such as an armor or a blessing step back into a row of small rings; world buffs get a shelf of their own, and weapon enchants come first. A long buff that counts charges, such as Lightning Shield, never steps back, since a small ring shows no count: it stands at full size beside the weapon enchants.
 
 `Init` creates both containers (if either fails, `problem` says why and the game's frame is left alone), works out what the class can dispel (`LearnDispels`) and which buffs are known to be short (`LearnShort`), places the containers (`PlaceHolders`), adds the aura groups and the weapon-enchant slots, puts the game's frames away (`PutGameAway`) and builds the ghost row (`Ghosts`). After that it listens for a handful of events. `PLAYER_REGEN_DISABLED` hides the ghost row before lockdown; spell and pet changes re-learn dispels; Edit Mode, scale and world changes put the game's frames away again. Everything else is batched into one pass 0.3 s later, and only out of combat: it re-learns short buffs and either re-applies the layout (`Apply`) or just refreshes the ghosts. A layout change asked for during a fight sets `pending` and waits for `PLAYER_REGEN_ENABLED`.
 
@@ -86,7 +86,7 @@ On screen the buffs are split into rows. Short buffs, the ones worth watching, a
 | `auraFrame` | `"serene"` for this frame, `"game"` for the game's restyled one (reload) |
 | `auraSize` | icon size of the full row and world shelf (16 to 64) |
 | `auraPerRow` | icons in a row |
-| `auraTiers` | long buffs go into the small row; off, every buff is full size |
+| `auraTiers` | long buffs go into the small row (not those that count charges); off, every buff is full size |
 | `auraShort` | a buff lasting less than this many seconds stays full size (needs `auraTiers`) |
 | `auraSmall` | icon size of the small row (8 to 32) |
 | `auraTimeWhen` | the time text `"always"`, `"soon"` (only in the last stretch) or `"never"` |
@@ -103,13 +103,14 @@ The game applies the filters itself, so they work on secret data. Which groups e
 
 | Container | Group | Exists when | Filter |
 |---|---|---|---|
-| buffs (`HELPFUL`) | world | `auraWorld` | `includeSpellIDs` = `WORLD` (Rallying Cry, Warchief's Blessing, Spirit of Zandalar, Songflower, the Dire Maul tributes, Sayge, Chronoboon) |
-| | full | always | excludes `WORLD` when `auraWorld` is on; with `auraTiers`, `maxDuration = auraShort` |
-| | small | `auraTiers` | excludes the spells in `ns.db.auraShortSpells`, and `WORLD` when `auraWorld` is on |
+| buffs (`HELPFUL`) | kept | `auraTiers` | `includeSpellIDs` = `KEEP` (every rank of Lightning Shield) |
+| | world | `auraWorld` | `includeSpellIDs` = `WORLD` (Rallying Cry, Warchief's Blessing, Spirit of Zandalar, Songflower, the Dire Maul tributes, Sayge, Chronoboon) |
+| | full | always | excludes `WORLD` when `auraWorld` is on; with `auraTiers`, excludes `KEEP` and has `maxDuration = auraShort` |
+| | small | `auraTiers` | excludes the spells in `ns.db.auraShortSpells` and `KEEP`, and `WORLD` when `auraWorld` is on |
 | debuffs (`HARMFUL`) | removable | `auraDispel` and you can remove something | `includeDispelTypes` = what you can remove |
 | | other | always | `excludeDispelTypes` = the same, under the same condition; otherwise every debuff |
 
-Weapon enchants are added with `AddItemEnchantment` and laid out before the buff groups.
+Weapon enchants are added with `AddItemEnchantment` and laid out before the buff groups. Each entry of `BUFF_GROUPS` says whether its group starts a line of its own (`forceNewLine`; the game starts one whenever anything, the enchants too, was placed before it): kept and world continue the enchants' line, full and small each start a new one. So with nothing kept and no world buffs the rows are as they were without the kept group, and Lightning Shield, when up, stands on the top line with the weapon enchants.
 
 The small row needs the learned list because a container can't keep an aura out of one group just because another group shows it. "Full" can use the game's `maxDuration` filter, which works in combat, but there is no minimum-duration filter for "small". So "small" excludes every spell Serene has seen to be short, and `LearnShort` adds to that list out of combat. A short buff Serene has never seen can therefore show in both rows the first time. For the same reason a long buff stays in the small row as it runs out: the groups are decided by filters, not by reading durations.
 
@@ -121,7 +122,7 @@ The game calls each group's `initializeFrame`, which is `Maker(kind)`. It builds
 
 | Kind | Size | Differences |
 |---|---|---|
-| full | `auraSize` | |
+| full, kept | `auraSize` | |
 | small | `auraSmall` | 1 px ring, no time, no count, no darkening |
 | world | `auraSize` | gold ring one pixel thicker, time always shown |
 | enchant | `auraSize` | violet ring |
@@ -139,7 +140,7 @@ Debuff rings are coloured by the game through `AddDispelTypeTexture` with the co
 
 `ns.MissingClassBuffs()` from Hints.lua lists the class buffs you're missing. Each is drawn as a faint grey copy of its icon to the left of the top row, and each is its own `SecureActionButtonTemplate` button with `type1 = "spell"`, so a click casts it. They can't share one button laid over the container, because Serene can't read where the container put its icons. Ghosts are only built out of combat and are hidden on `PLAYER_REGEN_DISABLED`.
 
-Placing the ghost row is the fiddly part. `PlaceGhostRow` needs the width of the top row, but the container's width is that of its widest row, and it may be secret anyway. `TopRowWidth` therefore re-runs the flow layout by hand from the number of icons in each group, and it has to agree with `Layout`, which starts every group after the first on a new line (the game's flow layout does that whenever anything was placed before it, enchants included). If you change one, change the other; both also copy the game's flow-layout rules and would need to follow any change there. The counts come from `Shown()`, which counts the made buttons that are shown. Some effects make even `IsShown` secret, and then `Counted()` works the counts out from your buffs and weapon enchants instead, which can be read out of combat.
+Placing the ghost row is the fiddly part. `PlaceGhostRow` needs the width of the top row, but the container's width is that of its widest row, and it may be secret anyway. `TopRowWidth` therefore re-runs the flow layout by hand from the number of icons in each group, and it has to agree with `Layout`: both read from `BUFF_GROUPS` which groups start a new line (the game's flow layout does that whenever anything was placed before it, enchants included). If you change one, change the other; both also copy the game's flow-layout rules and would need to follow any change there. The counts come from `Shown()`, which counts the made buttons that are shown. Some effects make even `IsShown` secret, and then `Counted()` works the counts out from your buffs and weapon enchants instead, which can be read out of combat.
 
 `/serene debug` prints a "buff frame" line: each group's count and where it came from, how many ghosts and known short buffs there are, and the kinds you can dispel.
 
