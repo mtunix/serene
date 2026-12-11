@@ -39,6 +39,8 @@ local BAG_PARTS = { "MainMenuBarBackpackButton", "CharacterBag0Slot", "Character
 	"CharacterBag3Slot", "CharacterReagentBag0Slot", "KeyRingButton", "BagBarExpandToggle" }
 -- (a button wanting you: one of these shown on it)
 local ALERTS = { "FlashBorder", "Flash", "FlashContent", "NotificationOverlay" }
+-- (buttons that act only with the mouse over them: the game menu's checks IsMouseOver in its OnClick)
+local UNDER = { MainMenuMicroButton = true }
 
 local band
 local words = {}      -- index -> word (a secure button)
@@ -200,6 +202,27 @@ local function Tip(word)
 	end, "ANCHOR_BOTTOM")
 end
 
+-- For the click, the game's button lies under its word, so the mouse is over it; then it goes back where it was.
+-- (out of sight and out of the mouse's way all along: alpha 0, its mouse off)
+local function Lend(word)
+	local game = word.game
+	if word.home or type(game) ~= "table" or not UNDER[Safe(game.GetName, game) or ""] then return end
+	-- (a protected button can't be moved in a fight)
+	if InCombatLockdown() and Safe(game.IsProtected, game) then return end
+	local home = {}
+	for index = 1, Clean(Safe(game.GetNumPoints, game)) or 0 do home[index] = { Safe(game.GetPoint, game, index) } end
+	if not pcall(game.SetAllPoints, game, word) then return end
+	word.home = home
+end
+
+local function Return(word)
+	local game, home = word.game, word.home
+	if not home then return end
+	word.home = nil
+	pcall(game.ClearAllPoints, game)
+	for _, point in ipairs(home) do pcall(game.SetPoint, game, unpack(point)) end
+end
+
 local function MakeWord(index)
 	local word = CreateFrame("Button", "SereneMenuWord" .. index, band, "SecureActionButtonTemplate")
 	word:SetHeight(HEIGHT)
@@ -234,6 +257,8 @@ local function MakeWord(index)
 		if ns.HideTip then ns.HideTip() else GameTooltip:Hide() end
 	end)
 	-- (after the click, the window's state: a moment later, once it has opened or closed)
+	word:SetScript("PreClick", Lend)
+	word:SetScript("PostClick", Return)
 	word:HookScript("OnClick", function(self) C_Timer.After(0.05, function() Paint(self) end) end)
 	words[index] = word
 	return word
