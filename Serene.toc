@@ -53,6 +53,8 @@ Merchant.lua
 Vendor.lua
 Mail.lua
 MailSend.lua
+FlightTimes.lua
+Flight.lua
 BagMenu.lua
 Bags.lua
 BagSlots.lua

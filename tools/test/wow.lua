@@ -951,6 +951,27 @@ function UnitCastingInfo(unit) local u = U(unit) if u and u.casting then return 
 function UnitChannelInfo(unit) local u = U(unit) if u and u.channel then return unpack(u.channel) end end
 function UnitInVehicle() return false end
 function UnitOnTaxi() return wow.taxi or false end
+
+-- The flight map (wow.taxiMap[slot] = { name, type ("CURRENT", "REACHABLE", "DISTANT"...), id, route }: a
+-- destination's route as the slots it passes from where you stand; wow.taxiIds = false: the client gives no ids).
+-- wow.taxi: on a flight.
+wow.taxiMap = {}
+function NumTaxiNodes() return #wow.taxiMap end
+function TaxiNodeName(slot) local node = wow.taxiMap[slot] return node and node.name end
+function TaxiNodeGetType(slot) local node = wow.taxiMap[slot] return node and node.type or "NONE" end
+function GetNumRoutes(slot) local node = wow.taxiMap[slot] return node and node.route and #node.route - 1 or 0 end
+function TaxiGetNodeSlot(slot, hop, source)
+	local route = wow.taxiMap[slot] and wow.taxiMap[slot].route
+	return route and route[source and hop or hop + 1]
+end
+function GetTaxiMapID() return 1415 end
+function TakeTaxiNode(slot) wow.tookTaxi = slot end
+C_TaxiMap = { GetAllTaxiNodes = function()
+	local list = {}
+	if wow.taxiIds == false then return list end
+	for slot, node in ipairs(wow.taxiMap) do list[#list + 1] = { nodeID = node.id, slotIndex = slot, name = node.name } end
+	return list
+end }
 function UnitInParty() return false end
 function UnitInRaid() return nil end
 function UnitAttackSpeed() return wow.speed or 2.6, wow.offSpeed end
@@ -1857,13 +1878,13 @@ function wow.load(files, opts)
 end
 
 -- The game's login: saved variables loaded (SereneDB, or nil for a new player), ADDON_LOADED, PLAYER_LOGIN (every
--- module's init), PLAYER_ENTERING_WORLD.
-function wow.login(saved)
+-- module's init), PLAYER_ENTERING_WORLD. With reloading, a /reload's instead of a login's.
+function wow.login(saved, reloading)
 	SereneDB = saved -- (the game sets saved variables just before ADDON_LOADED)
 	wow.fire("ADDON_LOADED", "Serene")
 	wow.loggedIn = true
 	wow.fire("PLAYER_LOGIN")
-	wow.fire("PLAYER_ENTERING_WORLD", true, false) -- (isInitialLogin, isReloadingUi)
+	wow.fire("PLAYER_ENTERING_WORLD", not reloading, reloading and true or false) -- (isInitialLogin, isReloadingUi)
 end
 
 -- Lines the addon printed in red (a module's init that failed, caught by Core.lua).

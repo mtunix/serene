@@ -27,6 +27,8 @@ local ADDON, ns = ...
 --                at every merchant the junk sold and everything repaired. The game's window kept out of sight.
 --   Mail.lua     the mailbox in glass: every mail in one list, the money in them summed, collecting (money only, all
 --                but the locked, all), locks on a mail, a sender or a kind. The game's window kept out of sight.
+--   Flight.lua   a flight's time: a band under the top bar with the time left (or at the cast bar), the time in the
+--                flight map's tooltips; learned as you fly, classic's times until then (FlightTimes.lua).
 --   ActionBars.lua  the action bars made calm: the game's own buttons and frames, the key small and quiet in a
 --                corner (soft red out of range), macro names and the bars' art away, empty slots see-through.
 --   Ready.lua    readiness: an action button as present as it is ready; on cooldown, short of mana, unusable or
@@ -219,6 +221,8 @@ ns.DEFAULTS = {
 	autoRepair = true,     -- at a merchant: everything repaired
 	repairGuild = false,   -- with the guild's money first, when it allows
 	mail = true,           -- Serene's mail window (Mail.lua)
+	flight = true,         -- a flight's time: a band on a flight, the time in the flight map's tooltips (Flight.lua)
+	flightAt = "top",      -- where the band shows on a flight: "top" (under the top bar) or "cast" (where your cast bar is)
 }
 
 -- Saved, but not settings: what the files keep in SereneDB themselves (so no default). Anything saved that is neither
@@ -243,6 +247,8 @@ ns.STATE = {
 	bankPos = true, bagsPos = true,                   -- Bags.lua windows placed by hand
 	mailLocks = true,                                 -- mails, senders and kinds kept when collecting (Mail.lua)
 	mailRecent = true,                                -- per realm, the names last written to (MailSend.lua)
+	flightTimes = true,                               -- each route's time, as you flew it (Flight.lua)
+	flightNow = true,                                 -- the flight under way, for a /reload on it (Flight.lua)
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
 	capture = true, capturing = true,                 -- Capture.lua
@@ -663,12 +669,13 @@ local SWITCHES = {
 	junk = "junk sold at merchants (greys, and the bags' Junk section)",
 	repair = "everything repaired at merchants",
 	mail = "the mailbox in glass: one list, the money in it, collecting, locks",
+	flight = "a flight's time: a band with the time left, the time in the flight map's tooltips",
 }
 local GROUPS = {
 	bars = "action bars", unit = "your portrait and pet", minimap = "the compass",
 	buffs = "buffs and debuffs", menu = "menu, bags, experience", party = "party and raid frames",
 }
-local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "mail", "idle" }
+local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "flight", "bags", "bagcounts", "merchant", "junk", "repair", "mail", "idle" }
 local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair", bars = "actionBars",
 	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
 local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
@@ -784,6 +791,7 @@ SlashCmdList.SERENE = function(msg)
 		if ns.SwingDebug then ns.SwingDebug() end
 		if ns.VendorDebug then ns.VendorDebug() end
 		if ns.MailDebug then ns.MailDebug() end
+		if ns.FlightDebug then ns.FlightDebug() end
 		if ns.UnitsDebug then ns.UnitsDebug() end
 		if ns.CastDebug then ns.CastDebug() end
 		if ns.AurasDebug then ns.AurasDebug() end
