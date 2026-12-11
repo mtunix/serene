@@ -44,7 +44,7 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local WORLD = {
 	[22888] = true, -- Rallying Cry of the Dragonslayer
 	[16609] = true, -- Warchief's Blessing
-	[460940] = true, -- Might of Stormwind (the Alliance's, for Rend's head)
+	[460939] = true, [460940] = true, -- Might of Stormwind (the Alliance's, for Rend's head; the second hastes melee only)
 	[24425] = true, -- Spirit of Zandalar
 	[15366] = true, -- Songflower Serenade
 	[22817] = true, [22818] = true, [22820] = true, -- Fengus' Ferocity, Mol'dar's Moxie, Slip'kik's Savvy
