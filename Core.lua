@@ -299,6 +299,52 @@ function ns.Hairline(frame, color, layer)
 	return lines
 end
 
+-- A texture filled with a colour fading across it, left to right (one alpha where the gradient can't be drawn).
+function ns.Gradient(texture, color, fromAlpha, toAlpha)
+	if texture.SetGradient and CreateColor then
+		texture:SetColorTexture(1, 1, 1, 1)
+		texture:SetGradient("HORIZONTAL", CreateColor(color[1], color[2], color[3], fromAlpha),
+			CreateColor(color[1], color[2], color[3], toAlpha))
+	else
+		texture:SetColorTexture(color[1], color[2], color[3], (fromAlpha + toAlpha) / 2)
+	end
+end
+
+-- The bands' glass (the top bar, the menu's words, a flight): dark across the middle, fading out over `fade` at both
+-- ends, a fine gold rule along the bottom fading out with it. Returns the rule's three parts: { rule, left, right }.
+function ns.Band(frame, dark, ruleAlpha, fade)
+	local ink, gold = ns.INK, ns.LINE
+	local middle = frame:CreateTexture(nil, "BACKGROUND")
+	middle:SetColorTexture(ink[1], ink[2], ink[3], dark)
+	middle:SetPoint("TOPLEFT", frame, "TOPLEFT", fade, 0)
+	middle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -fade, 0)
+	local left = frame:CreateTexture(nil, "BACKGROUND")
+	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
+	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
+	left:SetWidth(fade)
+	ns.Gradient(left, ink, 0, dark)
+	local right = frame:CreateTexture(nil, "BACKGROUND")
+	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
+	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
+	right:SetWidth(fade)
+	ns.Gradient(right, ink, dark, 0)
+	local rule = { frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER"),
+		frame:CreateTexture(nil, "BORDER") }
+	rule[1]:SetHeight(1)
+	rule[1]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", fade, 0)
+	rule[1]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -fade, 0)
+	rule[1]:SetColorTexture(gold[1], gold[2], gold[3], ruleAlpha)
+	rule[2]:SetHeight(1)
+	rule[2]:SetPoint("RIGHT", rule[1], "LEFT")
+	rule[2]:SetWidth(fade)
+	ns.Gradient(rule[2], gold, 0, ruleAlpha)
+	rule[3]:SetHeight(1)
+	rule[3]:SetPoint("LEFT", rule[1], "RIGHT")
+	rule[3]:SetWidth(fade)
+	ns.Gradient(rule[3], gold, ruleAlpha, 0)
+	return rule
+end
+
 -- Safe reading ----------------------------------------------------------------------------------------------------
 -- In a fight the game hides some values from addons (secret values): never compared, never used as numbers.
 

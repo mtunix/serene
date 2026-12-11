@@ -14,7 +14,6 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   /serene debug menu
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK = ns.INK
 local GOLD = { 1, 0.82, 0.35 }
 local SOFT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
@@ -55,16 +54,6 @@ local function Text(parent)
 	text:SetShadowOffset(1, -1)
 	text:SetShadowColor(0, 0, 0, 0.9)
 	return text
-end
-
-local function Gradient(texture, color, fromAlpha, toAlpha)
-	if texture.SetGradient and CreateColor then
-		texture:SetColorTexture(1, 1, 1, 1)
-		texture:SetGradient("HORIZONTAL", CreateColor(color[1], color[2], color[3], fromAlpha),
-			CreateColor(color[1], color[2], color[3], toAlpha))
-	else
-		texture:SetColorTexture(color[1], color[2], color[3], (fromAlpha + toAlpha) / 2)
-	end
 end
 
 -- The game's buttons out of sight ---------------------------------------------------------------------------------------
@@ -256,9 +245,9 @@ local function MakeWord(index)
 		Paint(self)
 		if ns.HideTip then ns.HideTip() else GameTooltip:Hide() end
 	end)
-	-- (after the click, the window's state: a moment later, once it has opened or closed)
 	word:SetScript("PreClick", Lend)
 	word:SetScript("PostClick", Return)
+	-- (after the click, the window's state: a moment later, once it has opened or closed)
 	word:HookScript("OnClick", function(self) C_Timer.After(0.05, function() Paint(self) end) end)
 	words[index] = word
 	return word
@@ -361,36 +350,8 @@ local function MakeBand()
 	band:SetFrameStrata("MEDIUM")
 	band:SetFrameLevel(20)
 	band:SetClampedToScreen(true)
-	local middle = band:CreateTexture(nil, "BACKGROUND")
-	middle:SetColorTexture(INK[1], INK[2], INK[3], DARK)
-	middle:SetPoint("TOPLEFT", band, "TOPLEFT", FADE, 0)
-	middle:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -FADE, 0)
-	local left = band:CreateTexture(nil, "BACKGROUND")
-	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
-	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
-	left:SetWidth(FADE)
-	Gradient(left, INK, 0, DARK)
-	local right = band:CreateTexture(nil, "BACKGROUND")
-	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
-	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
-	right:SetWidth(FADE)
-	Gradient(right, INK, DARK, 0)
 	-- (a fine gold rule along its bottom, fading at its ends, like the top bar's)
-	band.rule = band:CreateTexture(nil, "BORDER")
-	band.rule:SetHeight(1)
-	band.rule:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", FADE, 0)
-	band.rule:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -FADE, 0)
-	band.rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], RULE)
-	band.ruleLeft = band:CreateTexture(nil, "BORDER")
-	band.ruleLeft:SetHeight(1)
-	band.ruleLeft:SetPoint("RIGHT", band.rule, "LEFT")
-	band.ruleLeft:SetWidth(FADE)
-	Gradient(band.ruleLeft, GOLD, 0, RULE)
-	band.ruleRight = band:CreateTexture(nil, "BORDER")
-	band.ruleRight:SetHeight(1)
-	band.ruleRight:SetPoint("LEFT", band.rule, "RIGHT")
-	band.ruleRight:SetWidth(FADE)
-	Gradient(band.ruleRight, GOLD, RULE, 0)
+	band.rule, band.ruleLeft, band.ruleRight = unpack(ns.Band(band, DARK, RULE, FADE))
 	-- (the bags, where the game has no backpack button: opened as B opens them)
 	local bags = CreateFrame("Button", "SereneMenuBags", UIParent)
 	bags:Hide()
