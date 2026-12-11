@@ -560,8 +560,13 @@ blocks:SetScript("OnEvent", function(_, event, addon, action)
 	local stack = rawget(_G, "debugstack")
 	stack = type(stack) == "function" and ns.Safe(stack, 2, 30, 0)
 	if type(stack) == "string" then
-		local first = stack:match("(Serene/[^\n]-:%d+)")
-		if first then line = line .. ", from " .. first end
+		-- (Core's own lines are this report and ns.Safe taking the stack: the first other Serene line made the call;
+		-- none, and the call was the game's own code, refused for something Serene wrote that it read on the way)
+		local first
+		for place in stack:gmatch("(Serene/[^\n]-:%d+)") do
+			if not place:find("Serene/Core.lua", 1, true) then first = place break end
+		end
+		line = line .. (first and (", from " .. first) or ", from the game's own code")
 	end
 	ns.db.probeBlocked = type(ns.db.probeBlocked) == "table" and ns.db.probeBlocked or {}
 	tinsert(ns.db.probeBlocked, type(stack) == "string" and (line .. "\n" .. stack) or line)
@@ -576,6 +581,8 @@ local CLICK_READS = { "MerchantFrame", "BankFrame", "ItemButtonUtil", "ItemLocat
 	"MailFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame", "EventRegistry", "C_Spell", "C_Item",
 	"ContainerFrameItemButton_OnClick", "MerchantFrame_ResetRefundItem", "BankUtil_IsAccountBankDepositRefundable",
 	"IsModifiedClick", "GetCursorInfo", "SpellCanTargetItem", "CursorHasItem" }
+local CLICK_SHOWN = { "BankFrame", "GuildBankFrame", "MailFrame", "AuctionFrame", "TradeFrame", "ItemUpgradeFrame",
+	"ObliterumForgeFrame", "ChallengesKeystoneFrame", "MerchantFrame" }
 function ns.TaintProbe(name)
 	local secure = rawget(_G, "issecurevariable")
 	if type(secure) ~= "function" then return ns.Print("no issecurevariable on this client") end
@@ -618,6 +625,18 @@ function ns.TaintProbe(name)
 		end
 	end
 	Say(("the click's globals: %d written by addons"):format(count))
+	-- (a right-click uses the item on the bank's branch while any of these shows, and reads the bank page's type)
+	local shown = {}
+	for _, global in ipairs(CLICK_SHOWN) do
+		local each = rawget(_G, global)
+		if type(each) == "table" and ns.Clean(ns.Safe(each.IsShown, each)) then shown[#shown + 1] = global end
+	end
+	Say("shown: " .. (shown[1] and table.concat(shown, ", ") or "none of them"))
+	local bank = rawget(_G, "BankFrame")
+	Keys("BankFrame", bank)
+	Keys("BankFrame.BankPanel", type(bank) == "table" and rawget(bank, "BankPanel") or nil)
+	Keys("MailFrame", rawget(_G, "MailFrame"))
+	Keys("MerchantFrame", rawget(_G, "MerchantFrame"))
 	ns.db.probeTaint = lines
 end
 
