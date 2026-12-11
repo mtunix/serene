@@ -49,8 +49,9 @@ The specs:
 | `smoke.lua` | The whole addon: login, every module's refresh, every switch and setting, a fight, the debug commands, the mouse over every Serene frame, a long list of game events |
 | `secrets.lua` | Fights with secret values, in several looks and settings |
 | `settings.lua` | Settings agree across files: what files read is declared, every default and every `ns.STATE` key is used, no setting doubles as saved state, the panel, the setup and `/serene` touch real settings, the migrations and the dropping of old keys |
-| `chat*.lua`, `items.lua`, `bags.lua`, `vendor.lua`, `mail.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, the merchant and full stacks (Merchant.lua), the mailbox (reading, collecting, locks, one mail by hand, the game's send page), and the tooltips |
+| `chat*.lua`, `items.lua`, `bags.lua`, `vendor.lua`, `mail.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, the merchant and full stacks (Merchant.lua), the mailbox (reading, collecting, locks, one mail by hand, the send page), and the tooltips |
 | `actions*.lua`, `bars_*.lua`, `fade.lua`, `modes.lua`, `hints.lua` | The action button model, the bar modules, fading, rest mode, hints |
+| `flight.lua` | Flight times on the map's tooltips (classic's, summed by hops, flown), the band on a flight (under the top bar, sliding with the menu's words, the top bar kept through rest mode; or at the cast bar), learning a route, a client without ids, a loading screen on the way, the switch |
 | `swing.lua`, `aura_frame.lua` | The swing timer's lines through swings and speed changes; Serene's buff frame: its groups and filters, short buffs learned, the missing buffs' place beside the top row |
 | `party.lua` | The raid-style tiles as Party.lua dresses them (art away, colours, the hairline for your target and for aggro, the bars inside it, a tile made in a fight waiting for its end), their auras (groups, filters, place, following a new member, clicks through, the game's icons away), a party member's card, and secret fights |
 | `cast_bar.lua`, `units.lua` | Your cast bar's look, colours, sizes and words, its time, lag and ticks, its flash and fade, with its numbers secret; a target card as Units dresses it: its colours, art away, portrait side and fill direction, PvP crest, mirrored heal prediction, the target of target held until a fight ends, its cast bar in its row and the overheal mark |
@@ -110,6 +111,7 @@ Most problems on this client only appear in a fight, because of secret values an
 | BarSets | on, actions in the copy, how many left the bars, the sets |
 | BarSupplies | on, the item chosen for each kind, which macros exist |
 | BarUse | on, hours of play, slots followed, unused now, swaps suggested |
+| BagOpen | each step of the last run of opening containers: each use, loot event, error and stop, with the time |
 | Totems | on and your class, the totem bar shown, its page and elements, each totem button's slot and what it holds, whether each element's totem and its time can be read, the game's calls found |
 | Experience | bar found, last mode, last fade |
 | Swing | frames found and how, the CVar, attack state, speeds |
@@ -120,7 +122,8 @@ Most problems on this client only appear in a fight, because of secret values an
 | UnitAuras | target/focus containers made, or why not |
 | Party | tiles dressed and how many show power, groups restyled, tiles waiting for a fight to end |
 | PartyAuras | tiles and cards with Serene's auras, the game's aura holders put away, the game's raid-frame icon CVars, the missing buffs shown, the lanes' sizes on one tile and one card (an empty one should be 0 wide), what you can remove, or why not |
-| Mail | whether a mailbox is open, the mails read of all of them, whether the server has answered, the game's window and whether it is aside, the locks, collecting under way |
+| Flight | on or off, the last map's destinations read by id or by name, the ids the client gives now, routes learned, the flight under way; each destination's route and time |
+| Mail | whether a mailbox is open, the mails read of all of them, whether the server has answered, the game's window and whether it is aside, the locks, collecting under way; the page shown, what is attached, the postage and what keeps a mail from going |
 | Vendor | the ammo slot's item, the ammo taken as yours and where from, its family and stack, your quivers and pouches (bag, free slots, family), and what "fill quiver" would buy or why not |
 | Bags | shown state, protected buttons, each bank tab with its size and the bag it holds |
 | MenuBar | micro buttons with their labels and state |

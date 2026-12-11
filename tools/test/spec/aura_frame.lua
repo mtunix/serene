@@ -82,6 +82,8 @@ test("full holds what is short and not a world buff; the world shelf holds the w
 	eq(buffs.full.opts.candidateFilters.maxDuration, 120, "short: up to auraShort")
 	ok(buffs.full.opts.candidateFilters.excludeSpellIDs[22888], "Rallying Cry kept out of full")
 	ok(buffs.world.opts.candidateFilters.includeSpellIDs[22888], "Rallying Cry on the shelf")
+	ok(buffs.world.opts.candidateFilters.includeSpellIDs[460939], "Might of Stormwind on the shelf")
+	ok(buffs.world.opts.candidateFilters.includeSpellIDs[460940], "and its melee one")
 	ok(buffs.small.opts.candidateFilters.excludeSpellIDs[22888], "and out of the small row")
 	clean()
 end)

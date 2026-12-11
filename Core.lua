@@ -27,6 +27,8 @@ local ADDON, ns = ...
 --                at every merchant the junk sold and everything repaired. The game's window kept out of sight.
 --   Mail.lua     the mailbox in glass: every mail in one list, the money in them summed, collecting (money only, all
 --                but the locked, all), locks on a mail, a sender or a kind. The game's window kept out of sight.
+--   Flight.lua   a flight's time: a band under the top bar with the time left (or at the cast bar), the time in the
+--                flight map's tooltips; learned as you fly, classic's times until then (FlightTimes.lua).
 --   ActionBars.lua  the action bars made calm: the game's own buttons and frames, the key small and quiet in a
 --                corner (soft red out of range), macro names and the bars' art away, empty slots see-through.
 --   Ready.lua    readiness: an action button as present as it is ready; on cooldown, short of mana, unusable or
@@ -219,6 +221,8 @@ ns.DEFAULTS = {
 	autoRepair = true,     -- at a merchant: everything repaired
 	repairGuild = false,   -- with the guild's money first, when it allows
 	mail = true,           -- Serene's mail window (Mail.lua)
+	flight = true,         -- a flight's time: a band on a flight, the time in the flight map's tooltips (Flight.lua)
+	flightAt = "top",      -- where the band shows on a flight: "top" (under the top bar) or "cast" (where your cast bar is)
 }
 
 -- Saved, but not settings: what the files keep in SereneDB themselves (so no default). Anything saved that is neither
@@ -242,6 +246,9 @@ ns.STATE = {
 	merchantNoted = true, bagsNoted = true,           -- one-time notes said
 	bankPos = true, bagsPos = true,                   -- Bags.lua windows placed by hand
 	mailLocks = true,                                 -- mails, senders and kinds kept when collecting (Mail.lua)
+	mailRecent = true,                                -- per realm, the names last written to (MailSend.lua)
+	flightTimes = true,                               -- each route's time, as you flew it (Flight.lua)
+	flightNow = true,                                 -- the flight under way, for a /reload on it (Flight.lua)
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
 	capture = true, capturing = true,                 -- Capture.lua
@@ -297,6 +304,52 @@ function ns.Hairline(frame, color, layer)
 	end
 	lines:Fit()
 	return lines
+end
+
+-- A texture filled with a colour fading across it, left to right (one alpha where the gradient can't be drawn).
+function ns.Gradient(texture, color, fromAlpha, toAlpha)
+	if texture.SetGradient and CreateColor then
+		texture:SetColorTexture(1, 1, 1, 1)
+		texture:SetGradient("HORIZONTAL", CreateColor(color[1], color[2], color[3], fromAlpha),
+			CreateColor(color[1], color[2], color[3], toAlpha))
+	else
+		texture:SetColorTexture(color[1], color[2], color[3], (fromAlpha + toAlpha) / 2)
+	end
+end
+
+-- The bands' glass (the top bar, the menu's words, a flight): dark across the middle, fading out over `fade` at both
+-- ends, a fine gold rule along the bottom fading out with it. Returns the rule's three parts: { rule, left, right }.
+function ns.Band(frame, dark, ruleAlpha, fade)
+	local ink, gold = ns.INK, ns.LINE
+	local middle = frame:CreateTexture(nil, "BACKGROUND")
+	middle:SetColorTexture(ink[1], ink[2], ink[3], dark)
+	middle:SetPoint("TOPLEFT", frame, "TOPLEFT", fade, 0)
+	middle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -fade, 0)
+	local left = frame:CreateTexture(nil, "BACKGROUND")
+	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
+	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
+	left:SetWidth(fade)
+	ns.Gradient(left, ink, 0, dark)
+	local right = frame:CreateTexture(nil, "BACKGROUND")
+	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
+	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
+	right:SetWidth(fade)
+	ns.Gradient(right, ink, dark, 0)
+	local rule = { frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER"),
+		frame:CreateTexture(nil, "BORDER") }
+	rule[1]:SetHeight(1)
+	rule[1]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", fade, 0)
+	rule[1]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -fade, 0)
+	rule[1]:SetColorTexture(gold[1], gold[2], gold[3], ruleAlpha)
+	rule[2]:SetHeight(1)
+	rule[2]:SetPoint("RIGHT", rule[1], "LEFT")
+	rule[2]:SetWidth(fade)
+	ns.Gradient(rule[2], gold, 0, ruleAlpha)
+	rule[3]:SetHeight(1)
+	rule[3]:SetPoint("LEFT", rule[1], "RIGHT")
+	rule[3]:SetWidth(fade)
+	ns.Gradient(rule[3], gold, ruleAlpha, 0)
+	return rule
 end
 
 -- Safe reading ----------------------------------------------------------------------------------------------------
@@ -616,12 +669,13 @@ local SWITCHES = {
 	junk = "junk sold at merchants (greys, and the bags' Junk section)",
 	repair = "everything repaired at merchants",
 	mail = "the mailbox in glass: one list, the money in it, collecting, locks",
+	flight = "a flight's time: a band with the time left, the time in the flight map's tooltips",
 }
 local GROUPS = {
 	bars = "action bars", unit = "your portrait and pet", minimap = "the compass",
 	buffs = "buffs and debuffs", menu = "menu, bags, experience", party = "party and raid frames",
 }
-local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "mail", "idle" }
+local ORDER = { "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars", "keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "party", "partyauras", "partyghosts", "castbar", "auras", "auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor", "tracker", "top", "flight", "bags", "bagcounts", "merchant", "junk", "repair", "mail", "idle" }
 local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair", bars = "actionBars",
 	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
 local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
@@ -732,11 +786,13 @@ SlashCmdList.SERENE = function(msg)
 		if ns.BarSetsDebug then ns.BarSetsDebug() end
 		if ns.SuppliesDebug then ns.SuppliesDebug() end
 		if ns.BarUseDebug then ns.BarUseDebug() end
+		if ns.BagOpenDebug then ns.BagOpenDebug() end
 		if ns.TotemsDebug then ns.TotemsDebug() end
 		if ns.XPDebug then ns.XPDebug() end
 		if ns.SwingDebug then ns.SwingDebug() end
 		if ns.VendorDebug then ns.VendorDebug() end
 		if ns.MailDebug then ns.MailDebug() end
+		if ns.FlightDebug then ns.FlightDebug() end
 		if ns.UnitsDebug then ns.UnitsDebug() end
 		if ns.CastDebug then ns.CastDebug() end
 		if ns.AurasDebug then ns.AurasDebug() end

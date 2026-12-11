@@ -13,8 +13,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --     at full size first, beside the weapon enchants.
 --   - Time as a shape: the icon and its ring darken as the time runs out (the game's own swipe). The number in the
 --     last stretch (or always, or never), soft white in the last seconds.
---   - World buffs (Songflower, Rallying Cry, Darkmoon Faire, Dire Maul...) on a shelf of their own, a fuller gold
---     ring, their time always shown.
+--   - World buffs (Songflower, Rallying Cry, Might of Stormwind, Darkmoon Faire, Dire Maul...) on a shelf of their
+--     own, a fuller gold ring, their time always shown.
 --   - Debuffs by what you can do: those you can remove (your class's cleanse, learned) first, in their kind's colour;
 --     the rest after them, a quiet grey ring.
 --   - What is missing: your class's buffs that have dropped (Hints.lua knows them) as faint grey icons beside the
@@ -44,6 +44,7 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local WORLD = {
 	[22888] = true, -- Rallying Cry of the Dragonslayer
 	[16609] = true, -- Warchief's Blessing
+	[460939] = true, [460940] = true, -- Might of Stormwind (the Alliance's, for Rend's head; the second hastes melee only)
 	[24425] = true, -- Spirit of Zandalar
 	[15366] = true, -- Songflower Serenade
 	[22817] = true, [22818] = true, [22820] = true, -- Fengus' Ferocity, Mol'dar's Moxie, Slip'kik's Savvy

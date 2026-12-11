@@ -109,7 +109,7 @@ function Items.Slot(bag, slot)
 		if type(info) ~= "table" then return nil end
 		entry = { link = Clean(info.hyperlink), icon = Clean(info.iconFileID), count = Clean(info.stackCount),
 			quality = Clean(info.quality), locked = Clean(info.isLocked), id = Clean(info.itemID),
-			noValue = Clean(info.hasNoValue) }
+			noValue = Clean(info.hasNoValue), loot = Clean(info.hasLoot) }
 	elseif _G.GetContainerItemInfo then
 		local icon, count, locked, quality, _, _, link, _, noValue, id = Safe(_G.GetContainerItemInfo, bag, slot)
 		entry = { link = Clean(link), icon = Clean(icon), count = Clean(count), quality = Clean(quality),

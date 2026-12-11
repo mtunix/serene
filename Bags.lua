@@ -6,10 +6,12 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   them, as a merchant's window (Shift and drag on it: both move), or where you put it (Settings). They open and
 --   close as the game's do: B, the bag buttons, a merchant, a banker.
 -- * Items in quiet sections: Equipment, Consumables, Quest, Trade goods, Ammo, Keys, Other, Junk, and your own
---   first (Alt-right-click an item: its section; right click a section of yours: remove it). One item over
+--   first (Alt-right-click an item: its section, and on one that opens, open them all: BagOpen.lua; right click a
+--   section of yours: remove it). One item over
 --   several stacks: one cell, the whole count. Free slots: one cell at the foot, the room left in special bags
 --   (reagents, quiver, soul bag...) beside it. An item dropped anywhere on the glass but the items (from your
---   character, the bank, the bags, a merchant): put down in the first free slot.
+--   character, the bank, the bags, a merchant): put down in the first free slot. At the mailbox, on its send page:
+--   Shift-right-click an item, every stack of it onto the mail (MailSend.lua).
 -- * Quality as a soft line under the icon (uncommon and better; quest items: gold), junk dimmed, a short glow on
 --   what just came.
 -- * Remembered: your bags and bank, and those of your other characters on this realm. The name at the top: whose
@@ -478,6 +480,9 @@ local function SectionMenu(owner, cell)
 	if not id then return end
 	local pin = ns.db.bagPins[id]
 	local rows = { { text = entry.name ~= "" and entry.name or "Item" } }
+	if ns.BagOpen then
+		for _, row in ipairs(ns.BagOpen.Rows(id, owner.sereneBag)) do rows[#rows + 1] = row end
+	end
 	for _, name in ipairs(ns.db.bagCats) do
 		rows[#rows + 1] = { text = name, on = pin == name, action = function() Pin(id, name) end }
 	end
@@ -509,6 +514,11 @@ local function RemoveSection(name)
 end
 
 OnItemClick = function(self, button)
+	-- (Shift-right-click with the mail's send page open: every stack of it onto the mail)
+	if button == "RightButton" and IsShiftKeyDown() and not IsAltKeyDown() and not IsControlKeyDown()
+		and ns.MailAttachAll and ns.MailAttachAll(self.sereneBag, self.sereneSlot) then
+		return
+	end
 	if button ~= "RightButton" or not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then return end
 	local cell = self.sereneCell
 	if cell then SectionMenu(self, cell) end

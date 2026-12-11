@@ -104,7 +104,7 @@ The game applies the filters itself, so they work on secret data. Which groups e
 | Container | Group | Exists when | Filter |
 |---|---|---|---|
 | buffs (`HELPFUL`) | kept | `auraTiers` | `includeSpellIDs` = `KEEP` (every rank of Lightning Shield) |
-| | world | `auraWorld` | `includeSpellIDs` = `WORLD` (Rallying Cry, Warchief's Blessing, Spirit of Zandalar, Songflower, the Dire Maul tributes, Sayge, Chronoboon) |
+| | world | `auraWorld` | `includeSpellIDs` = `WORLD` (Rallying Cry, Warchief's Blessing, Might of Stormwind, Spirit of Zandalar, Songflower, the Dire Maul tributes, Sayge, Chronoboon) |
 | | full | always | excludes `WORLD` when `auraWorld` is on; with `auraTiers`, excludes `KEEP` and has `maxDuration = auraShort` |
 | | small | `auraTiers` | excludes the spells in `ns.db.auraShortSpells` and `KEEP`, and `WORLD` when `auraWorld` is on |
 | debuffs (`HARMFUL`) | removable | `auraDispel` and you can remove something | `includeDispelTypes` = what you can remove |
