@@ -40,7 +40,7 @@ fight, cast, or move the mouse over it.
   ![Bags, bank, bag slots and "make room"](docs/screenshots/bags-bank.jpg)
 
 - **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant, and one click fills your quiver when he sells the ammo you shoot.
-- **The mailbox** in one list, the money in your mails summed up. Collect just the money, everything but the mails you locked, or all of it; a lock keeps a mail, everything from a sender, or a kind of mail (auction sold, expired...) in the mailbox.
+- **The mailbox** in one list, the money in your mails summed up. Collect just the money, everything but the mails you locked, or all of it; a lock keeps a mail, everything from a sender, or a kind of mail (auction sold, expired...) in the mailbox. Write mail in the same window: your other characters and the names you wrote to a click away, every stack of an item attached with Shift-right-click.
 - **A top bar**: zone, coordinates, experience, money, bag space, gear, latency and the time in one glass band.
 
   ![The top bar](docs/screenshots/top-bar.jpg)

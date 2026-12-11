@@ -13,8 +13,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- * A lock on each mail: a click keeps that mail in the mailbox when collecting; a right click keeps every mail
 --   from its sender, or of its kind (the auction house's sold, won, expired, outbid or cancelled; returned mail; mail
 --   from your characters). Locked mail is dimmed. Under the mouse an open lock: a click locks.
--- * In the foot: the money in the mails, how many items, your money; "send": the game's own send page, until its
---   "Inbox" tab brings this window back.
+-- * In the foot: the money in the mails, how many items, your money; "send": the send page in this window
+--   (MailSend.lua; "reply" opens it with the name and subject), and "inbox" back.
 -- The game's window stays open, out of sight: sending, its confirmations, closing the mailbox.
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
@@ -44,8 +44,8 @@ local Coins = Items.Coins
 
 local win, scroll, child, detail
 local open = false      -- at a mailbox
-local leaving = false   -- the window hidden by the visit's end or the send page (not by you: the mailbox stays)
-local revealing = false -- the game's window shown for its send page
+local leaving = false   -- the window hidden by the visit's end (not by you: the mailbox stays)
+local page = "inbox"    -- the page shown: "inbox" or "send"
 local checked = false   -- the server has sent this visit's mail (until then an empty list says nothing)
 local kept              -- where the game's window stood before it went out of sight
 local clamped           -- (and whether it was kept on the screen: never while out of it)
@@ -376,23 +376,21 @@ local function HideWindow()
 	leaving = false
 end
 
--- The game's own send page, in sight (its "Inbox" tab brings Serene's window back); a reply's name and subject in it.
-local function Reveal(name, subject)
-	if not open then return end
-	revealing = true
-	HideWindow()
-	Aside(false)
-	Safe(G("MailFrameTab_OnClick"), nil, 2)
-	local to, about = G("SendMailNameEditBox"), G("SendMailSubjectEditBox")
-	if name and to then to:SetText(name) end
-	if subject and about then about:SetText(subject) end
+-- The send page or the inbox; the send page with a name and a subject to begin with (a reply's).
+local function Page(which, name, subject)
+	page = which
+	local send = ns.MailSend
+	if send then
+		if which == "send" then send.Show(name, subject) else send.Hide() end
+	end
+	Draw()
 end
 
 local function Reply(mail)
 	local prefix = (G("MAIL_REPLY_PREFIX") or "RE:") .. " "
 	local subject = mail.subject
 	if subject:sub(1, #prefix) ~= prefix then subject = prefix .. subject end
-	Reveal(mail.sender, subject)
+	Page("send", mail.sender, subject)
 end
 
 -- The window ---------------------------------------------------------------------------------------------------------------
@@ -669,7 +667,7 @@ local function MakeDetail()
 	detail.take = Word(detail, "", function(self) if self.mail then Safe(G("TakeInboxMoney"), self.mail.index) end end)
 	detail.reply = Word(detail, "reply", function(self) if self.mail then Reply(self.mail) end end, function(tooltip)
 		tooltip:AddLine("Reply", SOFT[1], SOFT[2], SOFT[3])
-		tooltip:AddLine(MUTED .. "On the game's send page|r", nil, nil, nil, true)
+		tooltip:AddLine(MUTED .. "On the send page, to its sender|r", nil, nil, nil, true)
 	end)
 	detail.remove = Word(detail, "delete", function(self) if self.mail then Remove(self.mail) end end)
 end
@@ -743,14 +741,17 @@ local function Thumb()
 	win.thumb:Show()
 end
 
--- The header: the ways of collecting, each only when it would take something (and "stop" while it does).
+-- The header: the ways of collecting, each only when it would take something (and "stop" while it does); on the
+-- send page only "stop".
 local function Head(list)
 	local takes = Takes(list)
+	local inbox = page == "inbox" and not run
+	win.title:SetText(page == "send" and (G("SENDMAIL") or "Send Mail") or (G("INBOX") or "Inbox"))
 	win.stop:SetShown(run ~= nil)
-	win.all:SetShown(not run and takes.all > takes.collect)
-	win.collect:SetShown(not run and takes.collect > 0)
+	win.all:SetShown(inbox and takes.all > takes.collect)
+	win.collect:SetShown(inbox and takes.collect > 0)
 	-- (money alone: only when collecting would take items too)
-	win.money:SetShown(not run and takes.money > 0 and takes.items > 0)
+	win.money:SetShown(inbox and takes.money > 0 and takes.items > 0)
 	local previous = win.close
 	for _, word in ipairs({ win.stop, win.all, win.collect, win.money }) do
 		if word:IsShown() then
@@ -762,8 +763,9 @@ local function Head(list)
 	win.title:SetPoint("RIGHT", previous, "LEFT", -8, 0)
 end
 
--- The foot: "send", then from the right your money and what the mails hold.
+-- The foot: "send" (on the send page: "inbox"), then from the right your money and what the mails hold.
 local function Foot(list)
+	win.send:SetWords(page == "send" and "inbox" or "send")
 	local money, items = 0, 0
 	for _, mail in ipairs(list) do
 		money, items = money + mail.money, items + mail.items
@@ -772,7 +774,8 @@ local function Foot(list)
 	local words = {}
 	if money > 0 then words[#words + 1] = Coins(money) end
 	if items > 0 then words[#words + 1] = items == 1 and "1 item" or (items .. " items") end
-	win.held:SetText(words[1] and (MUTED .. "in mail|r  " .. table.concat(words, MUTED .. "  ·  |r")) or "")
+	win.held:SetText(words[1] and page == "inbox" and (MUTED .. "in mail|r  " .. table.concat(words, MUTED .. "  ·  |r"))
+		or "")
 end
 
 -- Its size: as many rows as the most mails seen this visit (at least FEWEST, at most MOST).
@@ -787,6 +790,16 @@ Draw = function()
 	if not (win and win:IsShown()) then return end
 	local list, shown, total = Inbox()
 	Layout(#list)
+	Head(list)
+	Foot(list)
+	-- (the send page: drawn by MailSend.lua, where the list was)
+	scroll:SetShown(page == "inbox")
+	if page == "send" then
+		win.thumb:Hide()
+		win.empty:Hide()
+		if ns.MailSend then ns.MailSend.Draw() end
+		return
+	end
 	local y, found = 0, false
 	for index, mail in ipairs(list) do
 		local row = Row(index)
@@ -823,8 +836,6 @@ Draw = function()
 	if scroll:GetVerticalScroll() > below then scroll:SetVerticalScroll(below) end
 	win.empty:SetText(checked and "No mail" or "Checking the mail...")
 	win.empty:SetShown(list[1] == nil)
-	Head(list)
-	Foot(list)
 	Thumb()
 end
 
@@ -863,7 +874,6 @@ local function MakeWindow()
 	win.title = Text(win, "GameFontNormal")
 	win.title:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -9)
 	win.title:SetWordWrap(false)
-	win.title:SetText(G("INBOX") or "Inbox")
 	win.money = Word(win, "money", function() Collect("money") end, function(tooltip)
 		tooltip:AddLine("Take the money", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "From every mail not locked; the items stay|r", nil, nil, nil, true)
@@ -908,9 +918,8 @@ local function MakeWindow()
 	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
 	line:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, FOOT - 2)
 	line:SetColorTexture(1, 1, 1, 0.06)
-	win.send = Word(win, "send", function() Reveal() end, function(tooltip)
-		tooltip:AddLine("Send a mail", SOFT[1], SOFT[2], SOFT[3])
-		tooltip:AddLine(MUTED .. "On the game's send page; its Inbox tab comes back here|r", nil, nil, nil, true)
+	win.send = Word(win, "send", function() Page(page == "send" and "inbox" or "send") end, function(tooltip)
+		tooltip:AddLine(page == "send" and "Back to the inbox" or "Send a mail", SOFT[1], SOFT[2], SOFT[3])
 	end)
 	win.send:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD - 3, 9)
 	win.cash = Text(win, "GameFontHighlightSmall", SOFT)
@@ -918,6 +927,7 @@ local function MakeWindow()
 	win.held = Text(win, "GameFontHighlightSmall", SOFT)
 	win.held:SetPoint("RIGHT", win.cash, "LEFT", -12, 0)
 	win.held:SetJustifyH("RIGHT")
+	if ns.MailSend then win.sendPage = ns.MailSend.Make(win) end
 
 	win:SetScript("OnShow", function() Place() Draw() end)
 	-- (closed by you, its cross or Escape: the mailbox closes, as with the game's window)
@@ -934,15 +944,16 @@ end
 
 local function Visit(on)
 	open = on
-	revealing = false
+	if ns.MailSend then ns.MailSend.Reset() end
 	if on then
 		checked, unfolded, tallest = false, nil, 0
+		if win then Page("inbox") end
 		if Wanted() then
 			Aside(true)
 			-- (the game's window may come a moment after the event)
 			-- (and the bags, opened by the game with it, to stand beside)
 			C_Timer.After(0, function()
-				if not (open and Wanted() and not revealing) then return end
+				if not (open and Wanted()) then return end
 				Aside(true)
 				if win and win:IsShown() then Place() end
 			end)
@@ -952,6 +963,7 @@ local function Visit(on)
 		end
 	else
 		if run then Stop() end
+		if win then Page("inbox") end
 		HideWindow()
 	end
 end
@@ -970,6 +982,7 @@ local function Soon()
 end
 
 local function OnEvent(_, event, kind)
+	if ns.MailSend then ns.MailSend.OnEvent(event) end
 	if event == "MAIL_SHOW" then
 		if not open then Visit(true) end
 	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
@@ -1000,7 +1013,7 @@ end
 local function Init()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_FAILED", "MAIL_SUCCESS",
-		"PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
+		"MAIL_SEND_INFO_UPDATE", "MAIL_SEND_SUCCESS", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 		"PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
@@ -1011,11 +1024,11 @@ local function Init()
 		-- (out of sight before its first frame is drawn, and each time the game places its windows again)
 		frame:HookScript("OnShow", function()
 			if not open then return Visit(true) end
-			if not revealing then Aside(Wanted()) end
+			Aside(Wanted())
 		end)
 		if G("UpdateUIPanelPositions") then
 			hooksecurefunc("UpdateUIPanelPositions", function()
-				if open and Wanted() and not revealing then Aside(true) end
+				if open and Wanted() then Aside(true) end
 			end)
 		end
 		-- (the game's window put away by itself: the visit ends with it; looked at a frame later, so a hide and show
@@ -1027,17 +1040,6 @@ local function Init()
 			end)
 		end)
 	end
-	-- (the game's "Inbox" tab, on its send page: back to Serene's window)
-	if G("MailFrameTab_OnClick") then
-		hooksecurefunc("MailFrameTab_OnClick", function(tab, id)
-			id = id or (type(tab) == "table" and tab.GetID and tab:GetID())
-			if id ~= 1 or not (revealing and open and Wanted()) then return end
-			revealing = false
-			Aside(true)
-			if not win then MakeWindow() end
-			if win:IsShown() then Draw() else win:Show() end
-		end)
-	end
 end
 
 -- (switched in the settings, even at a mailbox: the window chosen now is the one shown)
@@ -1046,7 +1048,7 @@ local function OnRefresh()
 	if not Wanted() then
 		Aside(false)
 		HideWindow()
-	elseif open and not revealing then
+	elseif open then
 		Aside(true)
 		if not win then MakeWindow() end
 		if not win:IsShown() then win:Show() end
@@ -1058,6 +1060,10 @@ local function OnRefresh()
 end
 
 ns.MailInbox, ns.MailLocked, ns.MailCollect = Inbox, Locked, Collect -- (tests)
+
+-- (the window's measures and words, for the send page: MailSend.lua)
+ns.mail = { G = G, Word = Word, Text = Text, HideTooltip = HideTooltip, PAD = PAD, WIDTH = WIDTH, HEAD = HEAD,
+	FOOT = FOOT }
 
 -- (/serene debug: the mailbox, the game's window, the locks, collecting)
 function ns.MailDebug()
@@ -1072,6 +1078,7 @@ function ns.MailDebug()
 		total, shown, checked and "has answered" or "not yet", frame and (frame:IsShown() and "shown" or "hidden")
 		or "missing", kept and ", aside" or "", #locks.mails, senders, kinds,
 		run and ("collecting (" .. run.mode .. ")") or "not collecting"))
+	if ns.MailSend then ns.Print("mail: " .. page .. " page; " .. ns.MailSend.Debug()) end
 end
 
 table.insert(ns.modules, { init = Init, refresh = OnRefresh })

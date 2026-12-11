@@ -9,7 +9,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   first (Alt-right-click an item: its section; right click a section of yours: remove it). One item over
 --   several stacks: one cell, the whole count. Free slots: one cell at the foot, the room left in special bags
 --   (reagents, quiver, soul bag...) beside it. An item dropped anywhere on the glass but the items (from your
---   character, the bank, the bags, a merchant): put down in the first free slot.
+--   character, the bank, the bags, a merchant): put down in the first free slot. At the mailbox, on its send page:
+--   Shift-right-click an item, every stack of it onto the mail (MailSend.lua).
 -- * Quality as a soft line under the icon (uncommon and better; quest items: gold), junk dimmed, a short glow on
 --   what just came.
 -- * Remembered: your bags and bank, and those of your other characters on this realm. The name at the top: whose
@@ -509,6 +510,11 @@ local function RemoveSection(name)
 end
 
 OnItemClick = function(self, button)
+	-- (Shift-right-click with the mail's send page open: every stack of it onto the mail)
+	if button == "RightButton" and IsShiftKeyDown() and not IsAltKeyDown() and not IsControlKeyDown()
+		and ns.MailAttachAll and ns.MailAttachAll(self.sereneBag, self.sereneSlot) then
+		return
+	end
 	if button ~= "RightButton" or not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then return end
 	local cell = self.sereneCell
 	if cell then SectionMenu(self, cell) end

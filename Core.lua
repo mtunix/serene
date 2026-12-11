@@ -242,6 +242,7 @@ ns.STATE = {
 	merchantNoted = true, bagsNoted = true,           -- one-time notes said
 	bankPos = true, bagsPos = true,                   -- Bags.lua windows placed by hand
 	mailLocks = true,                                 -- mails, senders and kinds kept when collecting (Mail.lua)
+	mailRecent = true,                                -- per realm, the names last written to (MailSend.lua)
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
 	capture = true, capturing = true,                 -- Capture.lua
