@@ -17,7 +17,7 @@ After that, read the page for the area you're working on:
 | [units.md](units.md) | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience |
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
-| [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant |
+| [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Merchant |
 | [mail.md](mail.md) | Mail, MailSend |
 | [flight.md](flight.md) | Flight, FlightTimes |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
@@ -105,6 +105,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `Bags.lua` | Draws Serene's bags and bank windows and shows your other characters' items. |
 | `BagSlots.lua` | Draws the row of bag slots under the bags' header and the bank's tabs under the bank's. |
 | `BagRoom.lua` | Offers "make room": the cheapest stack in your bags, to delete. |
+| `BagOpen.lua` | Opens every container of a kind, or every one in your bags, one after another. |
 | `Modes.lua` | Puts the interface into rest mode when you're idle or away. |
 | `Settings.lua` | Builds the settings panel: Serene's own controls on eight pages. |
 | `Setup.lua` | Shows the setup on the first login (presets and a few pages) and what's new after an update. |

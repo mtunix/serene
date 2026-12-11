@@ -33,7 +33,7 @@ At the start of any task touching code:
    | Tooltip, Toasts | [docs/tooltips-toasts.md](docs/tooltips-toasts.md) |
    | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience | [docs/units.md](docs/units.md) |
    | Auras, AuraFrame, UnitAuras, PartyAuras | [docs/auras.md](docs/auras.md) |
-   | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant | [docs/bags-merchant.md](docs/bags-merchant.md) |
+   | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Merchant | [docs/bags-merchant.md](docs/bags-merchant.md) |
    | Mail, MailSend | [docs/mail.md](docs/mail.md) |
    | Flight, FlightTimes | [docs/flight.md](docs/flight.md) |
    | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems | [docs/action-bars.md](docs/action-bars.md) |

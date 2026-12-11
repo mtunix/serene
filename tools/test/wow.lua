@@ -1061,7 +1061,8 @@ function DeleteCursorItem() wow.cursor = nil end
 
 -- Items and bags -------------------------------------------------------------------------------------------------------
 -- wow.items[id] = { name, quality, level, minLevel, type, subType, stack, equipLoc, icon, sell, classID, subclassID }
--- wow.bags[bag] = { size = n, [slot] = { id = , count = , quality = , locked = , quest = , noValue = } }
+-- wow.bags[bag] = { size = n, [slot] = { id = , count = , quality = , locked = , quest = , noValue = ,
+--   loot = (it opens), gives = { id, ... } (what its loot window holds) } }
 
 wow.items = {}
 wow.bags = { [0] = { size = 16 } }
@@ -1141,7 +1142,7 @@ C_Container = {
 		if not s then return nil end
 		local i = wow.items[s.id] or {}
 		return { iconFileID = i.icon or 134400, stackCount = s.count or 1, isLocked = s.locked or false,
-			quality = s.quality or i.quality or 1, isReadable = false, hasLoot = false, hyperlink = wow.link(s.id),
+			quality = s.quality or i.quality or 1, isReadable = false, hasLoot = s.loot or false, hyperlink = wow.link(s.id),
 			isFiltered = false, hasNoValue = s.noValue or (i.sell or 0) == 0, itemID = s.id, isBound = s.bound or false }
 	end,
 	GetContainerItemLink = function(bag, slot) local s = bagSlot(bag, slot) return s and wow.link(s.id) end,
@@ -1164,7 +1165,16 @@ C_Container = {
 		-- (where it came from, and how many: a mail's cell takes it from there)
 		wow.cursor = { "item", (s or {}).id, bag = bag, slot = slot, count = s and s.count }
 	end,
-	UseContainerItem = function(bag, slot) wow.used = wow.used or {} table.insert(wow.used, { bag, slot }) end,
+	UseContainerItem = function(bag, slot)
+		wow.used = wow.used or {}
+		table.insert(wow.used, { bag, slot })
+		local s = bagSlot(bag, slot)
+		if s and s.loot and (wow.bagErrors or 0) > 0 then
+			wow.bagErrors = wow.bagErrors - 1
+			return wow.fire("UI_ERROR_MESSAGE", 3, ERR_INTERNAL_BAG_ERROR)
+		end
+		if s and s.loot and not wow.lootWindow and not wow.lootRefused then wow.openLoot(bag, slot) end
+	end,
 	SplitContainerItem = function() end,
 	SortBags = function() end,
 	GetSortBagsRightToLeft = function() return false end,
@@ -1173,6 +1183,45 @@ C_Container = {
 	IsContainerFiltered = function() return false end,
 	ShowContainerSellCursor = function() end,
 }
+
+-- Loot: an openable slot used opens its loot window (one of the stack gone), with the game's auto loot
+-- (wow.autoLoot, on unless false) taken at once; LootSlot puts an item in the first free slot of bags 0 to 4, or says
+-- the bags are full and leaves it there. The window closes once empty. wow.lootRefused: nothing opens;
+-- wow.bagErrors: that many uses answered with the game's "Internal Bag Error" first.
+function wow.openLoot(bag, slot)
+	local s = bagSlot(bag, slot)
+	wow.lootWindow = {}
+	for _, id in ipairs(s.gives or {}) do table.insert(wow.lootWindow, id) end
+	if (s.count or 1) > 1 then s.count = s.count - 1 else wow.bags[bag][slot] = nil end
+	local auto = wow.autoLoot ~= false
+	C_Timer.After(0, function()
+		wow.fire("LOOT_OPENED", auto, true)
+		if auto then for index = #wow.lootWindow, 1, -1 do LootSlot(index) end end
+		if wow.lootWindow and not wow.lootWindow[1] then CloseLoot() end
+	end)
+end
+local function putInBags(id)
+	for bag = 0, NUM_BAG_SLOTS do
+		local b = wow.bags[bag]
+		for slot = 1, b and b.size or 0 do
+			if not b[slot] then b[slot] = { id = id } return true end
+		end
+	end
+	return false
+end
+function GetNumLootItems() return wow.lootWindow and #wow.lootWindow or 0 end
+function LootSlot(index)
+	local id = wow.lootWindow and wow.lootWindow[index]
+	if not id then return end
+	if not putInBags(id) then return wow.fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL) end
+	table.remove(wow.lootWindow, index)
+	if not wow.lootWindow[1] then C_Timer.After(0, function() if wow.lootWindow then CloseLoot() end end) end
+end
+function CloseLoot()
+	wow.lootWindow = nil
+	wow.fire("LOOT_CLOSED")
+end
+
 function GetCoinTextureString(copper)
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
 	local parts = {}

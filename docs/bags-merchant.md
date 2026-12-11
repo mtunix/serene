@@ -1,6 +1,6 @@
 # Bags, bank and merchant
 
-Eight files work together here. `Items.lua` reads the bags and the bank's containers and decides what an item is; `Inventory.lua` remembers what every character carries; `Bags.lua` draws the bags and bank windows, `BagSlots.lua` the rows of bag slots and bank tabs under their headers, `BagRoom.lua` "make room" above the bags and `BagMenu.lua` the small menu they open; `Vendor.lua` draws the merchant window and sells junk and repairs at every merchant; `Merchant.lua` buys full stacks and restyles the game's how-many popup.
+Nine files work together here. `Items.lua` reads the bags and the bank's containers and decides what an item is; `Inventory.lua` remembers what every character carries; `Bags.lua` draws the bags and bank windows, `BagSlots.lua` the rows of bag slots and bank tabs under their headers, `BagRoom.lua` "make room" above the bags, `BagMenu.lua` the small menu they open and `BagOpen.lua` the opening of containers from it; `Vendor.lua` draws the merchant window and sells junk and repairs at every merchant; `Merchant.lua` buys full stacks and restyles the game's how-many popup.
 
 The file names and their settings are crossed:
 
@@ -19,7 +19,7 @@ The bags, bank and merchant are Serene's own windows. The game's windows still e
 
 `Items.Bags()` lists the player's containers: bags 0 to `NUM_BAG_SLOTS`, plus the reagent bag and the keyring where the client has them. `Items.FreeSlots(bag)` gives the room left in a bag and its family (what kind of bag it is). `Items.Room()` adds up the room for any item in the ordinary bags and lists the special ones (a quiver, a soul bag) on their own; TopBar's and MenuBar's bag words use it. `Items.BankTabs()` lists the character's purchased bank tabs, and `Items.BankBags()` every container of the bank: the tabs, or on a bank of the older kind its own slots and its bags.
 
-`Items.Slot(bag, slot)` reads one slot through `C_Container.GetContainerItemInfo` (or the old global) and returns a plain table with `bag`, `slot`, `link`, `id`, `icon`, `count`, `quality`, `locked`, `quest` and `noValue`, or nil for an empty slot. Every value goes through `Clean`, so a secret comes back as nil rather than raising an error later.
+`Items.Slot(bag, slot)` reads one slot through `C_Container.GetContainerItemInfo` (or the old global) and returns a plain table with `bag`, `slot`, `link`, `id`, `icon`, `count`, `quality`, `locked`, `quest`, `noValue` and `loot` (it opens: the game's `hasLoot`), or nil for an empty slot. Every value goes through `Clean`, so a secret comes back as nil rather than raising an error later.
 
 `Items.Describe(entry)` adds the item's class, subclass, equip slot and name, and decides whether its stacks merge into one cell. Stackable items merge; gear never does, because each piece can be different. It works on saved entries of other characters too, which only carry a link, count and quality.
 
@@ -73,7 +73,7 @@ On this client the item buttons are protected. Whether they are is read from the
 
 ### Sections and the menu
 
-Alt-right-click on an item opens Serene's own small menu (`ns.BagMenu` in BagMenu.lua, not UIDropDownMenu; it also lists whose bags or bank to look at): the player's sections, the built-in ones, "A section of your own..." (which adds the name to `bagCats`), "Back to its own section" and "Never suggest deleting" (`bagKeep`). Picking a section writes `bagPins[itemID]`. Right-clicking the header of one of the player's own sections offers "Remove this section", which calls `RemoveSection` and drops every pin pointing at it.
+Alt-right-click on an item opens Serene's own small menu (`ns.BagMenu` in BagMenu.lua, not UIDropDownMenu; it also lists whose bags or bank to look at): the player's sections, the built-in ones, "A section of your own..." (which adds the name to `bagCats`), "Back to its own section" and "Never suggest deleting" (`bagKeep`). Picking a section writes `bagPins[itemID]`. On an item in your bags that opens, the rows of [BagOpen.lua](#bagopenlua-opening-containers) come first, under its name. Right-clicking the header of one of the player's own sections offers "Remove this section", which calls `RemoveSection` and drops every pin pointing at it.
 
 ### Settings
 
@@ -93,6 +93,27 @@ The row of bag slots lets the player put on, swap and take off bags (`PutOn` and
 "make room" suggests the stack a vendor pays least for, in a small glass panel above the bags (`MakeRoom`, `Suggest`, `Cheapest`). Bags.lua drives it through `ns.BagRoom`: the word calls `Toggle`, each refresh calls `Suggest(win, live)`, opening the bags calls `OpenIfFull`, and the cell of `Suggested()` glows. It draws with the bags' own words and measures from `ns.bags`, so its words drag the bags and ignore the click at the end of a drag like theirs. It skips anything a vendor won't buy, quest items, locked items, the keyring and kept items. Delete, skip (for this opening only) or keep are the choices. It opens by itself when the bags open completely full (`BagsFull`, counting only bags that take any item).
 
 `Delete` is careful because it destroys an item: it reads the slot again and gives up if the link, count or lock changed since the suggestion, picks the item up and checks that the cursor holds that item, calls `DeleteCursorItem`, and checks the cursor is empty afterwards.
+
+## BagOpen.lua: opening containers
+
+Alt-right-click on a clam, a pouch or any item in your bags that opens puts two rows at the top of the menu, under the item's name (`ns.BagOpen.Rows(id, bag)`): "Open all of these" with how many of that item you carry, shown when there is more than one, and "Open every container" with how many openable items there are in all, shown when that is more. The bank's items and other characters' get neither. While it is opening, the one row is "Stop opening".
+
+An item opens when `Items.Slot` says `loot` (where the client gives no `hasLoot`, when its tooltip has the game's `ITEM_OPENABLE` line). One whose tooltip says `LOCKED`, a lockbox not yet picked, is never counted or opened. The keyring is passed over.
+
+`Start` opens the first one with `UseContainerItem` from the menu's click; the rest are opened by `Next`, out of the click, one step after another (`run.phase`, looked at every `STEP`, 0.1 s, by `Tick`):
+
+| Phase | Waits for | Then |
+|---|---|---|
+| opening | `LOOT_OPENED`, at most `WAIT` (3 s) | looting; too long: it stops ("one didn't open") |
+| looting | `LOOT_CLOSED` | settling |
+| settling | the stack opened to show one fewer (or be gone) and no longer locked (`Settled`), at most `SETTLE` (5 s) | pausing; too long: it stops ("one still holds loot": its loot window was closed with loot left in it) |
+| pausing | `PAUSE` (0.5 s) | `Next` opens the next |
+
+Opened straight after the last one's loot window closed, the next is refused with the game's "Internal Bag Error" (`ERR_INTERNAL_BAG_ERROR`); the wait for the bags and the pause are for that. Should it still come while opening, the same is tried again after `AGAIN` (1 s), up to `RETRIES` (2) times, before it stops and says so.
+
+On `LOOT_OPENED` the loot is the game's when its auto loot is on (the event's first argument); otherwise `TakeRest` takes what is still in the window `TAKE` (0.2 s) later with `LootSlot`, last first. `Next` looks for the item again each time (`Find`), so stacks that moved or emptied don't matter, and the count shown grows when a container gives another.
+
+It also stops, with one line in the chat saying how many of how many were opened and why, when the game says the bags are full (`UI_ERROR_MESSAGE` with `ERR_INV_FULL`; the loot window stays open on what didn't fit), when a fight begins (`PLAYER_REGEN_DISABLED`), and on "Stop opening". Finished, the line is the item's link and how many, or the number of containers. It never starts in a fight, and opens at most `MOST` (200) in one go. Its events are registered only while it runs. Each step of the last run (each use, loot event, error and stop, with the time) is kept for `/serene debug`.
 
 ## Vendor.lua: the merchant window
 
