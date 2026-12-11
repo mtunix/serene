@@ -435,8 +435,16 @@ function Widget:GetStringWidth()
 	return text and #tostring(text) * 6 or 0 -- (6 px a character)
 end
 function Widget:GetUnboundedStringWidth() return self:GetStringWidth() end
-function Widget:GetStringHeight() return 12 end
-function Widget:GetNumLines() return 1 end
+-- (12 px a line; a text given a width and allowed to wrap takes as many lines as its characters need)
+function Widget:GetNumLines()
+	local s = S(self)
+	local width = s.width or 0
+	if s.wrap == false or width <= 0 or secrets[s.text] then return 1 end
+	return math.max(1, math.ceil(self:GetStringWidth() / width))
+end
+function Widget:GetStringHeight() return 12 * self:GetNumLines() end
+function Widget:SetWordWrap(wrap) S(self).wrap = wrap end
+function Widget:CanWordWrap() return S(self).wrap ~= false end
 function Widget:IsTruncated() return false end
 function Widget:SetFont(font, size, flags) S(self).font = { font, size, flags } return true end
 function Widget:GetFont()

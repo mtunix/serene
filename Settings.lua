@@ -319,9 +319,13 @@ end
 local function Note(column, text, opts)
 	opts = opts or {}
 	local row = CreateFrame("Frame", nil, page)
-	Place(column, row, ROW)
-	Dims(row, opts.depends)
 	row.label = Label(row, text, "GameFontHighlightSmall", MUTED)
+	-- (a long note wraps within the column, and its row grows with it)
+	row.label:SetWidth(column.width or COLUMN)
+	row.label:SetWordWrap(true)
+	local tall = Clean(Safe(row.label.GetStringHeight, row.label)) or 0
+	Place(column, row, math.max(ROW, math.ceil(tall) + 8))
+	Dims(row, opts.depends)
 	row.label:SetPoint("LEFT", row, "LEFT", 0, 0)
 	function row:Update() self:SetAlpha(self:Dimmed() and 0.4 or 1) end
 	controls[#controls + 1] = row
