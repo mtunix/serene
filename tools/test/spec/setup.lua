@@ -105,6 +105,25 @@ test("the news since the version seen, versions in number order", function()
 	clean()
 end)
 
+test("a long note wraps within the window, its row as tall as its lines", function()
+	local Note = ns.SettingsKit.Note
+	local news = ns.Setup.news
+	for i = #news, 1, -1 do news[i] = nil end
+	local long = ("A note far longer than one line of the window can hold, "):rep(3)
+	news[1] = { "1.10.0", "Ten", function(c) Note(c, long) Note(c, "Short.") end }
+	wow.login({ setupSeen = "1.9.0" })
+	wow.advance(3)
+	local label, row = Seen(long)
+	ok(label and label:CanWordWrap(), "wraps")
+	local window = SereneSetup:GetWidth()
+	ok(label:GetWidth() < window, ("narrower than the window (%s of %s)"):format(tostring(label:GetWidth()), tostring(window)))
+	ok(label:GetNumLines() > 1, "on more than one line")
+	ok(row:GetHeight() >= label:GetStringHeight(), "its row holds every line")
+	local _, short = Seen("Short.")
+	eq(short:GetHeight(), 22, "a short note keeps one row")
+	clean()
+end)
+
 test("the presets set what they say; picking another gives the rest back", function()
 	wow.login({ setupSeen = LATEST, rest = 35, lineTime = 90 })
 	ns.OpenSetup("setup")

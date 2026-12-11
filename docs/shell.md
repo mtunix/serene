@@ -109,7 +109,7 @@ The pages are declared in `PAGES`, each entry `{ key, title, build }`, where `bu
 end },
 ```
 
-The row builders are `Header(column, text)`, `Toggle(column, text, path, opts)`, `Choice(column, text, path, options, opts)` with options as `{ value, label }` pairs shown as pills, `Slider(column, text, path, low, high, step, show, opts)` where `show(value)` formats the number, `Actions(column, text, actions, opts)` for buttons that run a function, and `Note(column, text, opts)`. A path names a setting, `"fade"` or `"groups.bars"`, and the file's `Get` and `Set` read and write it.
+The row builders are `Header(column, text)`, `Toggle(column, text, path, opts)`, `Choice(column, text, path, options, opts)` with options as `{ value, label }` pairs shown as pills, `Slider(column, text, path, low, high, step, show, opts)` where `show(value)` formats the number, `Actions(column, text, actions, opts)` for buttons that run a function, and `Note(column, text, opts)`, quiet text that wraps within the column's width, its row as tall as its lines. A path names a setting, `"fade"` or `"groups.bars"`, and the file's `Get` and `Set` read and write it.
 
 The options the rows take (`reload` only on toggles):
 
