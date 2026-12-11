@@ -13,7 +13,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- * Right click: which words it shows (with Shift on the queue and the clock, which keep their own). Shift and
 --   drag: move it (the menu puts it back in the middle).
 -- When it shows is Fade.lua's: like the menu and bags, it rests away and comes back under the mouse (worn gear or
--- full bags, or a queue, bring it back too); or away in fights only, or always (/serene top hover|calm|always).
+-- full bags, a queue or a flight bring it back too); or away in fights only, or always (/serene top hover|calm|always).
 -- /serene top on|off
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
@@ -904,6 +904,8 @@ function ns.TopNeeded(fighting)
 	if show == "always" then return true end
 	if fighting then return false end
 	if show == "calm" then return true end
+	-- (a flight's band under it: the bar with it)
+	if ns.FlightOnTop and ns.FlightOnTop() then return true end
 	-- (on hover only: worn gear, full bags or a queue bring it back)
 	for _, key in ipairs(ORDER) do
 		local def = DEF[key]

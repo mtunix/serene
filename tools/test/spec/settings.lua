@@ -276,9 +276,9 @@ for _, m in ipairs(MIGRATIONS) do
 end
 
 test("saved keys no file reads any more are let go at login; settings and known state stay", function()
-	wow.login({ flight = true, softEdge = 2, probeHolder = { "old" }, rest = 35, gold = { realm = {} },
+	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, rest = 35, gold = { realm = {} },
 		probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })
-	eq(ns.db.flight, nil, "flight")
+	eq(ns.db.taxiTimer, nil, "taxiTimer")
 	eq(ns.db.softEdge, nil, "softEdge")
 	eq(ns.db.probeHolder, nil, "probeHolder")
 	eq(ns.db.rest, 35, "rest")

@@ -52,7 +52,7 @@ Add its frame names to `GROUPS` and the group to `ORDER`; give it a function in 
 
 Modes is rest mode: it fades the whole interface to 0 through `UIParent`'s alpha when you've done nothing for `idleAfter` seconds (120 by default), or after 8 seconds (`AWAY_AFTER`) of nothing once the game marks you AFK. Every 0.1 seconds it checks for activity: the cursor moving, your character moving, casting or channeling, typing in the chat. Targeting, pressing a modifier, regaining control and any fight count too, through events. Activity brings everything back at once (in 0.25 s; going away takes 1.2 s). It never rests during a fight, in Edit Mode or while peeking.
 
-Frames that ignore their parent's alpha also ignore `UIParent`'s: bars 4 and 5, and the buttons a hint reveals. Modes calls `ns.HintsDirty()` when the mode changes so Hints drops its glows, and `ns.ModeNow()` tells Hints that rest mode is on. Bars 4 and 5 stay visible in rest mode when `rest` is above 0, which doesn't happen at the default.
+Frames that ignore their parent's alpha also ignore `UIParent`'s: bars 4 and 5, the buttons a hint reveals, and on a flight the flight's band or the top bar it hangs under (Flight.lua). Modes calls `ns.HintsDirty()` when the mode changes so Hints drops its glows, and `ns.ModeNow()` tells Hints that rest mode is on. Bars 4 and 5 stay visible in rest mode when `rest` is above 0, which doesn't happen at the default.
 
 The settings slider goes up to 900 seconds; the slash command (`/serene idle 30-1800`) to 1800.
 
@@ -60,7 +60,7 @@ The settings slider goes up to 900 seconds; the slash command (`/serene idle 30-
 
 `SereneTopBar` is a glass band across the top of the screen, only as wide as its contents so it doesn't cover the portraits or the compass. Its items, each switched in `topItems`, are the queue, zone, coordinates, experience in percent (blue when rested), gold, free bag slots, durability with the repair cost, the loot rule, frame rate and latency, volume (changed with the mouse wheel) and the clock. Each has a tooltip and a click action. Gold's tooltip adds up your other characters, whose money TopBar keeps in `SereneDB.gold[realm][name]`. Addon memory is shown only in the performance tooltip, and never in combat. Right-click opens the item menu, except on the queue and the clock, which keep their own right-click and use Shift-right-click instead. Shift-drag moves the band and saves `topPos`.
 
-Fade asks `ns.TopNeeded` whether to show it, which depends on `topShow`: `always`, `calm` (away in fights) or `hover` (the default: under the mouse, or while an item has something to warn about, such as full bags, gear at 20% or less, or being in a queue). The queue warning matters because the compass's queue eye fades away with the minimap. The `top` setting switches the band live.
+Fade asks `ns.TopNeeded` whether to show it, which depends on `topShow`: `always`, `calm` (away in fights) or `hover` (the default: under the mouse, or while an item has something to warn about, such as full bags, gear at 20% or less, or being in a queue, or while a flight's band hangs under it ([flight.md](flight.md#a-flight))). The queue warning matters because the compass's queue eye fades away with the minimap. The `top` setting switches the band live.
 
 ## MenuBar.lua
 
