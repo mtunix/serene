@@ -18,7 +18,7 @@ After that, read the page for the area you're working on:
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
 | [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, Vendor, Merchant |
-| [mail.md](mail.md) | Mail |
+| [mail.md](mail.md) | Mail, MailSend |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
 
 ## The look
@@ -97,6 +97,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `Merchant.lua` | Buys full stacks (Alt-click or the Stack button) and restyles the game's stack-split popup. |
 | `Vendor.lua` | Draws Serene's merchant window, sells junk and repairs at every merchant. |
 | `Mail.lua` | Draws Serene's mail window: every mail in one list, the money in them, collecting and locks. |
+| `MailSend.lua` | The mail window's send page: to whom, the letter, the items and money sent with it. |
 | `BagMenu.lua` | Draws the small menu the bags open: whose bags, an item's section. |
 | `Bags.lua` | Draws Serene's bags and bank windows and shows your other characters' items. |
 | `BagSlots.lua` | Draws the row of bag slots under the bags' header and the bank's tabs under the bank's. |

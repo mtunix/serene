@@ -1140,7 +1140,8 @@ C_Container = {
 			wow.cursor = nil
 			return
 		end
-		wow.cursor = { "item", (s or {}).id }
+		-- (where it came from, and how many: a mail's cell takes it from there)
+		wow.cursor = { "item", (s or {}).id, bag = bag, slot = slot, count = s and s.count }
 	end,
 	UseContainerItem = function(bag, slot) wow.used = wow.used or {} table.insert(wow.used, { bag, slot }) end,
 	SplitContainerItem = function() end,
@@ -1288,7 +1289,82 @@ function CloseMail()
 end
 function CheckInbox() end
 function MailFrameTab_OnClick(_, tab) wow.mailTab = tab end
+
+-- Sending (wow.sendItems[cell] = { id, count }: what is attached, taken from the bags; wow.sent: each mail sent, as
+-- { to, subject, body, money, cod, items }; wow.sendRefused: the next mail fails). Postage: 30 copper an item, at
+-- least 30. The server answers a moment later, as it does.
+wow.sendItems = {}
+wow.sent = {}
+function SetSendMailShowing(on) wow.sendShowing = on end
+function HasSendMailItem(index) return wow.sendItems[index] ~= nil end
+function GetSendMailItem(index)
+	local s = wow.sendItems[index]
+	if not s then return nil end
+	local i = wow.items[s.id] or {}
+	return i.name, s.id, i.icon or 134400, s.count or 1, i.quality or 1
+end
+function GetSendMailItemLink(index) local s = wow.sendItems[index] return s and wow.link(s.id) end
+function GetSendMailPrice()
+	local count = 0
+	for _ in pairs(wow.sendItems) do count = count + 1 end
+	return 30 * math.max(1, count)
+end
+function SetSendMailMoney(copper) wow.sendMoney = copper return true end
+function SetSendMailCOD(copper) wow.sendCOD = copper end
+local function sendChanged() wow.fire("MAIL_SEND_INFO_UPDATE") end
+-- (into the first free slot of the bags)
+local function backToBags(item)
+	for bag = 0, NUM_BAG_SLOTS do
+		local b = wow.bags[bag]
+		for at = 1, b and b.size or 0 do
+			if not b[at] then
+				b[at] = { id = item.id, count = item.count }
+				return true
+			end
+		end
+	end
+end
+-- With an item on the cursor: attached at that cell (no cell: the first free), the one there onto the cursor; without:
+-- the cell's item onto the cursor, or with clear back into the bags.
+function ClickSendMailItemButton(index, clear)
+	if not index then
+		for at = 1, 12 do if not wow.sendItems[at] then index = at break end end
+		if not index then return end
+	end
+	local held, there = wow.cursor, wow.sendItems[index]
+	if held and held[1] == "item" then
+		if held.bag and wow.bags[held.bag] then wow.bags[held.bag][held.slot] = nil end
+		wow.sendItems[index] = { id = held[2], count = held.count or 1 }
+		wow.cursor = there and { "item", there.id, count = there.count } or nil
+	elseif there and clear then
+		backToBags(there)
+		wow.sendItems[index] = nil
+	elseif there then
+		wow.cursor = { "item", there.id, count = there.count }
+		wow.sendItems[index] = nil
+	else
+		return
+	end
+	sendChanged()
+end
+function SendMail(to, subject, body)
+	local items = {}
+	for index, item in pairs(wow.sendItems) do items[index] = item end
+	table.insert(wow.sent, { to = to, subject = subject, body = body, money = wow.sendMoney or 0,
+		cod = wow.sendCOD or 0, items = items })
+	local refused = wow.sendRefused
+	wow.sendRefused = nil
+	C_Timer.After(0.05, function()
+		if refused then return wow.fire("MAIL_FAILED") end
+		local postage = GetSendMailPrice()
+		wow.sendItems = {}
+		wow.money = wow.money - (wow.sendMoney or 0) - postage
+		wow.sendMoney, wow.sendCOD = 0, 0
+		wow.fire("MAIL_SEND_SUCCESS")
+	end)
+end
 C_Mail = { IsCommandPending = function() return false end, CanCheckInbox = function() return true, 0 end,
+	IsCODEnabled = function() return true end,
 	HasInboxMoney = function(index) local m = wow.mail[index] return m ~= nil and (m.money or 0) > 0 end,
 	SetOpeningAll = function() end }
 

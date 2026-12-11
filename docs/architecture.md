@@ -18,7 +18,7 @@ Most files start by copying the helpers they use into locals, e.g. `local Safe, 
 table.insert(ns.modules, { init = Init, refresh = Refresh })
 ```
 
-`Actions.lua` and `Items.lua` are the exception: they are libraries that other files call, with nothing to set up, so they don't register. Nor do `BagMenu.lua`, `BagSlots.lua`, `BagRoom.lua` and `UnitHeals.lua`, which Bags and Units drive.
+`Actions.lua` and `Items.lua` are the exception: they are libraries that other files call, with nothing to set up, so they don't register. Nor do `BagMenu.lua`, `BagSlots.lua`, `BagRoom.lua`, `MailSend.lua` and `UnitHeals.lua`, which Bags, Mail and Units drive.
 
 On `ADDON_LOADED`, Core notes whether `SereneDB` existed at all (`ns.fresh` is true on the account's first login, for the setup), lets go of every saved key that is neither a setting nor in `ns.STATE` (below), fills `SereneDB` from `ns.DEFAULTS` (the `Fill` function recurses into nested tables and never overwrites a value the player already has), runs a few migrations, and sets `ns.db = SereneDB`. The migrations either rewrite an old enum value to a valid one or flip a setting once, guarded by a flag such as `ungrouped` or `topHover` so they don't run again.
 
@@ -56,6 +56,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `hintLast`, `keyLearn`, `ranks`, `barSetsBy`, `barUseBy`, `supplies` | Hints, BarKeys, Ranks, BarSets, BarUse, BarSupplies | per character, keyed `"Realm-Name"` (`ns.Who`) |
 | `toastAt`, `auraAt`, `auraDebuffFree`, `topPos`, `bagsPos`, `bankPos` | Toasts, AuraFrame, TopBar, Bags | where you dragged something |
 | `mailLocks` | Mail | the mails, senders and kinds kept in the mailbox when collecting |
+| `mailRecent` | MailSend | per realm, the names last written to |
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
 | `setupSeen` | Setup | the newest version whose news has been shown |
@@ -235,7 +236,10 @@ The other exports:
 | `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words and refresh) |
 | `ns.BagSlotsRow`, `ns.BankTabsRow`, `ns.BagSlotsHover`, `ns.BankTabsDebug` | BagSlots | Bags |
 | `ns.BagRoom` | BagRoom | Bags |
-| `ns.BagMenu`, `ns.BagMenuHide` | BagMenu | Bags |
+| `ns.BagMenu`, `ns.BagMenuHide` | BagMenu | Bags, Mail, MailSend |
+| `ns.mail` | Mail | MailSend (the window's measures and words) |
+| `ns.MailSend` | MailSend | Mail (the send page: made, shown, drawn, told the events) |
+| `ns.MailAttachAll` | MailSend | Bags (Shift-right-click on an item at the send page) |
 | `ns.PlaceMerchant` | Vendor | Bags |
 | `ns.MerchantBuyStack` | Merchant | Vendor |
 | `ns.CAST_WIDTH_GAME`, `ns.CAST_FONT_AUTO` | CastBar | Settings |

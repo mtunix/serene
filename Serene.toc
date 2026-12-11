@@ -52,6 +52,7 @@ Names.lua
 Merchant.lua
 Vendor.lua
 Mail.lua
+MailSend.lua
 BagMenu.lua
 Bags.lua
 BagSlots.lua
