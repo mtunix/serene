@@ -221,6 +221,8 @@ class Scopes:
                     self.writes.setdefault(target.id, line_of(target))
             elif is_ns_field(target):
                 self.ns_writes.setdefault(target.idx.id, line_of(node))
+                # (ns itself is used: a file that only puts its part on ns, as a data file does)
+                self.visit(target.value)
             else:
                 self.visit(target)
 

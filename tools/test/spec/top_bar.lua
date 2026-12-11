@@ -145,3 +145,27 @@ test("the menu band's bags word: the room left in the ordinary bags", function()
 	eq(word.count:GetText(), "3")
 	clean()
 end)
+
+test("the menu word: the game's menu button under the mouse for the click, then back", function()
+	local game = _G.MainMenuMicroButton or CreateFrame("Button", "MainMenuMicroButton", MicroMenu)
+	game:ClearAllPoints()
+	game:SetPoint("TOPLEFT", MicroMenu, "TOPLEFT", 40, -2)
+	Login()
+	local word
+	for _, child in ipairs({ SereneMenuBar:GetChildren() }) do
+		if rawget(child, "game") == game then word = child end
+	end
+	ok(word, "the Menu word")
+	eq(word.text:GetText(), "Menu")
+	word:_Fire("PreClick", "LeftButton", false)
+	eq(select(2, game:GetPoint(1)), word, "laid over the word")
+	word:_Fire("PostClick", "LeftButton", false)
+	eq(game:GetNumPoints(), 1)
+	local point, relativeTo, relativePoint, x, y = game:GetPoint(1)
+	eq(point, "TOPLEFT")
+	eq(relativeTo, MicroMenu, "back where the game put it")
+	eq(relativePoint, "TOPLEFT")
+	eq(x, 40)
+	eq(y, -2)
+	clean()
+end)

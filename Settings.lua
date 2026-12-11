@@ -422,6 +422,12 @@ local PAGES = {
 			{ depends = { "fade", "groups.minimap" } })
 		Note(left, "Fading it: General.", { depends = { "minimap" } })
 
+		Header(left, "Flights")
+		Toggle(left, "A flight's time", "flight", { note = "learned as you fly" })
+		Choice(left, "It shows", "flightAt", { { "top", "Under the top bar" }, { "cast", "At the cast bar" } },
+			{ depends = { "flight" } })
+		Note(left, "The time in the flight map's tooltips too.", { depends = { "flight" } })
+
 		Header(right, "Top bar")
 		Toggle(right, "Serene's top bar", "top", { note = "instead of Titan Panel" })
 		Choice(right, "It shows", "topShow", { { "hover", "On hover" }, { "calm", "Away in fights" }, { "always", "Always" } },

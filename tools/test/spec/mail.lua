@@ -275,21 +275,6 @@ test("unfolded: the letter read, an item taken with a click, a COD asked first, 
 	clean()
 end)
 
-test("send: the game's own send page in sight; its Inbox tab brings Serene's window back", function()
-	wow.mail = { Sale(100) }
-	Login()
-	Visit()
-	Click(SereneMail.send)
-	no(SereneMail:IsShown(), "Serene's away")
-	no(wow.mailClosed, "the mailbox still open")
-	eq(wow.mailTab, 2)
-	eq(MailFrame:GetAlpha(), 1, "the game's in sight")
-	MailFrameTab_OnClick(nil, 1)
-	ok(SereneMail:IsShown(), "back")
-	eq(MailFrame:GetAlpha(), 0)
-	clean()
-end)
-
 test("/serene mail off at a mailbox: the game's window comes back", function()
 	wow.mail = { Sale(100) }
 	Login()
@@ -358,5 +343,170 @@ test("Shift-click: that mail collected, its money and items, locked or a GM's; a
 	end
 	ok(shown, "unfolded, to be paid")
 	wow.shift = false
+	clean()
+end)
+
+-- The send page ---------------------------------------------------------------------------------------------------------
+
+local function Send()
+	wow.sendItems, wow.sent = {}, {}
+	Visit()
+	Click(SereneMail.send)
+	return SereneMail.sendPage
+end
+
+local function Words(frame)
+	local found = {}
+	for _, c in ipairs({ frame:GetChildren() }) do
+		if c.text and c:IsShown() and c.text:GetText() then found[c.text:GetText()] = c end
+	end
+	return found
+end
+
+test("send: the send page in Serene's window, the game told so the bags' right-click attaches; 'inbox' back", function()
+	wow.mail = { Sale(100) }
+	Login()
+	local page = Send()
+	ok(SereneMail:IsShown(), "still Serene's window")
+	eq(MailFrame:GetAlpha(), 0, "the game's stays out of sight")
+	ok(page:IsShown())
+	ok(wow.sendShowing, "the game told")
+	no(SereneMail.collect:IsShown(), "no collecting on the send page")
+	eq(SereneMail.send.text:GetText(), "inbox")
+	Click(SereneMail.send)
+	no(page:IsShown())
+	no(wow.sendShowing)
+	ok(Rows()["Stormwind Auction House"], "the inbox again")
+	clean()
+end)
+
+test("send: an item and money go; the subject from the item; the page keeps the name, which is remembered", function()
+	wow.bags = { [0] = { size = 16, [1] = { id = 2592, count = 5 } } }
+	wow.money = 100000
+	Login()
+	local page = Send()
+	C_Container.PickupContainerItem(0, 1)
+	Click(page.cells[1])
+	eq(wow.sendItems[1] and wow.sendItems[1].id, 2592, "attached")
+	eq(page.subject:GetText(), "Wool Cloth (5)", "the subject from the item")
+	Click(page.send)
+	wow.advance(0.2)
+	eq(#wow.sent, 0, "no name: not sent")
+	page.to:SetText("Thelma")
+	page.gold:SetText("1")
+	page.silver:SetText("50")
+	page.body:SetText("for you")
+	Click(page.send)
+	wow.advance(0.2)
+	eq(#wow.sent, 1)
+	local sent = wow.sent[1]
+	eq({ sent.to, sent.subject, sent.body, sent.money, sent.cod, sent.items[1].id },
+		{ "Thelma", "Wool Cloth (5)", "for you", 15000, 0, 2592 })
+	eq(page.to:GetText(), "Thelma", "the name kept")
+	eq({ page.subject:GetText(), page.body:GetText(), page.gold:GetText() }, { "", "", "" }, "the rest cleared")
+	local realm = ns.Me()
+	eq(ns.db.mailRecent[realm][1], "Thelma", "remembered")
+	clean()
+end)
+
+test("send: COD only with items; a refused mail keeps the page; more than you have doesn't go", function()
+	wow.bags = { [0] = { size = 16, [1] = { id = 2589, count = 20 } } }
+	wow.money = 1000
+	Login()
+	local page = Send()
+	page.to:SetText("Thelma")
+	page.subject:SetText("cloth")
+	Click(page.cod)
+	no(page.cod.on, "no items: no COD")
+	C_Container.PickupContainerItem(0, 1)
+	Click(page.cells[3])
+	Click(page.cod)
+	ok(page.cod.on, "with an item")
+	page.gold:SetText("2")
+	wow.sendRefused = true
+	Click(page.send)
+	wow.advance(0.2)
+	eq(wow.sent[1].cod, 20000, "asked, not sent: more than you have is fine")
+	eq(page.subject:GetText(), "cloth", "refused: all kept")
+	Click(page.money)
+	Click(page.send)
+	wow.advance(0.2)
+	eq(#wow.sent, 1, "2 gold to send, 1000 copper in the purse: not sent")
+	clean()
+end)
+
+test("send: Shift-right-click attaches every stack of an item (never a bound one); a click on a cell takes it back", function()
+	wow.bags = { [0] = { size = 16, [1] = { id = 2589, count = 20 }, [2] = { id = 2592 }, [3] = { id = 2589, count = 7 },
+		[4] = { id = 2589, bound = true } } }
+	Login()
+	local page = Send()
+	ContainerFrameCombinedBags:Show() -- (the game opens the bags with the mailbox)
+	wow.advance(0.2)
+	local button
+	for index = 1, 40 do
+		local b = _G["SereneBagsItem" .. index]
+		if b and b.sereneBag == 0 and b.sereneSlot == 1 then button = b end
+	end
+	ok(button, "the item's button in Serene's bags")
+	wow.shift = true
+	button:_Fire("OnClick", "RightButton")
+	wow.shift = nil
+	eq({ wow.sendItems[1] and wow.sendItems[1].count, wow.sendItems[2] and wow.sendItems[2].count, wow.sendItems[3] },
+		{ 20, 7, nil })
+	ok(wow.bags[0][4], "the bound one stays")
+	eq(page.subject:GetText(), "Linen Cloth (20)")
+	Click(page.cells[1])
+	eq(wow.sendItems[1], nil, "taken back")
+	eq(wow.bags[0][1] and wow.bags[0][1].id, 2589, "into the bags")
+	eq(page.subject:GetText(), "Linen Cloth (7)", "the subject follows the first item")
+	Click(SereneMail.send)
+	no(ns.MailAttachAll(0, 2), "on the inbox: the bags' own click")
+	clean()
+end)
+
+test("send: 'names' offers your characters and the names written to; reply fills the name and subject", function()
+	wow.mail = { { sender = "Gerald", subject = "hi" } }
+	local realm = GetRealmName()
+	Login({ inv = { [realm] = { ["Lindford Whitlock"] = { class = "MAGE" } } }, mailRecent = { [realm] = { "Thelma" } } })
+	local page = Send()
+	Click(page.names)
+	local menu = SereneBagsMenu
+	ok(menu and menu:IsShown(), "the menu")
+	local found = {}
+	for _, row in ipairs({ menu:GetChildren() }) do
+		if row.text and row:IsShown() then found[(row.text:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")] = row end
+	end
+	ok(found["Lindford Whitlock"] and found.Thelma, "a character and a name written to")
+	Click(found.Thelma)
+	eq(page.to:GetText(), "Thelma")
+
+	Click(SereneMail.send)
+	Click(Rows().Gerald)
+	local detail
+	for _, c in ipairs({ Rows().Gerald:GetParent():GetChildren() }) do
+		if c.cells then detail = c end
+	end
+	Click(Words(detail).reply)
+	ok(page:IsShown(), "the send page")
+	eq({ page.to:GetText(), page.subject:GetText() }, { "Gerald", "RE: hi" })
+	clean()
+end)
+
+test("/serene mail off at a mailbox: the game's window in its own place, though the client reads the place aside back a little off", function()
+	wow.mail = { Sale(100) }
+	Login()
+	MailFrame:ClearAllPoints()
+	MailFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+	local GetPoint = MailFrame.GetPoint
+	MailFrame.GetPoint = function(self, index)
+		local point, to, relative, x, y = GetPoint(self, index)
+		if x and x < -5000 then x = x + 0.25 end
+		return point, to, relative, x, y
+	end
+	Visit()
+	wow.slash("/serene mail off")
+	eq(select(4, MailFrame:GetPoint(1)), 16, "in its own place, not where Serene put it")
+	MailFrame.GetPoint = nil
+	wow.slash("/serene mail on")
 	clean()
 end)

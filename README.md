@@ -33,14 +33,16 @@ fight, cast, or move the mouse over it.
 
 - **Bags and bank on glass**: quiet sections and one cell per item. Every character is remembered, so you can look
   at an alt's bags or your bank from anywhere, and item tooltips show counts across characters. "Make room"
-  suggests the stack a vendor pays least for.
+  suggests the stack a vendor pays least for. Alt-right-click a clam or a pouch to open every one of them, or every
+  container you carry, one after another.
 
   ![The bags](docs/screenshots/bags.jpg)
 
   ![Bags, bank, bag slots and "make room"](docs/screenshots/bags-bank.jpg)
 
 - **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant, and one click fills your quiver when he sells the ammo you shoot.
-- **The mailbox** in one list, the money in your mails summed up. Collect just the money, everything but the mails you locked, or all of it; a lock keeps a mail, everything from a sender, or a kind of mail (auction sold, expired...) in the mailbox.
+- **The mailbox** in one list, the money in your mails summed up. Collect just the money, everything but the mails you locked, or all of it; a lock keeps a mail, everything from a sender, or a kind of mail (auction sold, expired...) in the mailbox. Write mail in the same window: your other characters and the names you wrote to a click away, every stack of an item attached with Shift-right-click.
+- **Flights timed**: the time left in a band under the top bar while you fly, sliding down under the menu when it shows (or at the cast bar), and each destination's time in the flight map's tooltips. Learned from your own flights; classic's times until you have flown a route.
 - **A top bar**: zone, coordinates, experience, money, bag space, gear, latency and the time in one glass band.
 
   ![The top bar](docs/screenshots/top-bar.jpg)

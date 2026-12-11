@@ -951,6 +951,27 @@ function UnitCastingInfo(unit) local u = U(unit) if u and u.casting then return 
 function UnitChannelInfo(unit) local u = U(unit) if u and u.channel then return unpack(u.channel) end end
 function UnitInVehicle() return false end
 function UnitOnTaxi() return wow.taxi or false end
+
+-- The flight map (wow.taxiMap[slot] = { name, type ("CURRENT", "REACHABLE", "DISTANT"...), id, route }: a
+-- destination's route as the slots it passes from where you stand; wow.taxiIds = false: the client gives no ids).
+-- wow.taxi: on a flight.
+wow.taxiMap = {}
+function NumTaxiNodes() return #wow.taxiMap end
+function TaxiNodeName(slot) local node = wow.taxiMap[slot] return node and node.name end
+function TaxiNodeGetType(slot) local node = wow.taxiMap[slot] return node and node.type or "NONE" end
+function GetNumRoutes(slot) local node = wow.taxiMap[slot] return node and node.route and #node.route - 1 or 0 end
+function TaxiGetNodeSlot(slot, hop, source)
+	local route = wow.taxiMap[slot] and wow.taxiMap[slot].route
+	return route and route[source and hop or hop + 1]
+end
+function GetTaxiMapID() return 1415 end
+function TakeTaxiNode(slot) wow.tookTaxi = slot end
+C_TaxiMap = { GetAllTaxiNodes = function()
+	local list = {}
+	if wow.taxiIds == false then return list end
+	for slot, node in ipairs(wow.taxiMap) do list[#list + 1] = { nodeID = node.id, slotIndex = slot, name = node.name } end
+	return list
+end }
 function UnitInParty() return false end
 function UnitInRaid() return nil end
 function UnitAttackSpeed() return wow.speed or 2.6, wow.offSpeed end
@@ -1040,7 +1061,8 @@ function DeleteCursorItem() wow.cursor = nil end
 
 -- Items and bags -------------------------------------------------------------------------------------------------------
 -- wow.items[id] = { name, quality, level, minLevel, type, subType, stack, equipLoc, icon, sell, classID, subclassID }
--- wow.bags[bag] = { size = n, [slot] = { id = , count = , quality = , locked = , quest = , noValue = } }
+-- wow.bags[bag] = { size = n, [slot] = { id = , count = , quality = , locked = , quest = , noValue = ,
+--   loot = (it opens), gives = { id, ... } (what its loot window holds) } }
 
 wow.items = {}
 wow.bags = { [0] = { size = 16 } }
@@ -1120,7 +1142,7 @@ C_Container = {
 		if not s then return nil end
 		local i = wow.items[s.id] or {}
 		return { iconFileID = i.icon or 134400, stackCount = s.count or 1, isLocked = s.locked or false,
-			quality = s.quality or i.quality or 1, isReadable = false, hasLoot = false, hyperlink = wow.link(s.id),
+			quality = s.quality or i.quality or 1, isReadable = false, hasLoot = s.loot or false, hyperlink = wow.link(s.id),
 			isFiltered = false, hasNoValue = s.noValue or (i.sell or 0) == 0, itemID = s.id, isBound = s.bound or false }
 	end,
 	GetContainerItemLink = function(bag, slot) local s = bagSlot(bag, slot) return s and wow.link(s.id) end,
@@ -1140,9 +1162,19 @@ C_Container = {
 			wow.cursor = nil
 			return
 		end
-		wow.cursor = { "item", (s or {}).id }
+		-- (where it came from, and how many: a mail's cell takes it from there)
+		wow.cursor = { "item", (s or {}).id, bag = bag, slot = slot, count = s and s.count }
 	end,
-	UseContainerItem = function(bag, slot) wow.used = wow.used or {} table.insert(wow.used, { bag, slot }) end,
+	UseContainerItem = function(bag, slot)
+		wow.used = wow.used or {}
+		table.insert(wow.used, { bag, slot })
+		local s = bagSlot(bag, slot)
+		if s and s.loot and (wow.bagErrors or 0) > 0 then
+			wow.bagErrors = wow.bagErrors - 1
+			return wow.fire("UI_ERROR_MESSAGE", 3, ERR_INTERNAL_BAG_ERROR)
+		end
+		if s and s.loot and not wow.lootWindow and not wow.lootRefused then wow.openLoot(bag, slot) end
+	end,
 	SplitContainerItem = function() end,
 	SortBags = function() end,
 	GetSortBagsRightToLeft = function() return false end,
@@ -1151,6 +1183,45 @@ C_Container = {
 	IsContainerFiltered = function() return false end,
 	ShowContainerSellCursor = function() end,
 }
+
+-- Loot: an openable slot used opens its loot window (one of the stack gone), with the game's auto loot
+-- (wow.autoLoot, on unless false) taken at once; LootSlot puts an item in the first free slot of bags 0 to 4, or says
+-- the bags are full and leaves it there. The window closes once empty. wow.lootRefused: nothing opens;
+-- wow.bagErrors: that many uses answered with the game's "Internal Bag Error" first.
+function wow.openLoot(bag, slot)
+	local s = bagSlot(bag, slot)
+	wow.lootWindow = {}
+	for _, id in ipairs(s.gives or {}) do table.insert(wow.lootWindow, id) end
+	if (s.count or 1) > 1 then s.count = s.count - 1 else wow.bags[bag][slot] = nil end
+	local auto = wow.autoLoot ~= false
+	C_Timer.After(0, function()
+		wow.fire("LOOT_OPENED", auto, true)
+		if auto then for index = #wow.lootWindow, 1, -1 do LootSlot(index) end end
+		if wow.lootWindow and not wow.lootWindow[1] then CloseLoot() end
+	end)
+end
+local function putInBags(id)
+	for bag = 0, NUM_BAG_SLOTS do
+		local b = wow.bags[bag]
+		for slot = 1, b and b.size or 0 do
+			if not b[slot] then b[slot] = { id = id } return true end
+		end
+	end
+	return false
+end
+function GetNumLootItems() return wow.lootWindow and #wow.lootWindow or 0 end
+function LootSlot(index)
+	local id = wow.lootWindow and wow.lootWindow[index]
+	if not id then return end
+	if not putInBags(id) then return wow.fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL) end
+	table.remove(wow.lootWindow, index)
+	if not wow.lootWindow[1] then C_Timer.After(0, function() if wow.lootWindow then CloseLoot() end end) end
+end
+function CloseLoot()
+	wow.lootWindow = nil
+	wow.fire("LOOT_CLOSED")
+end
+
 function GetCoinTextureString(copper)
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
 	local parts = {}
@@ -1288,7 +1359,82 @@ function CloseMail()
 end
 function CheckInbox() end
 function MailFrameTab_OnClick(_, tab) wow.mailTab = tab end
+
+-- Sending (wow.sendItems[cell] = { id, count }: what is attached, taken from the bags; wow.sent: each mail sent, as
+-- { to, subject, body, money, cod, items }; wow.sendRefused: the next mail fails). Postage: 30 copper an item, at
+-- least 30. The server answers a moment later, as it does.
+wow.sendItems = {}
+wow.sent = {}
+function SetSendMailShowing(on) wow.sendShowing = on end
+function HasSendMailItem(index) return wow.sendItems[index] ~= nil end
+function GetSendMailItem(index)
+	local s = wow.sendItems[index]
+	if not s then return nil end
+	local i = wow.items[s.id] or {}
+	return i.name, s.id, i.icon or 134400, s.count or 1, i.quality or 1
+end
+function GetSendMailItemLink(index) local s = wow.sendItems[index] return s and wow.link(s.id) end
+function GetSendMailPrice()
+	local count = 0
+	for _ in pairs(wow.sendItems) do count = count + 1 end
+	return 30 * math.max(1, count)
+end
+function SetSendMailMoney(copper) wow.sendMoney = copper return true end
+function SetSendMailCOD(copper) wow.sendCOD = copper end
+local function sendChanged() wow.fire("MAIL_SEND_INFO_UPDATE") end
+-- (into the first free slot of the bags)
+local function backToBags(item)
+	for bag = 0, NUM_BAG_SLOTS do
+		local b = wow.bags[bag]
+		for at = 1, b and b.size or 0 do
+			if not b[at] then
+				b[at] = { id = item.id, count = item.count }
+				return true
+			end
+		end
+	end
+end
+-- With an item on the cursor: attached at that cell (no cell: the first free), the one there onto the cursor; without:
+-- the cell's item onto the cursor, or with clear back into the bags.
+function ClickSendMailItemButton(index, clear)
+	if not index then
+		for at = 1, 12 do if not wow.sendItems[at] then index = at break end end
+		if not index then return end
+	end
+	local held, there = wow.cursor, wow.sendItems[index]
+	if held and held[1] == "item" then
+		if held.bag and wow.bags[held.bag] then wow.bags[held.bag][held.slot] = nil end
+		wow.sendItems[index] = { id = held[2], count = held.count or 1 }
+		wow.cursor = there and { "item", there.id, count = there.count } or nil
+	elseif there and clear then
+		backToBags(there)
+		wow.sendItems[index] = nil
+	elseif there then
+		wow.cursor = { "item", there.id, count = there.count }
+		wow.sendItems[index] = nil
+	else
+		return
+	end
+	sendChanged()
+end
+function SendMail(to, subject, body)
+	local items = {}
+	for index, item in pairs(wow.sendItems) do items[index] = item end
+	table.insert(wow.sent, { to = to, subject = subject, body = body, money = wow.sendMoney or 0,
+		cod = wow.sendCOD or 0, items = items })
+	local refused = wow.sendRefused
+	wow.sendRefused = nil
+	C_Timer.After(0.05, function()
+		if refused then return wow.fire("MAIL_FAILED") end
+		local postage = GetSendMailPrice()
+		wow.sendItems = {}
+		wow.money = wow.money - (wow.sendMoney or 0) - postage
+		wow.sendMoney, wow.sendCOD = 0, 0
+		wow.fire("MAIL_SEND_SUCCESS")
+	end)
+end
 C_Mail = { IsCommandPending = function() return false end, CanCheckInbox = function() return true, 0 end,
+	IsCODEnabled = function() return true end,
 	HasInboxMoney = function(index) local m = wow.mail[index] return m ~= nil and (m.money or 0) > 0 end,
 	SetOpeningAll = function() end }
 
@@ -1781,13 +1927,13 @@ function wow.load(files, opts)
 end
 
 -- The game's login: saved variables loaded (SereneDB, or nil for a new player), ADDON_LOADED, PLAYER_LOGIN (every
--- module's init), PLAYER_ENTERING_WORLD.
-function wow.login(saved)
+-- module's init), PLAYER_ENTERING_WORLD. With reloading, a /reload's instead of a login's.
+function wow.login(saved, reloading)
 	SereneDB = saved -- (the game sets saved variables just before ADDON_LOADED)
 	wow.fire("ADDON_LOADED", "Serene")
 	wow.loggedIn = true
 	wow.fire("PLAYER_LOGIN")
-	wow.fire("PLAYER_ENTERING_WORLD", true, false) -- (isInitialLogin, isReloadingUi)
+	wow.fire("PLAYER_ENTERING_WORLD", not reloading, reloading and true or false) -- (isInitialLogin, isReloadingUi)
 end
 
 -- Lines the addon printed in red (a module's init that failed, caught by Core.lua).
