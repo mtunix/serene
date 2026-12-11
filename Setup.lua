@@ -97,6 +97,19 @@ local NEWS = {
 		Note(c, "Each totem's time left on its button, a soft glow as it runs out, the pickers on glass.",
 			{ depends = { "actionBars", "barTotems" } })
 	end },
+	{ "1.4.0", "Flight times", function(c)
+		Toggle(c, "A flight's time", "flight", { note = "learned as you fly" })
+		Choice(c, "It shows", "flightAt", { { "top", "Under the top bar" }, { "cast", "At the cast bar" } },
+			{ depends = { "flight" } })
+		Note(c, "The time in the flight map's tooltips too: classic's times until you have flown a route.",
+			{ depends = { "flight" } })
+	end },
+	{ "1.4.0", "Mail and bags", function(c)
+		Note(c, "Write mail in the mail window: your other characters a click away, Shift-right-click an item to attach every stack of it.",
+			{ depends = { "mail" } })
+		Note(c, "Alt-right-click a clam or a pouch in the bags: open every one of them, or every container you carry.",
+			{ depends = { "bags" } })
+	end },
 }
 
 -- Whether version a is newer than b ("1.10.0" after "1.9.2"; nothing yet is "0").
