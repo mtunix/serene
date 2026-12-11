@@ -1032,8 +1032,9 @@ local function Aside(away)
 	if not frame then return end
 	if away then
 		local _, _, _, x = frame:GetPoint(1)
-		-- (already aside: the points kept are still the game's, not overwritten with these)
-		if x ~= OFF_SCREEN then
+		-- (already aside: the points kept are still the game's, not overwritten with these; told by being far off to
+		-- the left, since the client reads the place back not quite at OFF_SCREEN)
+		if not (type(x) == "number" and x < OFF_SCREEN / 2) then
 			kept = {}
 			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
 		end
