@@ -786,6 +786,7 @@ SlashCmdList.SERENE = function(msg)
 		if ns.BarSetsDebug then ns.BarSetsDebug() end
 		if ns.SuppliesDebug then ns.SuppliesDebug() end
 		if ns.BarUseDebug then ns.BarUseDebug() end
+		if ns.BagOpenDebug then ns.BagOpenDebug() end
 		if ns.TotemsDebug then ns.TotemsDebug() end
 		if ns.XPDebug then ns.XPDebug() end
 		if ns.SwingDebug then ns.SwingDebug() end

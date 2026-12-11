@@ -111,6 +111,7 @@ Most problems on this client only appear in a fight, because of secret values an
 | BarSets | on, actions in the copy, how many left the bars, the sets |
 | BarSupplies | on, the item chosen for each kind, which macros exist |
 | BarUse | on, hours of play, slots followed, unused now, swaps suggested |
+| BagOpen | each step of the last run of opening containers: each use, loot event, error and stop, with the time |
 | Totems | on and your class, the totem bar shown, its page and elements, each totem button's slot and what it holds, whether each element's totem and its time can be read, the game's calls found |
 | Experience | bar found, last mode, last fade |
 | Swing | frames found and how, the CVar, attack state, speeds |

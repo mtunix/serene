@@ -33,7 +33,8 @@ fight, cast, or move the mouse over it.
 
 - **Bags and bank on glass**: quiet sections and one cell per item. Every character is remembered, so you can look
   at an alt's bags or your bank from anywhere, and item tooltips show counts across characters. "Make room"
-  suggests the stack a vendor pays least for.
+  suggests the stack a vendor pays least for. Alt-right-click a clam or a pouch to open every one of them, or every
+  container you carry, one after another.
 
   ![The bags](docs/screenshots/bags.jpg)
 
