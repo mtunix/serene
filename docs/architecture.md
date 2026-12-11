@@ -71,7 +71,7 @@ Saved data must never reuse a setting's key: `barUse` is BarUse's on/off switch,
 
 The palette is a few colours used everywhere: `ns.SOFT` (warm white for text), `ns.MUTED` (grey for quiet detail), `ns.GOLD_TEXT` (the game's gold), `ns.INK` (the dark glass) and `ns.LINE` (soft gold for hairlines). The `_RGB` variants are the same colours as number triples.
 
-`ns.Pixel(region)` returns the size of one physical screen pixel in the region's own units, so a line drawn with it stays one pixel thick at any UI scale. `ns.Hairline(frame, color, layer)` uses it to draw a 1px border just inside a frame; call `:Fit()` on the result again when the scale changes.
+`ns.Pixel(region)` returns the size of one physical screen pixel in the region's own units, so a line drawn with it stays one pixel thick at any UI scale. `ns.Hairline(frame, color, layer)` uses it to draw a 1px border just inside a frame; call `:Fit()` on the result again when the scale changes. `ns.Band(frame, dark, rule, fade)` draws the bands' glass (the top bar, the menu's words, a flight): dark across the middle, fading out at both ends, a gold rule along the bottom, returned as its three parts; `ns.Gradient` fills a texture with a colour fading across it.
 
 The rest are for reading the game safely:
 

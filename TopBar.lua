@@ -790,24 +790,6 @@ local function Refresh()
 	bar:SetWidth(math.max(x + FADE - PAD, FADE * 2 + 20))
 end
 
-local function Gradient(texture, fromAlpha, toAlpha)
-	if texture.SetGradient and CreateColor then
-		texture:SetColorTexture(1, 1, 1, 1)
-		texture:SetGradient("HORIZONTAL", CreateColor(INK[1], INK[2], INK[3], fromAlpha), CreateColor(INK[1], INK[2], INK[3], toAlpha))
-	else
-		texture:SetColorTexture(INK[1], INK[2], INK[3], (fromAlpha + toAlpha) / 2)
-	end
-end
-
-local function RuleGradient(texture, fromAlpha, toAlpha)
-	if texture.SetGradient and CreateColor then
-		texture:SetColorTexture(1, 1, 1, 1)
-		texture:SetGradient("HORIZONTAL", CreateColor(GOLD[1], GOLD[2], GOLD[3], fromAlpha), CreateColor(GOLD[1], GOLD[2], GOLD[3], toAlpha))
-	else
-		texture:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], (fromAlpha + toAlpha) / 2)
-	end
-end
-
 local function MakeBar()
 	bar = CreateFrame("Frame", "SereneTopBar", UIParent)
 	bar:SetHeight(HEIGHT)
@@ -817,38 +799,8 @@ local function MakeBar()
 	bar:SetMovable(true)
 	-- (only its words take the mouse, never the glass)
 	bar:EnableMouse(false)
-	local DARK = 0.62
-	local middle = bar:CreateTexture(nil, "BACKGROUND")
-	middle:SetColorTexture(INK[1], INK[2], INK[3], DARK)
-	middle:SetPoint("TOPLEFT", bar, "TOPLEFT", FADE, 0)
-	middle:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -FADE, 0)
-	local left = bar:CreateTexture(nil, "BACKGROUND")
-	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
-	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
-	left:SetWidth(FADE)
-	Gradient(left, 0, DARK)
-	local right = bar:CreateTexture(nil, "BACKGROUND")
-	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
-	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
-	right:SetWidth(FADE)
-	Gradient(right, DARK, 0)
 	-- (a fine gold rule under the band, fading at its ends)
-	local RULE = 0.4
-	local rule = bar:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", FADE, 0)
-	rule:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -FADE, 0)
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], RULE)
-	local ruleLeft = bar:CreateTexture(nil, "BORDER")
-	ruleLeft:SetHeight(1)
-	ruleLeft:SetPoint("RIGHT", rule, "LEFT")
-	ruleLeft:SetWidth(FADE)
-	RuleGradient(ruleLeft, 0, RULE)
-	local ruleRight = bar:CreateTexture(nil, "BORDER")
-	ruleRight:SetHeight(1)
-	ruleRight:SetPoint("LEFT", rule, "RIGHT")
-	ruleRight:SetWidth(FADE)
-	RuleGradient(ruleRight, RULE, 0)
+	ns.Band(bar, 0.62, 0.4, FADE)
 	for _, key in ipairs(ORDER) do MakeItem(key) end
 	bar.Refresh = Refresh
 	Place()
