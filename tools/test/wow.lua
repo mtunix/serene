@@ -655,12 +655,20 @@ end
 function Widget:GetCooldownTimes() local c = S(self).cooldown if c then return c[1] * 1000, c[2] * 1000 end return 0, 0 end
 function Widget:GetCooldownDuration() local c = S(self).cooldown return c and c[2] * 1000 or 0 end
 function Widget:Clear() S(self).cooldown = nil end
-function Widget:GetDrawSwipe() return true end
-function Widget:GetDrawEdge() return false end
-function Widget:GetDrawBling() return true end
+-- (a cooldown frame's look: what it was last given, the game's defaults before that)
+function Widget:SetDrawSwipe(v) S(self).drawSwipe = v and true or false end
+function Widget:GetDrawSwipe() return S(self).drawSwipe ~= false end
+function Widget:SetDrawEdge(v) S(self).drawEdge = v and true or false end
+function Widget:GetDrawEdge() return S(self).drawEdge or false end
+function Widget:SetDrawBling(v) S(self).drawBling = v and true or false end
+function Widget:GetDrawBling() return S(self).drawBling ~= false end
+function Widget:SetSwipeTexture(texture) S(self).swipeTexture = texture end
+function Widget:SetSwipeColor(r, g, b, a) S(self).swipeColor = { r, g, b, a or 1 } end
+function Widget:SetUseCircularEdge(v) S(self).circular = v and true or false end
 function Widget:GetReverse() return false end
 function Widget:IsPaused() return false end
-function Widget:GetHideCountdownNumbers() return false end
+function Widget:SetHideCountdownNumbers(v) S(self).hideNumbers = v and true or false end
+function Widget:GetHideCountdownNumbers() return S(self).hideNumbers or false end
 function Widget:GetCountdownFontString() return self:GetFontString() end
 
 -- tooltips (GameTooltip and those made from GameTooltipTemplate)
