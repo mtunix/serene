@@ -735,6 +735,5 @@ function ns.HintDebug()
 	for _, note in ipairs(notes) do say("  " .. note) end
 end
 
-ns.HintLook = function() Apply(Look()) return litList end -- (tests)
 ns.MakesWellFed = function(item) return MakesWellFed(item) end -- (BarSupplies.lua: food kept for its buff left out)
 table.insert(ns.modules, { init = Init, refresh = function() dirty = true end })
