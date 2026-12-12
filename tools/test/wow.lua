@@ -1091,13 +1091,41 @@ function IsAutoRepeatAction() return false end
 function GetActionCount(slot) local a = wow.actions and wow.actions[slot] return a and a.count or 0 end
 function GetMacroSpell() end
 function GetMacroItem() end
-function GetMacroIndexByName(name) return wow.macros and wow.macros[name] and 1 or 0 end
+
+-- The bars' actions (wow.actions[slot] = { kind, id, subType, text, icon, count }), the macros (wow.macroList[index] =
+-- name) and the cursor. What is on the cursor is wow.cursor: { kind, id } and what else the game keeps of it (an
+-- action's subType and text; a bag item's bag, slot and count), read by GetCursorInfo.
+-- Picking up or placing an action fires ACTIONBAR_SLOT_CHANGED, like the game: after the code that did it has run (the
+-- game's events come between frames, never in the middle of a script).
+wow.actions = {}
+wow.macroList = {}
+function wow.put(slot, kind, id, text) wow.actions[slot] = { kind = kind, id = id, text = text } end
+local function Changed(slot) C_Timer.After(0, function() wow.fire("ACTIONBAR_SLOT_CHANGED", slot) end) end
+function PickupAction(slot)
+	local had = wow.actions[slot]
+	wow.actions[slot] = nil
+	wow.cursor = had and { had.kind, had.id, subType = had.subType, text = had.text } or nil
+	Changed(slot)
+end
+function PlaceAction(slot)
+	local held = wow.cursor
+	if not held then return end
+	local old = wow.actions[slot]
+	wow.actions[slot] = { kind = held[1], id = held[2], subType = held.subType, text = held.text }
+	wow.cursor = old and { old.kind, old.id, subType = old.subType, text = old.text } or nil
+	Changed(slot)
+end
+function GetMacroIndexByName(name)
+	for index, macro in pairs(wow.macroList) do if macro == name then return index end end
+	return 0
+end
 function GetMacroInfo() end
-function CreateMacro(name) wow.macros = wow.macros or {} wow.macros[name] = true return 1 end
+function CreateMacro(name) table.insert(wow.macroList, name) return #wow.macroList end
 function EditMacro() end
-function PickupMacro() end
-function PickupAction() end
-function PlaceAction() end
+function PickupMacro(index)
+	local name = wow.macroList[index]
+	if name then wow.cursor = { "macro", index, text = name } end
+end
 -- (not "wow.cursor and unpack(...)": an and keeps only the first of unpack's values)
 function GetCursorInfo() if wow.cursor then return unpack(wow.cursor) end end
 function ClearCursor() wow.cursor = nil end
@@ -1169,7 +1197,9 @@ C_Item = {
 	IsUsableItem = function() return true, false end,
 	GetItemCooldown = function() return 0, 0, 1 end,
 	IsEquippableItem = function(id) local i = wow.items[idOf(id)] return i and (i.equipLoc or "") ~= "" end,
+	PickupItem = function(id) wow.cursor = { "item", id } end,
 }
+PickupItem = C_Item.PickupItem
 
 local function bagSlot(bag, slot)
 	local b = wow.bags[bag]
@@ -1506,12 +1536,25 @@ C_Spell = {
 	IsAutoRepeatSpell = function() return false end,
 	GetSpellDescription = function() return "" end,
 	IsConsumableSpell = function() return false end,
-	PickupSpell = function(id) wow.cursor = { "spell", id } end,
+	-- (only a spell you know)
+	PickupSpell = function(id) if IsSpellKnown(id) then wow.cursor = { "spell", id } end end,
 }
-C_SpellBook = { GetNumSpellBookSkillLines = function() return 0 end, IsSpellKnown = function(id) return IsSpellKnown(id) end,
-	GetSpellBookItemInfo = function() end, HasPetSpells = function() return nil end,
-	GetSpellBookSkillLineInfo = function() end, IsSpellBookItemLowRank = function() return false end,
-	PickupSpellBookItem = function() end }
+PickupSpell = C_Spell.PickupSpell
+
+-- The spellbook: one skill line holding wow.book's slots (wow.book[slot] = { id, name, lowRank, passive }).
+wow.book = {}
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, IsSpellKnown = function(id) return IsSpellKnown(id) end,
+	HasPetSpells = function() return nil end,
+	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #wow.book } end,
+	GetSpellBookItemInfo = function(slot)
+		local s = wow.book[slot]
+		if s then return { actionID = s.id, spellID = s.id, name = s.name, isPassive = s.passive or false, itemType = 1 } end
+	end,
+	IsSpellBookItemLowRank = function(slot) local s = wow.book[slot] return s and s.lowRank or false end,
+	PickupSpellBookItem = function(slot)
+		local s = wow.book[slot]
+		if s then wow.cursor = { "spell", s.id } end
+	end }
 
 -- Auras (wow.units.player.buffs = { { name, icon, spellId, duration, expirationTime, count, dispelName, auraInstanceID } })
 local function auraData(unit, index, filter)

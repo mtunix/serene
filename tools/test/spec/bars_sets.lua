@@ -1,7 +1,6 @@
 -- BarSets.lua: a copy of your bars kept. Three or more actions gone at once by themselves (a talent reset), or a
 -- spell unlearnt: a button to put them back, the unlearnt ones as you learn them again. Named sets saved and put on.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "BarSets.lua" })
 
@@ -200,10 +199,10 @@ test("not in a fight, not with something held, not a set that doesn't exist", fu
 	ns.BarSetSave("a")
 	ns.BarSetLoad("nope")
 	eq(Last(), "|cff9ad0c2Serene|r: no set called \"nope\" (/serene sets)")
-	wow.held = { kind = "item", id = 159 }
+	wow.cursor = { "item", 159 }
 	ns.BarSetLoad("a")
 	eq(Last(), "|cff9ad0c2Serene|r: bars: put down what you hold first")
-	wow.held = nil
+	wow.cursor = nil
 	wow.combat = true
 	ns.BarSetLoad("a")
 	eq(Last(), "|cff9ad0c2Serene|r: bars: not in a fight")

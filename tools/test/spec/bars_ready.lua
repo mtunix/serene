@@ -1,7 +1,6 @@
 -- Ready.lua: an action button as present as it is ready. Not ready (cooldown, short of mana, unusable, an attack with
 -- no enemy, out of range): faint (barReadyDim, 30% by default). Unknown is never a fact: what can't be read never dims.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "Ready.lua" })
 
 wow.spells[133] = { name = "Fireball", known = true }
@@ -139,13 +138,13 @@ test("always at full: in use, a proc, lit by a hint, something on the cursor, Ed
 		{ function() S(1).current = true end, "in use" },
 		{ function() ActionButton1.overlay = CreateFrame("Frame", nil, ActionButton1) end, "a proc" },
 		{ function() ns.HintButtons = function() return { ActionButton1 } end end, "a hint" },
-		{ function() wow.held = { kind = "spell", id = 78 } end, "the cursor" },
+		{ function() wow.cursor = { "spell", 78 } end, "the cursor" },
 		{ function() EditModeManagerFrame.IsEditModeActive = function() return true end end, "Edit Mode" },
 		{ function() ns.IsPeeking = function() return true end end, "peeking" },
 	}
 	for _, c in ipairs(cases) do
 		wow.login({})
-		state, wow.held, ActionButton1.overlay = {}, nil, nil
+		state, wow.cursor, ActionButton1.overlay = {}, nil, nil
 		ns.HintButtons, ns.IsPeeking, EditModeManagerFrame.IsEditModeActive = nil, nil, nil
 		S(1).cooldown = 30
 		c[1]()

@@ -2,8 +2,6 @@
 -- long it has left; the pickers on glass, opened by resting the mouse; the game's row of standing totems put away;
 -- Ranks.lua choosing a new totem rank on the bar the game's way.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
-
 -- The game's totem bar as this client builds it (MultiCastActionBarFrame.xml): four element buttons over twelve
 -- totem buttons, three pages of four, each button's id its page's offset plus its element's totem slot.
 local EARTH, FIRE, WATER, AIR = 2, 1, 3, 4

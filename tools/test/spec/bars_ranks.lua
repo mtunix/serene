@@ -1,7 +1,6 @@
 -- Ranks.lua: a spell's new rank onto the buttons holding the rank that was the highest; Reagents.lua: casts left of a
 -- reagent spell, amber when low, a word at a merchant who sells the reagent.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "Ranks.lua", "Reagents.lua" })
 
 local WHO = "Testrealm-Tester"
@@ -113,12 +112,12 @@ test("something held on the cursor is left alone, tried again later", function()
 	wow.login({})
 	wow.advance(4)
 	Book(143)
-	wow.held = { kind = "item", id = 159 }
+	wow.cursor = { "item", 159 }
 	wow.fire("SPELLS_CHANGED")
 	wow.advance(1)
 	eq(wow.actions[1].id, 133)
-	eq(wow.held.id, 159, "yours, still held")
-	wow.held = nil
+	eq(wow.cursor[2], 159, "yours, still held")
+	wow.cursor = nil
 	wow.advance(3)
 	eq(wow.actions[1].id, 143)
 end)
