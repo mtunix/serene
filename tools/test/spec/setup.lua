@@ -206,17 +206,6 @@ test("every preset sets real settings, each of its own type", function()
 	eq(wrong, {})
 end)
 
-test("the setup's reload settings are the panel's", function()
-	local text = assert(io.open(wow.root .. "/Settings.lua")):read("*a")
-	local panel = { auraFrame = true } -- (a Choice: the panel asks for its reload in `after`)
-	for key, opts in text:gmatch('\n%s+Toggle%([%w_]+, "[^"\n]*", "([%w_]+)", (%b{})') do
-		if opts:find("reload = true", 1, true) then panel[key] = true end
-	end
-	local setup = {}
-	for _, key in ipairs(ns.Setup.reload) do setup[key] = true end
-	eq(setup, panel)
-end)
-
 test("the newest news is no newer than the TOC's version", function()
 	local toc = assert(io.open(wow.root .. "/Serene.toc")):read("*a")
 	local version = toc:match("## Version: ([%d%.]+)")

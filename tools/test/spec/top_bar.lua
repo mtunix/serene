@@ -1,29 +1,26 @@
 -- TopBar.lua's money: your gold kept per character (SereneDB.gold[realm][name]), and the gold word's tooltip: yours,
 -- what you earned or spent this session, your other characters on this realm (richest first) and all of it together.
--- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart.
+-- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart. The zone,
+-- where you stand and the time, the compass's own, with the compass off. The queues you are in.
 -- (The coins themselves, Items.Coins: spec/tooltip.lua.)
 
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 local ns = wow.load()
 
 local REALM, ME = wow.player.realm, wow.player.name
 
--- The band's gold word.
-local function GoldWord()
+-- The band's word for this ("gold", "bags").
+local function Word(key)
 	for _, child in ipairs({ SereneTopBar:GetChildren() }) do
-		if rawget(child, "key") == "gold" then return child end
+		if rawget(child, "key") == key then return child end
 	end
 end
 
--- The gold tooltip, as left and right words, one pair per line.
-local function Tip()
-	local word = GoldWord()
+-- A word's tooltip (the gold word's), as left and right words, one pair per line.
+local function Tip(key)
+	local word = Word(key or "gold")
 	word:GetScript("OnEnter")(word)
-	local lines = {}
-	for index = 1, GameTooltip:NumLines() do
-		local left, right = _G["GameTooltipTextLeft" .. index], _G["GameTooltipTextRight" .. index]
-		lines[#lines + 1] = { left and left:GetText() or "", right and right:IsShown() and right:GetText() or "" }
-	end
-	return lines
+	return tipLines()
 end
 
 -- The line whose left words contain this, and its right words.
@@ -93,35 +90,61 @@ test("this session: what you earned, or what you spent", function()
 	clean()
 end)
 
--- Bags -------------------------------------------------------------------------------------------------------------------
+-- The zone, where you stand, the time ------------------------------------------------------------------------------------
 
-local function Word(key)
-	for _, child in ipairs({ SereneTopBar:GetChildren() }) do
-		if rawget(child, "key") == key then return child end
+test("the zone, where you stand and the time: told with the compass off too (Minimap.lua's)", function()
+	Login({ minimap = false })
+	eq(Word("zone").text:GetText(), "Goldshire")
+	ok(Word("coords").text:GetText():find("40.0  60.0", 1, true), "where you stand")
+	ok(Word("clock").text:GetText():find("12:30", 1, true), "the game's clock")
+	clean()
+end)
+
+-- The queue ------------------------------------------------------------------------------------------------------------
+
+test("the queue: the group finder's, a battleground's and a listing's, the one ready first", function()
+	LE_LFG_CATEGORY_LFD = 1
+	GetLFGMode = function(category) if category == 1 then return "queued" end end
+	GetLFGQueueStats = function()
+		return true, nil, nil, nil, nil, nil, nil, nil, nil, nil, "Deadmines", 300, nil, nil, nil, nil, GetTime() - 90
 	end
-end
+	GetMaxBattlefieldID = function() return 1 end
+	GetBattlefieldStatus = function() return "confirm", "Warsong Gulch" end
+	C_LFGList.GetApplications = function() return { 7 } end
+	C_LFGList.GetApplicationInfo = function() return 7, "applied" end
+	Login()
+	ok(Word("queue").text:GetText():find("ready", 1, true), "the battleground ready, first")
+	ok(Word("queue").text:GetText():find("+2", 1, true), "two more")
+	local lines = Tip("queue")
+	ok(Line(lines, "Warsong Gulch"), "the battleground")
+	ok((Line(lines, "Deadmines") or ""):find("1:30", 1, true), "the dungeon, waited a minute and a half")
+	ok((Line(lines, "Group finder") or ""):find("applied", 1, true), "the group applied to")
+	ok(ns.TopNeeded(false), "in a queue: the band stays")
+	clean()
+end)
+
+test("in a battleground already: no queue of the eye's", function()
+	GetMaxBattlefieldID = function() return 1 end
+	GetBattlefieldStatus = function() return "active", "Warsong Gulch" end
+	Login()
+	eq(Word("queue"):IsShown(), false)
+	clean()
+end)
+
+-- Bags -------------------------------------------------------------------------------------------------------------------
 
 test("the bags word: the room in your ordinary bags; a quiver's on its own in the tooltip", function()
 	wow.bags[0] = { size = 4, [1] = { id = 2589, count = 5 } }
 	wow.bags[1] = { size = 6, family = 1 }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login()
 	ok(Word("bags").text:GetText():find("3", 1, true), "3 free, the quiver's 6 not counted")
-	local word = Word("bags")
-	word:GetScript("OnEnter")(word)
-	local quiver
-	for index = 1, GameTooltip:NumLines() do
-		if (_G["GameTooltipTextLeft" .. index]:GetText() or ""):find("Bag 1", 1, true) then
-			quiver = _G["GameTooltipTextRight" .. index]:GetText()
-		end
-	end
+	local quiver = Line(Tip("bags"), "Bag 1")
 	ok(quiver and quiver:find("6 of 6", 1, true), "the quiver on its own (got " .. tostring(quiver) .. ")")
 	clean()
 end)
 
 test("bags full: the band comes back by itself (on hover otherwise), the word in red", function()
 	wow.bags[0] = { size = 2, [1] = { id = 2589, count = 5 }, [2] = { id = 2589, count = 5 } }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login({ topShow = "hover" })
 	ok(ns.TopNeeded(false), "wanted, full")
 	ok(Word("bags").text:GetText():find("0", 1, true), "none free")
@@ -133,7 +156,6 @@ end)
 test("the menu band's bags word: the room left in the ordinary bags", function()
 	wow.bags[0] = { size = 4, [1] = { id = 2589, count = 5 } }
 	wow.bags[1] = { size = 6, family = 1 }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login()
 	local word
 	for _, child in ipairs({ SereneMenuBar:GetChildren() }) do

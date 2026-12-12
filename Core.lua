@@ -6,72 +6,12 @@ local ADDON, ns = ...
 -- It should still feel like WoW, but Serene leads: WoW is in the accents, never at full weight. The game's own frames
 -- are kept and restyled, never replaced by something generic; its character comes through quietly: a hairline of
 -- its gold (1 pixel, soft) framing Serene's glass the way its old frames framed everything, its round portraits,
--- its gold for what matters. Its ornate borders and rings at their own thickness are too loud (tried on the unit
--- frames: "too much WoW, too little Serene"); its glossy gradients too (bars are flat). Serene's own parts carry
--- the rest: dark glass, flat colour, quiet text, fading away when not needed, space around things, parts flowing
--- into each other rather than boxes side by side. The shared pieces for it are below (ns.LINE, ns.Pixel,
--- ns.Hairline).
+-- its gold for what matters. Its ornate borders and rings at their own thickness are too loud, and so are its glossy
+-- gradients (bars are flat): too much WoW, too little Serene. Serene's own parts carry the rest: dark glass, flat
+-- colour, quiet text, fading away when not needed, space around things, parts flowing into each other rather than
+-- boxes side by side. The shared pieces for it are below (ns.LINE, ns.Pixel, ns.Hairline).
 --
---   Chat.lua     the chat in glass: a soft dark backdrop behind each message only, fading with it; no window, no
---                buttons until the mouse comes; the game's own lines ("[1. General] [Name]: text").
---   Minimap.lua  the compass: the minimap in a thin ring with degree ticks and N/E/S/W, the zone, where you
---                stand and the time under it; its buttons under the mouse. Under the mouse, or always outside
---                cities and towns.
---   Fade.lua     the interface away when you don't need it: action bars, your portrait, the minimap, buffs, the
---                menu, bags and experience; back on hover, in a fight, with a target, while casting...
---   TopBar.lua   the top bar: zone, experience, money, bags, gear, latency, the time... in one glass band.
---   Tracker.lua  the quest tracker (the game's and Questie's) hidden, a key to bring it back.
---   Bags.lua     bags and bank in glass: quiet sections, one cell per item, remembered (alts too), counts in
---                item tooltips; the game's own item buttons, its bag windows kept out of sight.
---   Vendor.lua   the merchant in glass: his goods in one list (search, usable only, how many you have), buyback;
---                at every merchant the junk sold and everything repaired. The game's window kept out of sight.
---   Mail.lua     the mailbox in glass: every mail in one list, the money in them summed, collecting (money only, all
---                but the locked, all), locks on a mail, a sender or a kind. The game's window kept out of sight.
---   Flight.lua   a flight's time: a band under the top bar with the time left (or at the cast bar), the time in the
---                flight map's tooltips; learned as you fly, classic's times until then (FlightTimes.lua).
---   ActionBars.lua  the action bars made calm: the game's own buttons and frames, the key small and quiet in a
---                corner (soft red out of range), macro names and the bars' art away, empty slots see-through.
---   Ready.lua    readiness: an action button as present as it is ready; on cooldown, short of mana, unusable or
---                out of range it steps back to a faint shade, and comes back the moment it can be pressed.
---   BarCooldowns.lua  the buttons' cooldowns in their look (a sweep, a gold line, the round icon's ring), their
---                numbers, and one global cooldown line under Action Bar 1 instead of it on every button.
---   BarKeys.lua  keys that teach: bright while you still click the button, away once you press its key.
---   BarPages.lua Action Bar 1's icons coming in softly when its page or form changes; the page's number.
---   Ranks.lua    a spell's new rank onto the bars (by itself, or a mark and a button).
---   Reagents.lua reagents running low: the count in amber, a word at merchants who sell them.
---   BarPing.lua  a long cooldown coming back: one soft ring of gold out from its button (seen on faded bars too).
---   BarSets.lua  your bars kept: what leaves them by itself (a talent reset) put back, named sets put on.
---   BarSupplies.lua  supply buttons: macros holding the best food, water, potions, bandage you carry.
---   BarUse.lua   how you use your bars: unused buttons pointed out (keep, fade, clear), easier keys suggested.
---   MenuBar.lua  the micro menu and the bags as words: a second band of glass right under
---                the top bar, shown with it under the mouse; the open one gold. The game's buttons do the opening.
---   Swing.lua    the game's swing timer made calm: its frames (one for each hand) and place kept, their art
---                away, drawn again as a thin line of glass for each weapon (and Auto Shot) filling to the next
---                swing, the weapon's icon at its start.
---   Units.lua    the unit frames made calm: the game's own frames (you, pet, target, focus), their ornate art away,
---                flat bars on glass coloured by class or by how a creature feels about you, portraits round or away.
---   CastBar.lua  your cast bar made calm: the game's own bar, its art away, a slim line on glass coloured by what
---                it is, the spell's icon at its start, its name and time quiet in it, your lag at its end, a
---                channel's ticks, a soft flash as it ends, in and out in Serene's rhythm.
---   Auras.lua    buffs and debuffs made calm: the game's own aura buttons (yours, your target's and focus's), the
---                icons round, a hairline ring around each (gold for a buff, a quieter shade of the game's colour for a
---                debuff's kind), the time left small and muted under it.
---   AuraFrame.lua  Serene's own frame for your buffs and debuffs, built on the game's aura containers (filled by the
---                game, in a fight too): short buffs full size, the long and steady in a small row, each icon
---                darkening with the time, missing class buffs as faint rings, debuffs you can remove in colour,
---                world buffs on a shelf.
---   UnitAuras.lua  the target's and focus's auras drawn by Serene, round, above the card (the game draws its own in
---                frames addons can't reach); the game's shown again whenever the auras can't be read.
---   Regen.lua    the five-second rule: a line of gold growing under your mana bar after mana is spent, until
---                full regeneration starts again.
---   Experience.lua  experience gained: the game's bar back for a moment, the part just earned lit in gold.
---   Toasts.lua   the game's toasts made calm: recipes learned and achievements earned on a slim card of glass, the
---                icon round at its end;
---                where the toasts appear, placed by dragging a sample (/serene toasts move).
---   Tooltip.lua  tooltips in glass: no frame, a soft fade, quiet colours, how-to lines on Shift; in a fight
---                the world's and the action bars' wait for Shift.
---   Setup.lua    the setup: on the first login a few pages and three presets (all of Serene, always in view, a
---                light touch); after an update, only what is new, with its switches.
+-- What each file shows: docs/README.md's table of files, and each file's own header.
 -- /serene for the switches.
 
 ns.DEFAULTS = {
@@ -88,10 +28,13 @@ ns.DEFAULTS = {
 	hintReveal = "button", -- what a glow brings back: "none", "button", "bar" or "bars" (all of them)
 	hintFood = true,  -- the food rule: food that makes you Well Fed, when you are not
 	hintBuffs = true, -- what your class keeps up (armors, auras, poisons...), when missing
+	hintBuffSoon = true, -- a class buff running out: what renews it glows faintly (Hints.lua)
+	hintBuffSoonAt = 120, -- running out: less than this many seconds left
 	hintLast = {},   -- per character: the spell of a group (armor, blessing, aspect...) used last
-	actionBars = true, -- the action bars made calm (ActionBars.lua)
+	actionBars = true, -- the action bars made calm (ActionBars.lua; a reload to switch)
 	barKeys = true,    -- the keys on the buttons
 	barNames = false,  -- macro names on the buttons
+	barEmpty = false,  -- empty slots shown too (off: see-through, shown faintly while dragging)
 	barReady = true,   -- readiness: a button as present as it is ready, the rest faint (Ready.lua)
 	barReadyWhen = "always", -- when: "always" or only in a "fight"
 	barReadyDim = 30,  -- a button not ready stays at this opacity, in percent
@@ -120,9 +63,7 @@ ns.DEFAULTS = {
 	barSupplies = true,      -- Serene's supply macros kept on the best you carry (BarSupplies.lua)
 	barUse = true,           -- unused buttons pointed out, easier keys suggested (BarUse.lua)
 	barUseHours = 10,        -- unused: not pressed in this many hours of play
-	barTotems = true,        -- the shaman's totem bar in the bars' look, telling what stands (Totems.lua; a reload)
-	hintBuffSoon = true,     -- a class buff running out: what renews it glows faintly (Hints.lua)
-	hintBuffSoonAt = 120,    -- running out: less than this many seconds left
+	barTotems = true,        -- the shaman's totem bar in the bars' look, telling what stands (Totems.lua; a reload to switch)
 	xpGain = true,     -- experience gained: its bar shown, the new part lit (Experience.lua)
 	toast = true,      -- the game's recipe and achievement toasts in Serene's look (Toasts.lua; a reload to switch)
 	-- toastAt: where the toasts appear, { x from the screen's middle, y from its bottom } (unset: the game's place)
@@ -181,8 +122,7 @@ ns.DEFAULTS = {
 	manaRegen = true,  -- the five-second rule: a line of gold under your mana bar until regeneration starts (Regen.lua)
 	unitBorder = "line", -- "line": a hairline of the game's gold around the card and the portrait; "none": glass only
 	menuBar = true,    -- the micro menu and the bag bar made calm (MenuBar.lua; a reload to switch)
-	barEmpty = false,  -- empty slots shown too (off: see-through, shown faintly while dragging)
-	vendor = true,   -- merchants: a "Stack" button and Alt-click to buy a full stack (Merchant.lua)
+	buyStacks = true, -- merchants: a "Stack" button and Alt-click to buy a full stack (Stacks.lua)
 	card = true,     -- a player's card on hover over their name in the chat
 	chatArrows = true, -- the line to write in: arrow keys move in it (Ctrl: by word), Up/Down bring back what you sent
 	chatRoom = true,   -- the line to write in's room used by the messages while nobody writes; they glide up as you write
@@ -204,7 +144,7 @@ ns.DEFAULTS = {
 	topItems = { queue = true, zone = true, coords = true, xp = true, gold = true, bags = true, repair = true, loot = true,
 		perf = true, volume = false, clock = true },
 	groups = { bars = true, unit = true, minimap = true, buffs = true, menu = true, party = false },
-	bags = true,       -- Serene's bags and bank (Bags.lua)
+	bags = true,       -- Serene's bags and bank (Bags.lua; a reload to switch)
 	bagColumns = 10,   -- cells in a row
 	bagCounts = true,  -- item tooltips: how many in the bank and on your other characters
 	bankAt = "bags",   -- where the bank opens: "bags" (beside Serene's bags, as a merchant's window) or "free" (where you put it)
@@ -212,7 +152,7 @@ ns.DEFAULTS = {
 	bagCats = {},      -- sections of your own, in order
 	bagKeep = {},      -- itemID -> true: never suggested by "make room" (its "keep", or Alt-right-click)
 	inv = {},          -- remembered bags and banks: realm -> name -> { class, money, bags, bank, ... }
-	merchant = true,       -- Serene's merchant window (Vendor.lua)
+	merchant = true,       -- Serene's merchant window (Vendor.lua), and the how-many popup in glass (Stacks.lua)
 	merchantAt = "bags",   -- where it opens: "bags" (beside Serene's bags) or "game" (where the game's window opens)
 	merchantCounts = true, -- each item: how many you have (bags, bank)
 	merchantSearch = true, -- a search and "usable only" over the list
@@ -225,11 +165,16 @@ ns.DEFAULTS = {
 	flightAt = "top",      -- where the band shows on a flight: "top" (under the top bar) or "cast" (where your cast bar is)
 }
 
+-- Settings a module reads only at login (off, it returns from its init early; on, it has hooked the game, which can't
+-- be undone): a change takes a /reload. The settings panel offers one, and the setup ends with one.
+ns.RELOAD = { chat = true, minimap = true, menuBar = true, actionBars = true, barTotems = true, units = true, party = true,
+	partyAuras = true, castBar = true, auras = true, auraUnits = true, auraPlates = true, auraFrame = true, bags = true,
+	toast = true }
+
 -- Saved, but not settings: what the files keep in SereneDB themselves (so no default). Anything saved that is neither
 -- this nor a setting is let go at login (a setting or a dump no file reads any more), so a new one goes here, on
 -- purpose; spec/settings.lua fails on a read that is neither.
 ns.STATE = {
-	ungrouped = true, topHover = true,                 -- migration flags (Core.lua)
 	toastAt = true,                                   -- where the toasts appear (Toasts.lua)
 	auraAt = true, auraDebuffFree = true, auraShortSpells = true, -- AuraFrame.lua
 	topPos = true, gold = true,                       -- TopBar.lua (gold: money per character)
@@ -261,7 +206,19 @@ ns.SOFT = "|cffe8e4da"          -- the words themselves: a warm white
 ns.GOLD_TEXT = "|cffffd100"     -- the game's own gold, for what matters
 ns.MUTED_RGB = { 0.56, 0.56, 0.56 }
 ns.SOFT_RGB = { 0.91, 0.894, 0.855 }
+ns.GOLD_RGB = { 1, 0.82, 0.35 } -- the game's gold, softened (the hairlines' gold at full strength)
 ns.INK = { 0.035, 0.04, 0.05 }  -- the glass
+
+-- A class's colour as a text colour ("|cff..."), from its token ("MAGE"); warm white for a class not known. (An
+-- addon's own class colours, CUSTOM_CLASS_COLORS, before the game's.)
+function ns.ClassHex(class)
+	local colors = _G.CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
+	local color = type(class) == "string" and ((colors and colors[class])
+		or (C_ClassColor and ns.Safe(C_ClassColor.GetClassColor, class))) or nil
+	if type(color) ~= "table" or type(color.r) ~= "number" then return ns.SOFT end
+	local function B(v) return math.floor(v * 255 + 0.5) end
+	return ("|cff%02x%02x%02x"):format(B(color.r), B(color.g), B(color.b))
+end
 
 -- WoW's character, quietly: a hairline of its gold ---------------------------------------------------------------
 ns.LINE = { 1, 0.82, 0.35, 0.45 } -- the game's gold, soft
@@ -307,6 +264,7 @@ function ns.Hairline(frame, color, layer)
 end
 
 -- A texture filled with a colour fading across it, left to right (one alpha where the gradient can't be drawn).
+-- (A gradient's own colours carry its opacity: the game draws it whatever SetAlpha says, so a fade calls this again.)
 function ns.Gradient(texture, color, fromAlpha, toAlpha)
 	if texture.SetGradient and CreateColor then
 		texture:SetColorTexture(1, 1, 1, 1)
@@ -369,6 +327,22 @@ end
 function ns.Clean(value)
 	if value == nil or ns.IsSecret(value) then return nil end
 	return value
+end
+
+-- One of the game's globals, looked up by name: nil when this client hasn't it (and a name looked up this way needn't
+-- be listed for the static check).
+function ns.G(name) return rawget(_G, name) end
+
+-- One of the game's settings (a CVar), read or written through whichever call this client has. Read, nil when this
+-- client hasn't it.
+function ns.GetVar(name)
+	local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+	return ns.Clean(ns.Safe(get, name))
+end
+
+function ns.SetVar(name, value)
+	local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+	return ns.Safe(set, name, value)
 end
 
 -- One of the game's regions (a texture, a text...), and of which kind: for parts found by searching a frame's keys.
@@ -497,6 +471,9 @@ local function Fill(into, from)
 	end
 end
 
+-- Settings given a new name: old -> new.
+local RENAMED = { vendor = "buyStacks" }
+
 ns.modules = {} -- { init = fn, refresh = fn } in load order
 
 local loader = CreateFrame("Frame")
@@ -508,17 +485,16 @@ loader:SetScript("OnEvent", function(self, event, name)
 		-- (nothing saved yet: Serene's first login on this account, and the setup opens)
 		ns.fresh = type(SereneDB) ~= "table"
 		SereneDB = type(SereneDB) == "table" and SereneDB or {}
+		-- (a setting under its old name: its value kept under the new one, before the old is let go below)
+		for old, renamed in pairs(RENAMED) do
+			if SereneDB[old] ~= nil and SereneDB[renamed] == nil then SereneDB[renamed] = SereneDB[old] end
+		end
 		-- (what no file reads any more only takes room)
 		for key in pairs(SereneDB) do
 			if ns.DEFAULTS[key] == nil and not ns.STATE[key] then SereneDB[key] = nil end
 		end
 		Fill(SereneDB, ns.DEFAULTS)
-		-- ("glow" isn't one of hintReveal's choices: the nearest is "none")
-		if SereneDB.hintReveal == "glow" then SereneDB.hintReveal = "none" end
-		-- (once: a name on every line reads clearer)
-		if not SereneDB.ungrouped then SereneDB.group, SereneDB.ungrouped = false, true end
-		-- (the top bar now rests like the rest of the interface: under the mouse only)
-		if not SereneDB.topHover then SereneDB.topShow, SereneDB.topHover = "hover", true end
+		-- (a word setting saved with a word that isn't one of its choices: its default)
 		if SereneDB.auraTime ~= "outline" and SereneDB.auraTime ~= "plate" and SereneDB.auraTime ~= "none" then SereneDB.auraTime = "outline" end
 		if SereneDB.unitBorder ~= "line" and SereneDB.unitBorder ~= "none" then SereneDB.unitBorder = "line" end
 		ns.db = SereneDB
@@ -699,7 +675,56 @@ local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair"
 	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
 local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
 
+-- /serene <word> <number>: { setting, lowest, highest }, what the help says (the value now in it) and what is said
+-- after a change. `step` rounds to it; `off` is the value below the lowest, said as `offSaid`.
+local NUMBERS = {
+	rest = { "rest", 0, 100, help = "how visible a faded part stays (%d%%)", said = "a faded part stays at %d%%" },
+	lines = { "lineTime", 5, 600, help = "seconds a chat message stays (%d)", said = "chat messages stay %d seconds" },
+	idle = { "idleAfter", 30, 1800, help = "seconds idle before rest mode (%d)", said = "rest mode after %d seconds idle" },
+	swingsize = { "swingSize", 50, 300, step = 10, -- (in tens, as the slider)
+		help = "the swing timer's lines and icons, in percent (%d%%)", said = "swing timer: %d%%" },
+	castheight = { "castHeight", 4, 24, help = "your cast bar's height (%d)", said = "cast bar: %d high" },
+	castwidth = { "castWidth", 80, 400, off = 0, help = "your cast bar's width, 0: Edit Mode's (%d)",
+		said = "cast bar: %d wide", offSaid = "cast bar: as wide as Edit Mode makes it" },
+	columns = { "bagColumns", 6, 16, help = "cells in a row in the bags and bank (%d)", said = "bags: %d cells in a row" },
+}
+
+-- The debug words, looked up when asked (the modules load after Core; one that isn't there is left out).
+-- /serene debug <word>: one module's larger dump (given the word after it).
+local function Dumps()
+	return { menu = ns.MenuDebug, totems = ns.TotemsDebug, mouse = ns.AuraMouseDump, auras = ns.AuraProbe,
+		glow = ns.BarsGlowDump, units = ns.UnitsDump }
+end
+
+-- /serene debug: every module's lines, in this order (a module not there leaves a hole: walked to the last index)
+local function Debugs()
+	return { ns.FadeDebug, ns.MinimapDebug, ns.ChatDebug, ns.HintDebug, ns.BarsDebug, ns.ReadyDebug, ns.CooldownsDebug,
+		ns.KeysDebug, ns.RanksDebug, ns.ReagentsDebug, ns.PingDebug, ns.BarSetsDebug, ns.SuppliesDebug, ns.BarUseDebug,
+		ns.BagOpenDebug, ns.TotemsDebug, ns.XPDebug, ns.SwingDebug, ns.VendorDebug, ns.MailDebug, ns.FlightDebug,
+		ns.UnitsDebug, ns.CastDebug, ns.AurasDebug, ns.AuraFrameDebug, ns.UnitAurasDebug, ns.PartyDebug,
+		ns.PartyAurasDebug, ns.BagsDebug, ns.MenuDebug, ns.TopDebug, ns.ToastsDebug }
+end
+
 local function OnOff(value) return value and "|cff80ff80on|r" or "|cffff8080off|r" end
+
+local function NumberHelp(word)
+	local number = NUMBERS[word]
+	local low = number.off and (number.off .. "|" .. number[2]) or number[2]
+	ns.Print(("/serene %s %s-%d  -  " .. number.help):format(word, low, number[3], ns.db[number[1]]))
+end
+
+local function SetNumber(word, typed)
+	local number = NUMBERS[word]
+	local key, low, high = number[1], number[2], number[3]
+	local value = number.step and math.floor(typed / number.step + 0.5) * number.step or math.floor(typed)
+	if number.off and value < low then
+		value = number.off
+	else
+		value = math.max(low, math.min(high, value))
+	end
+	ns.db[key] = value
+	ns.Print(value == number.off and number.offSaid or number.said:format(value))
+end
 
 local function Help()
 	for _, key in ipairs(ORDER) do
@@ -708,9 +733,9 @@ local function Help()
 	for _, key in ipairs(GROUP_ORDER) do
 		ns.Print(("/serene fade %s on|off  -  fade the %s (%s)"):format(key, GROUPS[key], OnOff(ns.db.groups[key])))
 	end
-	ns.Print(("/serene rest 0-100  -  how visible a faded part stays (%d%%)"):format(ns.db.rest))
-	ns.Print(("/serene lines 5-600  -  seconds a chat message stays (%d)"):format(ns.db.lineTime))
-	ns.Print(("/serene idle 30-1800  -  seconds idle before rest mode (%d)"):format(ns.db.idleAfter))
+	NumberHelp("rest")
+	NumberHelp("lines")
+	NumberHelp("idle")
 	ns.Print(("/serene compass hover|world  -  the compass only under the mouse, or always out in the world (%s)"):format(ns.db.compass))
 	ns.Print(("/serene top always|calm|hover  -  the top bar always, away in fights, or under the mouse only (%s)"):format(ns.db.topShow))
 	ns.Print("/serene setup  -  the setup again: how much of Serene, fading, bars, chat, bags")
@@ -725,13 +750,13 @@ local function Help()
 	ns.Print("/serene review  -  unused buttons and easier keys")
 	ns.Print("/serene capture on|off|clear  -  keep real chat lines and item tooltips for Serene's tests (tools/test)")
 	ns.Print("/serene ping  -  a sample of the ready ping on Action Bar 1")
-	ns.Print(("/serene swingsize 50-300  -  the swing timer's lines and icons, in percent (%d%%)"):format(ns.db.swingSize))
+	NumberHelp("swingsize")
 	ns.Print("/serene toasts move|reset|test  -  drag where the toasts appear, or back to the game's place; a sample toast")
 	ns.Print("/serene aurasmove  -  drag your buffs and debuffs where you want them (again to finish)")
 	ns.Print(("/serene auratime outline|plate|none  -  the buffs' time left outlined, on a pill of glass, or not shown (%s)"):format(ns.db.auraTime))
-	ns.Print(("/serene castheight 4-24  -  your cast bar's height (%d)"):format(ns.db.castHeight))
-	ns.Print(("/serene castwidth 0|80-400  -  your cast bar's width, 0: Edit Mode's (%d)"):format(ns.db.castWidth))
-	ns.Print(("/serene columns 6-16  -  cells in a row in the bags and bank (%d)"):format(ns.db.bagColumns))
+	NumberHelp("castheight")
+	NumberHelp("castwidth")
+	NumberHelp("columns")
 end
 
 SLASH_SERENE1 = "/serene"
@@ -739,6 +764,7 @@ SlashCmdList.SERENE = function(msg)
 	local words = {}
 	for word in strtrim(msg or ""):lower():gmatch("%S+") do words[#words + 1] = word end
 	local a, b, c = words[1], words[2], words[3]
+	local dump = a == "debug" and b and Dumps()[b] or nil
 	if (a == nil or a == "config" or a == "settings" or a == "options") and ns.OpenSettings then
 		return ns.OpenSettings()
 	elseif a == "help" then
@@ -759,19 +785,18 @@ SlashCmdList.SERENE = function(msg)
 	elseif a == "fade" and GROUPS[b] and (c == "on" or c == "off") then
 		ns.db.groups[b] = c == "on"
 		ns.Print("fade the " .. GROUPS[b] .. ": " .. OnOff(ns.db.groups[b]))
-	elseif a == "rest" and tonumber(b) then
-		ns.db.rest = math.max(0, math.min(100, math.floor(tonumber(b))))
-		ns.Print(("a faded part stays at %d%%"):format(ns.db.rest))
-	elseif a == "debug" and b == "menu" and ns.MenuDebug then
-		return ns.MenuDebug()
-	elseif a == "debug" and b == "totems" and ns.TotemsDebug then
-		return ns.TotemsDebug()
-	elseif a == "debug" and b == "mouse" and ns.AuraMouseDump then
-		return ns.AuraMouseDump()
+	elseif NUMBERS[a] and tonumber(b) then
+		SetNumber(a, tonumber(b))
 	elseif a == "debug" and b == "taint" then
 		return ns.TaintProbe(c and strtrim(msg or ""):match("^%S+%s+%S+%s+(%S+)") or nil) -- (a frame's name as typed)
-	elseif a == "debug" and b == "auras" and ns.AuraProbe then
-		return ns.AuraProbe()
+	elseif dump then
+		return dump(c)
+	elseif a == "debug" then
+		local all = Debugs()
+		for index = 1, table.maxn(all) do
+			if all[index] then all[index]() end
+		end
+		return
 	elseif a == "sets" then
 		if b == "save" and c then return ns.BarSetSave(c) end
 		if b == "load" and c then return ns.BarSetLoad(c) end
@@ -786,44 +811,6 @@ SlashCmdList.SERENE = function(msg)
 		return ns.BarReview()
 	elseif a == "ping" and ns.PingTest then
 		return ns.PingTest()
-	elseif a == "debug" and b == "glow" and ns.BarsGlowDump then
-		return ns.BarsGlowDump()
-	elseif a == "debug" and b == "units" and ns.UnitsDump then
-		return ns.UnitsDump(c)
-	elseif a == "debug" then
-		if ns.FadeDebug then ns.FadeDebug() end
-		if ns.MinimapDebug then ns.MinimapDebug() end
-		if ns.ChatDebug then ns.ChatDebug() end
-		if ns.HintDebug then ns.HintDebug() end
-		if ns.BarsDebug then ns.BarsDebug() end
-		if ns.ReadyDebug then ns.ReadyDebug() end
-		if ns.CooldownsDebug then ns.CooldownsDebug() end
-		if ns.KeysDebug then ns.KeysDebug() end
-		if ns.RanksDebug then ns.RanksDebug() end
-		if ns.ReagentsDebug then ns.ReagentsDebug() end
-		if ns.PingDebug then ns.PingDebug() end
-		if ns.BarSetsDebug then ns.BarSetsDebug() end
-		if ns.SuppliesDebug then ns.SuppliesDebug() end
-		if ns.BarUseDebug then ns.BarUseDebug() end
-		if ns.BagOpenDebug then ns.BagOpenDebug() end
-		if ns.TotemsDebug then ns.TotemsDebug() end
-		if ns.XPDebug then ns.XPDebug() end
-		if ns.SwingDebug then ns.SwingDebug() end
-		if ns.VendorDebug then ns.VendorDebug() end
-		if ns.MailDebug then ns.MailDebug() end
-		if ns.FlightDebug then ns.FlightDebug() end
-		if ns.UnitsDebug then ns.UnitsDebug() end
-		if ns.CastDebug then ns.CastDebug() end
-		if ns.AurasDebug then ns.AurasDebug() end
-		if ns.AuraFrameDebug then ns.AuraFrameDebug() end
-		if ns.UnitAurasDebug then ns.UnitAurasDebug() end
-		if ns.PartyDebug then ns.PartyDebug() end
-		if ns.PartyAurasDebug then ns.PartyAurasDebug() end
-		if ns.BagsDebug then ns.BagsDebug() end
-		if ns.MenuDebug then ns.MenuDebug() end
-		if ns.TopDebug then ns.TopDebug() end
-		if ns.ToastsDebug then ns.ToastsDebug() end
-		return
 	elseif a == "compass" and (b == "hover" or b == "world") then
 		ns.db.compass = b
 		ns.Print(b == "hover" and "the compass: only under the mouse"
@@ -838,35 +825,15 @@ SlashCmdList.SERENE = function(msg)
 		ns.db.edge = b
 		if ns.MinimapEdge then ns.MinimapEdge() end
 		ns.Print("minimap edge: " .. b)
-	elseif a == "idle" and tonumber(b) then
-		ns.db.idleAfter = math.max(30, math.min(1800, math.floor(tonumber(b))))
-		ns.Print(("rest mode after %d seconds idle"):format(ns.db.idleAfter))
 	elseif a == "barstyle" and (b == "classic" or b == "glass" or b == "round") then
 		ns.db.barStyle = b
 		ns.db.barStyleSame = true -- (the word is every bar's look)
 		ns.Print("action bars: " .. b .. (InCombatLockdown() and " (after the fight)" or ""))
-	elseif a == "swingsize" and tonumber(b) then
-		ns.db.swingSize = math.max(50, math.min(300, math.floor(tonumber(b) / 10 + 0.5) * 10)) -- (in tens, as the slider)
-		ns.Print(("swing timer: %d%%"):format(ns.db.swingSize))
 	elseif a == "aurasmove" and ns.AuraMove then
 		return ns.AuraMove()
 	elseif a == "auratime" and (b == "outline" or b == "plate" or b == "none") then
 		ns.db.auraTime = b
 		ns.Print("buffs' time left: " .. (b == "plate" and "on a pill of glass" or b == "none" and "not shown" or "outlined"))
-	elseif a == "castheight" and tonumber(b) then
-		ns.db.castHeight = math.max(4, math.min(24, math.floor(tonumber(b))))
-		ns.Print(("cast bar: %d high"):format(ns.db.castHeight))
-	elseif a == "castwidth" and tonumber(b) then
-		local width = math.floor(tonumber(b))
-		ns.db.castWidth = width < 80 and 0 or math.min(400, width)
-		ns.Print(ns.db.castWidth == 0 and "cast bar: as wide as Edit Mode makes it"
-			or ("cast bar: %d wide"):format(ns.db.castWidth))
-	elseif a == "columns" and tonumber(b) then
-		ns.db.bagColumns = math.max(6, math.min(16, math.floor(tonumber(b))))
-		ns.Print(("bags: %d cells in a row"):format(ns.db.bagColumns))
-	elseif a == "lines" and tonumber(b) then
-		ns.db.lineTime = math.max(5, math.min(600, math.floor(tonumber(b))))
-		ns.Print(("chat messages stay %d seconds"):format(ns.db.lineTime))
 	else
 		return Help()
 	end

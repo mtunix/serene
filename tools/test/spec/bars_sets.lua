@@ -1,15 +1,14 @@
 -- BarSets.lua: a copy of your bars kept. Three or more actions gone at once by themselves (a talent reset), or a
 -- spell unlearnt: a button to put them back, the unlearnt ones as you learn them again. Named sets saved and put on.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
-local ns = wow.load({ "Core.lua", "Actions.lua", "BarSets.lua" })
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
+local ns = wow.load({ "Core.lua", "Actions.lua", "Items.lua", "Tooltip.lua", "ActionBars.lua", "BarSets.lua" })
 
 local WHO = "Testrealm-Tester"
 for id, name in pairs({ [133] = "Fireball", [116] = "Frostbolt", [2136] = "Fire Blast", [122] = "Frost Nova",
 	[11366] = "Pyroblast" }) do
 	wow.spells[id] = { name = name, known = true }
 end
-wow.items[159] = { name = "Refreshing Spring Water", stack = 20 }
 wow.macroList = { [1] = "Burst" }
 wow.put(1, "spell", 133)
 wow.put(2, "spell", 116)
@@ -118,6 +117,26 @@ test("right-click: forget them", function()
 	no(Pill():IsShown())
 end)
 
+test("its tooltip: what left, the clicks only with Shift (Serene's calm tooltips)", function()
+	Start()
+	wow.spells[133].known = false
+	Remove(1, 2, 3)
+	wow.hover(Pill())
+	local lines = tipLines()
+	eq(lines[1][1], "Left your bars")
+	eq(#lines, 4, "the three actions, no clicks")
+	local waits = 0
+	for _, line in ipairs(lines) do if line[2] == "not learnt yet" then waits = waits + 1 end end
+	eq(waits, 1, "Fireball waits for its spell")
+	wow.hover(nil)
+	wow.shift = true
+	wow.hover(Pill())
+	lines = tipLines()
+	eq(lines[#lines][1], ns.MUTED .. "Right-click: forget them|r")
+	eq(lines[#lines - 1][1], ns.MUTED .. "Click: back in their place (the rest as you learn them)|r")
+	clean()
+end)
+
 test("not in a fight: put back after it", function()
 	Start()
 	Remove(1, 2, 3)
@@ -200,10 +219,10 @@ test("not in a fight, not with something held, not a set that doesn't exist", fu
 	ns.BarSetSave("a")
 	ns.BarSetLoad("nope")
 	eq(Last(), "|cff9ad0c2Serene|r: no set called \"nope\" (/serene sets)")
-	wow.held = { kind = "item", id = 159 }
+	wow.cursor = { "item", 159 }
 	ns.BarSetLoad("a")
 	eq(Last(), "|cff9ad0c2Serene|r: bars: put down what you hold first")
-	wow.held = nil
+	wow.cursor = nil
 	wow.combat = true
 	ns.BarSetLoad("a")
 	eq(Last(), "|cff9ad0c2Serene|r: bars: not in a fight")

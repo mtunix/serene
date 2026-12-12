@@ -19,7 +19,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   - Serene's rhythm: in softly, away slowly (as the rest of Serene fades), and no shake on an interrupt.
 -- Settings (Serene's page, "Cast bar"; each at once, no reload): its height, its width (or Edit Mode's), the icon,
 -- the spell's name in the bar, under it (the glass grows to hold it) or none, the words' size, the time, the lag,
--- the ticks, the flash, the fade. Where it sits and its scale stay Edit Mode's.
+-- the ticks, the flash, the fade (and the shake with it). Where it sits and its scale stay Edit Mode's.
 -- Nothing protected is touched: all of it is safe in a fight.
 --   /serene castbar on|off    (a reload to switch)
 --   /serene castheight 4-24, /serene castwidth 0|80-400 (0: Edit Mode's)
@@ -49,7 +49,7 @@ local CHANNELING = { 0.42, 0.68, 0.44 }
 local LOCKED = { 0.58, 0.58, 0.6 }
 local FAILED = { 0.78, 0.33, 0.3 } -- (Units.lua's hostile red)
 local BAR_TYPES = { standard = CASTING, channel = CHANNELING, uninterruptable = LOCKED, interrupted = FAILED,
-	empowered = { 1, 0.82, 0.35 } }
+	empowered = ns.GOLD_RGB }
 local LANDED = { 1, 0.95, 0.82 } -- the flash of a spell that lands (the interrupted one's: FAILED)
 local FLASH_PEAK, FLASH_TIME = 0.45, 0.45
 local FAILED_PEAK, FAILED_TIME = 0.5, 0.7
@@ -126,6 +126,7 @@ local function Unmask(bar)
 		if mask then pcall(fill.RemoveMaskTexture, fill, mask) end
 	end
 end
+ns.Unmask = Unmask -- (the cards' bars too: Units.lua)
 
 -- The fill: flat, in the colour of what it shows ------------------------------------------------------------------
 
@@ -366,7 +367,7 @@ local function Layout(c)
 	Size(bar, width, height)
 	c.width, c.height = width, height -- (Serene's own measures: the lag and the ticks are placed by them)
 	local lined = ns.db and ns.db.unitBorder ~= "none"
-	local e = lined and PAD + ns.Pixel(bar) or PAD -- (a pixel more for the hairline, drawn just inside the glass)
+	local margin = lined and PAD + ns.Pixel(bar) or PAD -- (a pixel more for the hairline, drawn just inside the glass)
 	-- the icon
 	local icon = c.icon
 	local withIcon = false
@@ -422,8 +423,8 @@ local function Layout(c)
 	end
 	-- the glass around it all (down over the words under it)
 	box:ClearAllPoints()
-	box:SetPoint("TOPLEFT", withIcon and icon or bar, "TOPLEFT", -e, e)
-	box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", e, -e - (row > 0 and row + UNDER_GAP - 1 or 0))
+	box:SetPoint("TOPLEFT", withIcon and icon or bar, "TOPLEFT", -margin, margin)
+	box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", margin, -margin - (row > 0 and row + UNDER_GAP - 1 or 0))
 	box.lines:Fit()
 	for _, side in ipairs({ "top", "bottom", "left", "right" }) do box.lines[side]:SetShown(lined) end
 	pcall(box.SetFrameLevel, box, math.max(0, (Clean(Safe(bar.GetFrameLevel, bar)) or 1) - 1))
@@ -432,20 +433,10 @@ end
 
 -- Dressing one of the game's cast bars ----------------------------------------------------------------------------
 
-local function Dress(bar)
-	if dressed[bar] or not IsRegion(bar) or not bar.SetStatusBarTexture or not bar.GetRegions then return end
-	local name = Clean(Safe(bar.GetName, bar))
-	local c = { bar = bar, others = {} }
-	c.icon = rawget(bar, "Icon") or (name and _G[name .. "Icon"])
-	c.text = rawget(bar, "Text") or (name and _G[name .. "Text"])
-	if not IsTexture(c.icon) then c.icon = nil end
-	if not IsFontString(c.text) then c.text = nil end
-	hidden = hidden or CreateFrame("Frame")
-	hidden:Hide()
-	c.fill = Safe(bar.GetStatusBarTexture, bar)
-	c.gameWidth = Clean(Safe(bar.GetWidth, bar)) -- (the game's own width, for when none is chosen)
+-- The game's art onto the hidden frame; the fill and the icon stay, the words stay: the name, and any other is a time.
+local function Tuck(c)
+	local bar = c.bar
 	c.away = {} -- (the art put away: counted for /serene debug)
-	-- (the art onto the hidden frame; the fill and the icon stay, the words stay: the name, and any other is a time)
 	for _, region in ipairs({ Safe(bar.GetRegions, bar) }) do
 		if IsTexture(region) then
 			if region ~= c.fill and region ~= c.icon then
@@ -468,6 +459,11 @@ local function Dress(bar)
 	for _, child in ipairs({ Safe(bar.GetChildren, bar) }) do
 		if child ~= selection then pcall(child.SetAlpha, child, 0) end
 	end
+end
+
+-- Serene's own: the glass, the spark, the time, the lag, the ticks and the flash.
+local function MakeParts(c)
+	local bar = c.bar
 	-- the glass
 	c.box = CreateFrame("Frame", nil, bar)
 	c.box:EnableMouse(false)
@@ -496,10 +492,13 @@ local function Dress(bar)
 	c.flash:SetColorTexture(1, 1, 1, 1)
 	c.flash:SetBlendMode("ADD")
 	c.flash:SetAlpha(0)
-	-- the game's fading parts of its fade animations (a short hold before them stays the game's)
+end
+
+-- The game's fading parts of its fade animations (a short hold before them stays the game's).
+local function FindFades(c)
 	c.fades = {}
 	for _, key in ipairs({ "FadeOutAnim", "HoldFadeOutAnim" }) do
-		local group = rawget(bar, key)
+		local group = rawget(c.bar, key)
 		if type(group) == "table" and group.GetAnimations then
 			for _, anim in ipairs({ Safe(group.GetAnimations, group) }) do
 				local to = anim.GetToAlpha and Clean(Safe(anim.GetToAlpha, anim))
@@ -508,8 +507,11 @@ local function Dress(bar)
 			end
 		end
 	end
-	dressed[bar] = c
+end
 
+-- After the game: its paint, its size and look, a cast's end and start.
+local function HookGame(c)
+	local bar = c.bar
 	-- (the game paints it anew for each cast, and on the fill directly too: Serene's colour again, right after)
 	hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b)
 		if holding then return end
@@ -535,18 +537,14 @@ local function Dress(bar)
 		if not holding then pcall(Layout, c) end
 	end
 	-- (the game's own width, kept: given back when no width is chosen)
-	hooksecurefunc(bar, "SetSize", function(_, w)
+	local function Resized(_, w)
 		if holding then return end
 		w = Clean(w)
 		if type(w) == "number" and w > 0 then c.gameWidth = w end
 		Again()
-	end)
-	hooksecurefunc(bar, "SetWidth", function(_, w)
-		if holding then return end
-		w = Clean(w)
-		if type(w) == "number" and w > 0 then c.gameWidth = w end
-		Again()
-	end)
+	end
+	hooksecurefunc(bar, "SetSize", Resized)
+	hooksecurefunc(bar, "SetWidth", Resized)
 	hooksecurefunc(bar, "SetHeight", Again)
 	if bar.SetLook then hooksecurefunc(bar, "SetLook", Again) end
 	for _, region in ipairs({ c.icon or false, c.text or false }) do
@@ -586,13 +584,32 @@ local function Dress(bar)
 			holding = false
 		end)
 	end
-	-- (no shake on an interrupt)
+	-- (no shake on an interrupt: part of Serene's rhythm, so only with castFade, as the fade's own timing)
 	local shake = rawget(bar, "InterruptShakeAnim")
 	if type(shake) == "table" and shake.Play then
 		hooksecurefunc(shake, "Play", function(self)
 			if active and ns.On("castFade") then pcall(self.Stop, self) end
 		end)
 	end
+end
+
+local function Dress(bar)
+	if dressed[bar] or not IsRegion(bar) or not bar.SetStatusBarTexture or not bar.GetRegions then return end
+	local name = Clean(Safe(bar.GetName, bar))
+	local c = { bar = bar, others = {} }
+	c.icon = rawget(bar, "Icon") or (name and _G[name .. "Icon"])
+	c.text = rawget(bar, "Text") or (name and _G[name .. "Text"])
+	if not IsTexture(c.icon) then c.icon = nil end
+	if not IsFontString(c.text) then c.text = nil end
+	hidden = hidden or CreateFrame("Frame")
+	hidden:Hide()
+	c.fill = Safe(bar.GetStatusBarTexture, bar)
+	c.gameWidth = Clean(Safe(bar.GetWidth, bar)) -- (the game's own width, for when none is chosen)
+	Tuck(c)
+	MakeParts(c)
+	FindFades(c)
+	dressed[bar] = c
+	HookGame(c)
 	Retime(c)
 	Paint(c)
 	pcall(Layout, c)
@@ -623,7 +640,7 @@ end
 function ns.LayoutUnitCast(d, narrow, y)
 	local c = d.cast
 	if not onUnits or not c or not d.below then return end
-	local bar, below, e = c.bar, d.below, d.e
+	local bar, below, margin = c.bar, d.below, d.margin
 	local lined = ns.db.unitBorder == "line"
 	local right = d.side == "right"
 	local icon = c.icon and CAST_HEIGHT + 1 or 0
@@ -643,11 +660,11 @@ function ns.LayoutUnitCast(d, narrow, y)
 		end
 		Size(c.icon, CAST_HEIGHT, CAST_HEIGHT)
 		pcall(c.icon.SetTexCoord, c.icon, 0.08, 0.92, 0.08, 0.92)
-		box:SetPoint("TOPLEFT", right and c.icon or bar, "TOPLEFT", -e, e)
-		box:SetPoint("BOTTOMRIGHT", right and bar or c.icon, "BOTTOMRIGHT", e, -e)
+		box:SetPoint("TOPLEFT", right and c.icon or bar, "TOPLEFT", -margin, margin)
+		box:SetPoint("BOTTOMRIGHT", right and bar or c.icon, "BOTTOMRIGHT", margin, -margin)
 	else
-		box:SetPoint("TOPLEFT", bar, "TOPLEFT", -e, e)
-		box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", e, -e)
+		box:SetPoint("TOPLEFT", bar, "TOPLEFT", -margin, margin)
+		box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", margin, -margin)
 	end
 	box.lines:Fit()
 	for _, side in ipairs({ "top", "bottom", "left", "right" }) do box.lines[side]:SetShown(lined) end

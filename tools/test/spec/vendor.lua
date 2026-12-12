@@ -1,18 +1,10 @@
--- Vendor.lua and Merchant.lua: the junk sold and the repair at every merchant, Serene's merchant window, a full
+-- Vendor.lua and Stacks.lua: the junk sold and the repair at every merchant, Serene's merchant window, a full
 -- stack bought with Alt-click.
 
 local ns = wow.load()
-
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[4865] = { name = "Ruined Pelt", quality = 0, stack = 10, sell = 5, classID = 15 }
-wow.items[4757] = { name = "Cracked Egg Shells", quality = 0, stack = 10, sell = 3, classID = 15 }
-wow.items[2934] = { name = "Ruined Leather Scraps", quality = 0, stack = 10, sell = 0, classID = 15 }
-wow.items[5373] = { name = "Lucky Charm", quality = 0, sell = 2, classID = 15 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
+-- (the quest item as a grey that sells: a quest's grey must never go to the merchant)
 wow.items[745] = { name = "Marshal McBride's Documents", quality = 0, sell = 4, classID = 12 }
-wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-wow.items[2512] = { name = "Rough Arrow", quality = 1, stack = 200, sell = 1, classID = 6 }
-wow.items[2488] = { name = "Gladius", quality = 1, sell = 100, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[5578] = { name = "Recipe: Rage Potion", quality = 1, sell = 100, classID = 9 }
 
 -- (the game's guild repair: allowed, no limit; what it repaired leaves nothing to pay)
 local guildBank = false
@@ -46,47 +38,33 @@ local function Sold()
 	return list
 end
 
-local function Said(pattern)
-	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
-	end
-end
-
-test("FindJunk: greys worth something, in bag order, and their worth", function()
-	Junk()
-	Login()
-	local found, worth = ns.MerchantFindJunk()
-	eq(found, { { bag = 0, slot = 1, id = 4865 }, { bag = 0, slot = 3, id = 4757 }, { bag = 1, slot = 2, id = 5373 } })
-	eq(worth, 3 * 5 + 3 + 2)
-end)
-
-test("FindJunk: not a grey that sells for nothing, a quest's grey, a locked one", function()
+test("at a merchant: never a grey that sells for nothing, a quest's grey, a locked one", function()
 	wow.bags[0] = { size = 8, [1] = { id = 2934, count = 2 }, [2] = { id = 745, quest = true },
 		[3] = { id = 4865, locked = true } }
 	Login()
-	local found, worth = ns.MerchantFindJunk()
-	eq(found, {})
-	eq(worth, 0)
+	Visit()
+	eq(Sold(), {})
+	no(said("sold"), "nothing said")
+	clean()
 end)
 
-test("FindJunk: exactly the bags' Junk section (pins count both ways)", function()
+test("at a merchant: exactly the bags' Junk section sold (pins count both ways)", function()
 	Junk()
 	Login()
 	ns.db.bagPins = { [4865] = "Other", [159] = "Junk", [2589] = "Junk" }
-	local found = ns.MerchantFindJunk()
-	local ids = {}
-	for _, item in ipairs(found) do ids[#ids + 1] = item.id end
-	eq(ids, { 2589, 4757, 5373 }, "the pinned grey kept, the cloth pinned to Junk sold")
+	local shown = {}
 	for _, bag in ipairs(ns.Items.Bags()) do
 		for slot = 1, ns.Items.NumSlots(bag) do
 			local e = ns.Items.Slot(bag, slot)
 			if e and not e.noValue and not e.locked and ns.Items.IsJunk(e) and ns.Items.SellPrice(e.link) > 0 then
-				local listed = false
-				for _, item in ipairs(found) do if item.bag == bag and item.slot == slot then listed = true end end
-				ok(listed, "junk at " .. bag .. ":" .. slot .. " is sold")
+				shown[#shown + 1] = bag .. ":" .. slot
 			end
 		end
 	end
+	Visit()
+	eq(Sold(), { "0:2", "0:3", "1:2" }, "the pinned grey kept, the cloth pinned to Junk sold")
+	eq(Sold(), shown, "what the bags show under Junk, and only that")
+	clean()
 end)
 
 test("at a merchant: the junk sold one by one, then a line says for how much", function()
@@ -94,8 +72,8 @@ test("at a merchant: the junk sold one by one, then a line says for how much", f
 	Login()
 	Visit()
 	eq(Sold(), { "0:1", "0:3", "1:2" })
-	ok(Said("sold 5 junk for"), "a line: sold 5 junk")
-	ok(Said("sold 5 junk for 20c"), "worth 20c")
+	ok(said("sold 5 junk for"), "a line: sold 5 junk")
+	ok(said("sold 5 junk for 20c"), "worth 20c")
 	clean()
 end)
 
@@ -105,7 +83,7 @@ test("at a merchant: then everything repaired with your gold", function()
 	Login()
 	Visit()
 	eq(wow.repaired, "gold")
-	ok(Said("repaired for 12s 34c"))
+	ok(said("repaired for 12s 34c"))
 	clean()
 end)
 
@@ -116,7 +94,7 @@ test("at a merchant: the guild's money first, when chosen and allowed", function
 	Visit()
 	wow.advance(2)
 	eq(wow.repaired, "guild")
-	ok(Said("repaired for 12s 34c %(the guild's money%)"))
+	ok(said("repaired for 12s 34c %(the guild's money%)"))
 	clean()
 end)
 
@@ -134,7 +112,7 @@ test("at a merchant: not enough money to repair, said and nothing done", functio
 	Login()
 	Visit()
 	eq(wow.repaired, nil)
-	ok(Said("not enough money to repair"))
+	ok(said("not enough money to repair"))
 	clean()
 end)
 
@@ -355,7 +333,7 @@ test("usable only: what you can't use hidden", function()
 	clean()
 end)
 
--- A full stack (Merchant.lua) ----------------------------------------------------------------------------------------
+-- A full stack (Stacks.lua) ------------------------------------------------------------------------------------------
 
 local function Bought()
 	local list = {}
@@ -378,7 +356,7 @@ test("Alt-click: fewer when you can't pay for a stack, said so", function()
 	Visit()
 	ns.MerchantBuyStack(1)
 	eq(Bought(), { 4 })
-	ok(Said("4 bought %(all you can pay for%)"))
+	ok(said("4 bought %(all you can pay for%)"))
 end)
 
 test("Alt-click: fewer when he has fewer", function()
@@ -387,11 +365,10 @@ test("Alt-click: fewer when he has fewer", function()
 	Visit()
 	ns.MerchantBuyStack(1)
 	eq(Bought(), { 3 })
-	ok(Said("all the merchant has"))
+	ok(said("all the merchant has"))
 end)
 
 test("Alt-click: sold in lots of 5: whole lots only", function()
-	wow.items[1179] = { name = "Ice Cold Milk", quality = 1, stack = 20, sell = 1, classID = 0 }
 	wow.merchant.items = { { id = 1179, price = 100, stack = 5 } }
 	wow.money = 250 -- (100 a lot of 5: 12 milk paid for, two whole lots)
 	Login()
@@ -429,12 +406,12 @@ test("Alt-click: nothing for gear (stacks of one) or with no money", function()
 	ns.MerchantBuyStack(1)
 	ns.MerchantBuyStack(2)
 	eq(Bought(), {})
-	ok(Said("not enough money for one more"))
+	ok(said("not enough money for one more"))
 end)
 
-test("Alt-click: the vendor switch off, nothing bought", function()
+test("Alt-click: the full-stack switch off, nothing bought", function()
 	wow.merchant.items = { { id = 159, price = 25, stack = 1 } }
-	Login({ vendor = false })
+	Login({ buyStacks = false })
 	Visit()
 	ns.MerchantBuyStack(1)
 	eq(Bought(), {})
@@ -565,8 +542,8 @@ test("the quiver filled: the debug line says what it found", function()
 	Login()
 	Visit()
 	ns.VendorDebug()
-	ok(Said("Rough Arrow %(from the slot%)"), "the ammo and where from")
-	ok(Said("would buy 600"), "what it would buy")
+	ok(said("Rough Arrow %(from the slot%)"), "the ammo and where from")
+	ok(said("would buy 600"), "what it would buy")
 	clean()
 end)
 
@@ -591,6 +568,6 @@ test("the quiver filled: fewer when you can't pay for all, said so", function()
 	Visit()
 	FillIt()
 	eq(Bought(), { 200, 200 })
-	ok(Said("400 bought %(all you can pay for%)"))
+	ok(said("400 bought %(all you can pay for%)"))
 	clean()
 end)

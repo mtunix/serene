@@ -1,5 +1,5 @@
 local _, ns = ...
-local Safe, Clean = ns.Safe, ns.Clean
+local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 
 -- Names over heads hidden or shown with one key (` by default; Key Bindings > AddOns > Serene): players', NPCs',
 -- pets', your own, guilds and titles. Hiding remembers how each was set and showing gives exactly that back, also
@@ -11,16 +11,6 @@ local CVARS = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "Uni
 	"UnitNamePlayerPVPTitle", "UnitNameGuildTitle", "UnitNameFriendlyMinionName", "UnitNameEnemyMinionName",
 	"UnitNameInteractiveNPC", "UnitNameHostleNPC", "UnitNameFriendlySpecialNPCName" } -- ("Hostle": the game's spelling)
 local DEFAULT_KEY = "`"
-
-local function GetVar(name)
-	if C_CVar and C_CVar.GetCVar then return Clean(Safe(C_CVar.GetCVar, name)) end
-	return Clean(Safe(GetCVar, name))
-end
-
-local function SetVar(name, value)
-	if C_CVar and C_CVar.SetCVar then return Safe(C_CVar.SetCVar, name, value) end
-	return Safe(SetCVar, name, value)
-end
 
 local function Hidden() return type(ns.db.namesSaved) == "table" end
 

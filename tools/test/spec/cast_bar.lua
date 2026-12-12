@@ -38,12 +38,8 @@ local ns = wow.load({ "Core.lua", "CastBar.lua" })
 local CASTING, CHANNELING, LOCKED, FAILED = { 0.86, 0.7, 0.36 }, { 0.42, 0.68, 0.44 }, { 0.58, 0.58, 0.6 },
 	{ 0.78, 0.33, 0.3 }
 
--- The colour Serene last gave the fill.
-local function Colour()
-	local calls = wow.calls(bar, "SetStatusBarColor")
-	local last = calls[#calls]
-	return last and { last[2], last[3], last[4] }
-end
+-- The fill's colour.
+local function Colour() local r, g, b = bar:GetStatusBarColor() return { r, g, b } end
 
 -- Serene's parts on the bar.
 local function Parts() return ns.CastParts(bar) end
@@ -154,7 +150,7 @@ end)
 test("with castBar off, the game's own bar is left alone", function()
 	Login({ castBar = false })
 	ok(bar.Border:IsVisible(), "its art")
-	eq(#wow.calls(bar, "SetStatusBarColor"), 0, "its colour")
+	eq({ bar:GetStatusBarColor() }, { 1, 1, 1, 1 }, "its colour")
 	clean()
 end)
 

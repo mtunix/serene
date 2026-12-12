@@ -1,7 +1,6 @@
 -- BarPing.lua: a long cooldown (30 s or more, measured from when it is first seen) coming back: one ring of gold
 -- from its button, once. With the button faint, the spell's icon shows with it.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "ActionBars.lua", "BarPing.lua" })
 
 wow.spells[133] = { name = "Fireball", known = true }

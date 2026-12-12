@@ -19,9 +19,10 @@ local FLAT = "Interface\\Buttons\\WHITE8X8"
 local DISC = MEDIA .. "AuraDisc"
 local RING = MEDIA .. "Ring"
 local INK = ns.INK
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local GCD_SPELL = 61304       -- the game's own spell for the global cooldown
 local SOON = 3                -- the last seconds, when the numbers show only then
+local SOON_EDGE = 0.05        -- (the step a hair past SOON: the numbers shown at SOON seconds left already)
 local CHECK_EVERY = 0.1       -- the lines and the last seconds' numbers looked at again
 local LINE_PX = 2             -- the cooldown line and the global cooldown line, in pixels
 local FRAME_IN = 3 / 45       -- Classic: the game's frame covers this much of the icon (its sweep sits 3 in on 45)
@@ -194,16 +195,10 @@ end
 
 -- (the last seconds: a step the game samples on the duration, 1 under SOON seconds left, 0 above)
 local function Curve()
-	if curve ~= nil then return curve or nil end -- (false: tried, and this client can't make one)
-	curve = false
-	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then return nil end
-	local ok, made = pcall(C_CurveUtil.CreateCurve)
-	if not ok or not made then return nil end
-	if Enum.LuaCurveType and Enum.LuaCurveType.Step then pcall(made.SetType, made, Enum.LuaCurveType.Step) end
-	pcall(made.AddPoint, made, 0, 1)
-	pcall(made.AddPoint, made, SOON + 0.05, 0)
-	curve = made
-	return curve
+	if curve == nil then
+		curve = ns.StepCurve and ns.StepCurve({ { 0, 1 }, { SOON + SOON_EDGE, 0 } }) or false
+	end
+	return curve or nil -- (false: tried, and this client can't make one)
 end
 
 local function Soon(button)

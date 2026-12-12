@@ -14,7 +14,7 @@ local Items = ns.Items
 local Container = C_Container or {}
 local Use = Container.UseContainerItem or _G.UseContainerItem
 
-local function G(name) return rawget(_G, name) end
+local G = ns.G
 
 local WAIT = 3      -- seconds for the loot window to open; longer: that one didn't open
 local SETTLE = 5    -- seconds for the bags to show the last one opened (one fewer, unlocked); longer: loot left in it

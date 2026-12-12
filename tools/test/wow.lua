@@ -154,6 +154,7 @@ end }
 -- Frames ---------------------------------------------------------------------------------------------------------------
 
 local frames = {}  -- every widget made, in order
+local ticking = {} -- the frames with an OnUpdate script or hook, in the order they were made (wow.advance)
 local eventFrames = {} -- frame -> { event = true }
 local allEvents = setmetatable({}, { __mode = "k" }) -- frame -> true (RegisterAllEvents)
 wow.frames = frames
@@ -393,14 +394,35 @@ function Widget:SetClampedToScreen(v) S(self).clamped = v end
 function Widget:IsUserPlaced() return false end
 
 -- scripts and events
+-- (a frame joins ticking when it gets an OnUpdate and leaves when it has none: wow.advance runs only those)
+local function Tick(frame)
+	local s = S(frame)
+	local wanted = (s.scripts.OnUpdate or s.hooks.OnUpdate) and true or false
+	local at
+	for index, f in ipairs(ticking) do
+		if f == frame then at = index break end
+	end
+	if wanted and not at then
+		local index = #ticking + 1
+		while index > 1 and S(ticking[index - 1]).serial > s.serial do index = index - 1 end
+		table.insert(ticking, index, frame)
+	elseif at and not wanted then
+		table.remove(ticking, at)
+	end
+end
 -- (a new script drops the hooks on the old one, as in the game)
-function Widget:SetScript(name, fn) S(self).scripts[name] = fn S(self).hooks[name] = nil end
+function Widget:SetScript(name, fn)
+	S(self).scripts[name] = fn
+	S(self).hooks[name] = nil
+	if name == "OnUpdate" then Tick(self) end
+end
 function Widget:GetScript(name) return S(self).scripts[name] end
 function Widget:HasScript(name) return true end
 function Widget:HookScript(name, fn)
 	local hooks = S(self).hooks
 	hooks[name] = hooks[name] or {}
 	table.insert(hooks[name], fn)
+	if name == "OnUpdate" then Tick(self) end
 end
 function Widget:_Fire(name, ...)
 	local s = S(self)
@@ -602,22 +624,51 @@ function Widget:GetStatusBarTexture()
 	s.barTexture = s.barTexture or self:CreateTexture()
 	return s.barTexture
 end
-function Widget:GetStatusBarColor() return 1, 1, 1, 1 end
+-- (the colour tints the fill, as in game: its texture's vertex colour)
+function Widget:SetStatusBarColor(r, g, b, a)
+	local s = S(self)
+	s.barColor = { r, g, b, a or 1 }
+	if s.barTexture then s.barTexture:SetVertexColor(r, g, b, a) end
+end
+function Widget:GetStatusBarColor() local c = S(self).barColor or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end
 function Widget:GetOrientation() return "HORIZONTAL" end
-function Widget:GetReverseFill() return false end
+function Widget:SetReverseFill(reverse) S(self).reverse = reverse and true or false end
+function Widget:GetReverseFill() return S(self).reverse or false end
 function Widget:GetThumbTexture() return S(self).thumb end
 function Widget:SetThumbTexture(t) S(self).thumb = type(t) == "table" and t or self:CreateTexture() end
 function Widget:SetCooldown(start, duration) S(self).cooldown = { start, duration } end
+-- (a duration object handed to a cooldown or to a status bar's timer: kept as given, for a test to look at, and
+-- the call remembered as an unknown verb's is: wow.calls)
+local function remember(widget, ...)
+	local calls = rawget(widget, "_calls")
+	if calls then calls[#calls + 1] = { ... } end
+end
+function Widget:SetCooldownFromDurationObject(duration, ...)
+	S(self).durationObject = duration
+	remember(self, "SetCooldownFromDurationObject", duration, ...)
+end
+function Widget:SetTimerDuration(duration, interpolation, direction)
+	S(self).timer = { duration, interpolation, direction }
+	remember(self, "SetTimerDuration", duration, interpolation, direction)
+end
 -- (in milliseconds, as the game gives them)
 function Widget:GetCooldownTimes() local c = S(self).cooldown if c then return c[1] * 1000, c[2] * 1000 end return 0, 0 end
 function Widget:GetCooldownDuration() local c = S(self).cooldown return c and c[2] * 1000 or 0 end
 function Widget:Clear() S(self).cooldown = nil end
-function Widget:GetDrawSwipe() return true end
-function Widget:GetDrawEdge() return false end
-function Widget:GetDrawBling() return true end
+-- (a cooldown frame's look: what it was last given, the game's defaults before that)
+function Widget:SetDrawSwipe(v) S(self).drawSwipe = v and true or false end
+function Widget:GetDrawSwipe() return S(self).drawSwipe ~= false end
+function Widget:SetDrawEdge(v) S(self).drawEdge = v and true or false end
+function Widget:GetDrawEdge() return S(self).drawEdge or false end
+function Widget:SetDrawBling(v) S(self).drawBling = v and true or false end
+function Widget:GetDrawBling() return S(self).drawBling ~= false end
+function Widget:SetSwipeTexture(texture) S(self).swipeTexture = texture end
+function Widget:SetSwipeColor(r, g, b, a) S(self).swipeColor = { r, g, b, a or 1 } end
+function Widget:SetUseCircularEdge(v) S(self).circular = v and true or false end
 function Widget:GetReverse() return false end
 function Widget:IsPaused() return false end
-function Widget:GetHideCountdownNumbers() return false end
+function Widget:SetHideCountdownNumbers(v) S(self).hideNumbers = v and true or false end
+function Widget:GetHideCountdownNumbers() return S(self).hideNumbers or false end
 function Widget:GetCountdownFontString() return self:GetFontString() end
 
 -- tooltips (GameTooltip and those made from GameTooltipTemplate)
@@ -625,7 +676,11 @@ function Widget:SetOwner(owner, anchor)
 	if S(self).lines then self:ClearLines() end
 	S(self).owner, S(self).anchor, S(self).lines = owner, anchor, {}
 end
-function Widget:GetProcessingTooltipInfo() local d = S(self).data if d then return { tooltipData = d } end end
+function Widget:GetProcessingTooltipInfo()
+	local s = S(self)
+	if s.processing then return s.processing end
+	if s.data then return { tooltipData = s.data } end
+end
 function Widget:GetOwner() return S(self).owner end
 function Widget:IsOwned(owner) return S(self).owner == owner end
 function Widget:GetAnchorType() return S(self).anchor or "ANCHOR_NONE" end
@@ -664,6 +719,38 @@ function Widget:ClearLines()
 		if left then left:SetText(nil) left:Hide() right:SetText(nil) right:Hide() end
 	end
 	s.lines = {}
+end
+-- An item's tooltip as the game writes it: its lines (the item's wow.tooltipData, else its name alone, as for an item
+-- not loaded yet), its data, the TooltipDataProcessor's post-calls for items (each run as the game's, an error kept),
+-- then shown. SetItemByID, SetHyperlink (an item's link) and SetBagItem (what wow.bags holds there) write one.
+local function writeItem(tooltip, id, getter, args)
+	local item = id and wow.items[id]
+	if not item then return end
+	local known = wow.tooltipData["item:" .. id]
+	local lines = known and known.lines or { { leftText = item.name } }
+	tooltip:ClearLines()
+	for _, line in ipairs(lines) do tooltip:AddLine(line.leftText or "", 1, 1, 1) end
+	local info = { type = Enum.TooltipDataType.Item, id = id, hyperlink = wow.link(id), lines = lines }
+	local s = S(tooltip)
+	s.data, s.item = info, { name = item.name, link = wow.link(id), id = id }
+	s.processing = { getterName = getter, getterArgs = args, tooltipData = info }
+	for _, call in ipairs(wow.tooltipPostCalls or {}) do
+		if call[1] == "ALL" or call[1] == Enum.TooltipDataType.Item then
+			wow.call("tooltip post-call", call[2], tooltip, info)
+		end
+	end
+	s.processing = nil
+	tooltip:Show()
+end
+function Widget:SetItemByID(id) writeItem(self, id, "GetItemByID", { id }) end
+function Widget:SetHyperlink(link)
+	local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+	if id then writeItem(self, id, "GetHyperlink", { link }) end
+end
+function Widget:SetBagItem(bag, slot)
+	local b = wow.bags[bag]
+	local entry = b and slot <= (b.size or 0) and b[slot]
+	if entry then writeItem(self, entry.id, "GetBagItem", { bag, slot }) end
 end
 function Widget:GetTooltipData() return S(self).data end
 function Widget:GetPrimaryTooltipData() return S(self).data end
@@ -766,7 +853,8 @@ function wow.fire(event, ...)
 end
 
 local timers = {}
--- Move time on: timers due run, then every visible frame's OnUpdate (in steps of at most `step` seconds).
+-- Move time on: timers due run, then every visible frame's OnUpdate, in the order the frames were made (in steps of
+-- at most `step` seconds).
 function wow.advance(seconds, step)
 	step = step or 0.1
 	local left = seconds
@@ -793,9 +881,16 @@ function wow.advance(seconds, step)
 			wow.call("timer", t.fn, t.handle)
 		end
 		for index = #timers, 1, -1 do if timers[index].cancelled then table.remove(timers, index) end end
-		for _, f in ipairs(frames) do
-			local s = S(f)
-			if (s.scripts.OnUpdate or s.hooks.OnUpdate) and f:IsVisible() then f:_Fire("OnUpdate", dt) end
+		-- (an OnUpdate may give another frame one, or take its own away: each time the next frame made after the
+		-- last one run, so a frame given one further on runs in this step too, as it would in the list of all frames)
+		local index, last = 1, 0
+		while true do
+			while index > 1 and S(ticking[index - 1]).serial > last do index = index - 1 end
+			while ticking[index] and S(ticking[index]).serial <= last do index = index + 1 end
+			local f = ticking[index]
+			if not f then break end
+			last = S(f).serial
+			if f:IsVisible() then f:_Fire("OnUpdate", dt) end
 		end
 	until left <= 1e-9
 end
@@ -1004,7 +1099,12 @@ function IsInGroup() return false end
 function IsInRaid() return false end
 function IsInInstance() return false, "none" end
 function IsInGuild() return wow.guild ~= nil end
-function GetGuildInfo(unit) if unit == "player" and wow.guild then return wow.guild, "Member", 1 end end
+-- (yours from wow.guild; another player's from their unit's guild and guildRank)
+function GetGuildInfo(unit)
+	if unit == "player" then if wow.guild then return wow.guild, "Member", 1 end return end
+	local u = U(unit)
+	if u and u.guild then return u.guild, u.guildRank or "Member", 1 end
+end
 function GetNumGroupMembers() return 0 end
 function GetNumGuildMembers() return 0, 0 end
 function GetRealmName() return wow.player.realm end
@@ -1054,13 +1154,64 @@ function IsAutoRepeatAction() return false end
 function GetActionCount(slot) local a = wow.actions and wow.actions[slot] return a and a.count or 0 end
 function GetMacroSpell() end
 function GetMacroItem() end
-function GetMacroIndexByName(name) return wow.macros and wow.macros[name] and 1 or 0 end
-function GetMacroInfo() end
-function CreateMacro(name) wow.macros = wow.macros or {} wow.macros[name] = true return 1 end
-function EditMacro() end
-function PickupMacro() end
-function PickupAction() end
-function PlaceAction() end
+
+-- The bars' actions (wow.actions[slot] = { kind, id, subType, text, icon, count }), the macros (wow.macroList[index] =
+-- name) and the cursor. What is on the cursor is wow.cursor: { kind, id } and what else the game keeps of it (an
+-- action's subType and text; a bag item's bag, slot and count), read by GetCursorInfo.
+-- Picking up or placing an action fires ACTIONBAR_SLOT_CHANGED, like the game: after the code that did it has run (the
+-- game's events come between frames, never in the middle of a script).
+wow.actions = {}
+wow.macroList = {}
+function wow.put(slot, kind, id, text) wow.actions[slot] = { kind = kind, id = id, text = text } end
+local function Changed(slot) C_Timer.After(0, function() wow.fire("ACTIONBAR_SLOT_CHANGED", slot) end) end
+function PickupAction(slot)
+	local had = wow.actions[slot]
+	wow.actions[slot] = nil
+	wow.cursor = had and { had.kind, had.id, subType = had.subType, text = had.text } or nil
+	Changed(slot)
+end
+function PlaceAction(slot)
+	local held = wow.cursor
+	if not held then return end
+	local old = wow.actions[slot]
+	wow.actions[slot] = { kind = held[1], id = held[2], subType = held.subType, text = held.text }
+	wow.cursor = old and { old.kind, old.id, subType = old.subType, text = old.text } or nil
+	Changed(slot)
+end
+function GetMacroIndexByName(name)
+	for index, macro in pairs(wow.macroList) do if macro == name then return index end end
+	return 0
+end
+-- (a macro's icon and body by its index: wow.macroBodies[index] = { icon, body }. Making or changing one is
+-- protected: in a fight the game refuses it, kept in wow.blocked)
+wow.macroBodies = {}
+wow.blocked = {}
+function GetMacroInfo(macro)
+	local index = type(macro) == "number" and macro or GetMacroIndexByName(macro)
+	local name = wow.macroList[index]
+	if not name then return nil end
+	local m = wow.macroBodies[index] or {}
+	return name, m.icon or 134400, m.body or ""
+end
+function CreateMacro(name, icon, body)
+	if InCombatLockdown() then table.insert(wow.blocked, "CreateMacro") return nil end
+	table.insert(wow.macroList, name)
+	wow.macroBodies[#wow.macroList] = { icon = icon, body = body }
+	return #wow.macroList
+end
+function EditMacro(index, name, icon, body)
+	if InCombatLockdown() then table.insert(wow.blocked, "EditMacro") return nil end
+	if type(index) ~= "number" or not wow.macroList[index] then return nil end
+	wow.macroList[index] = name or wow.macroList[index]
+	wow.macroBodies[index] = { icon = icon, body = body }
+	-- (the game tells of it, as it does of every change to the macros)
+	C_Timer.After(0, function() wow.fire("UPDATE_MACROS") end)
+	return index
+end
+function PickupMacro(index)
+	local name = wow.macroList[index]
+	if name then wow.cursor = { "macro", index, text = name } end
+end
 -- (not "wow.cursor and unpack(...)": an and keeps only the first of unpack's values)
 function GetCursorInfo() if wow.cursor then return unpack(wow.cursor) end end
 function ClearCursor() wow.cursor = nil end
@@ -1125,14 +1276,21 @@ C_Item = {
 	GetItemMaxStackSizeByID = function(id) local i = wow.items[idOf(id)] return i and (i.stack or 1) end,
 	GetItemFamily = function(id) local i = wow.items[idOf(id)] return i and (i.family or 0) end, -- (the bags it goes in: 1 a quiver...)
 	GetItemIconByID = function(id) local i = wow.items[idOf(id)] return i and (i.icon or 134400) end,
-	GetItemSpell = function() end,
+	-- (the spell an item casts when used: its spell field, a spell id in wow.spells)
+	GetItemSpell = function(item)
+		local i = wow.items[idOf(item) or 0]
+		local spell = i and i.spell and wow.spells[i.spell]
+		if spell then return spell.name, i.spell end
+	end,
 	IsItemDataCachedByID = function() return true end,
 	RequestLoadItemDataByID = function() end,
 	DoesItemExistByID = function(id) return wow.items[idOf(id)] ~= nil end,
-	IsUsableItem = function() return true, false end,
+	IsUsableItem = function(item) local i = wow.items[idOf(item) or 0] return not (i and i.usable == false), false end,
 	GetItemCooldown = function() return 0, 0, 1 end,
 	IsEquippableItem = function(id) local i = wow.items[idOf(id)] return i and (i.equipLoc or "") ~= "" end,
+	PickupItem = function(id) wow.cursor = { "item", id } end,
 }
+PickupItem = C_Item.PickupItem
 
 local function bagSlot(bag, slot)
 	local b = wow.bags[bag]
@@ -1469,12 +1627,25 @@ C_Spell = {
 	IsAutoRepeatSpell = function() return false end,
 	GetSpellDescription = function() return "" end,
 	IsConsumableSpell = function() return false end,
-	PickupSpell = function(id) wow.cursor = { "spell", id } end,
+	-- (only a spell you know)
+	PickupSpell = function(id) if IsSpellKnown(id) then wow.cursor = { "spell", id } end end,
 }
-C_SpellBook = { GetNumSpellBookSkillLines = function() return 0 end, IsSpellKnown = function(id) return IsSpellKnown(id) end,
-	GetSpellBookItemInfo = function() end, HasPetSpells = function() return nil end,
-	GetSpellBookSkillLineInfo = function() end, IsSpellBookItemLowRank = function() return false end,
-	PickupSpellBookItem = function() end }
+PickupSpell = C_Spell.PickupSpell
+
+-- The spellbook: one skill line holding wow.book's slots (wow.book[slot] = { id, name, lowRank, passive }).
+wow.book = {}
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, IsSpellKnown = function(id) return IsSpellKnown(id) end,
+	HasPetSpells = function() return nil end,
+	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #wow.book } end,
+	GetSpellBookItemInfo = function(slot)
+		local s = wow.book[slot]
+		if s then return { actionID = s.id, spellID = s.id, name = s.name, isPassive = s.passive or false, itemType = 1 } end
+	end,
+	IsSpellBookItemLowRank = function(slot) local s = wow.book[slot] return s and s.lowRank or false end,
+	PickupSpellBookItem = function(slot)
+		local s = wow.book[slot]
+		if s then wow.cursor = { "spell", s.id } end
+	end }
 
 -- Auras (wow.units.player.buffs = { { name, icon, spellId, duration, expirationTime, count, dispelName, auraInstanceID } })
 local function auraData(unit, index, filter)
@@ -1557,9 +1728,12 @@ Enum = {
 	UnitAuraSortRule = { Default = 0, BigDefensive = 1, Expiration = 2, Name = 3 },
 	UnitAuraSortDirection = { Normal = 0, Reverse = 1 },
 	AuraButtonDispelTypeTextureStyle = { None = 0, Color = 1 },
+	-- (an aura container's ring coloured by the debuff's kind: the asset kept, its colour the game's)
+	CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 0 },
 	SpellBookSpellBank = { Player = 0, Pet = 1 },
 	SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
 	LuaCurveType = { Linear = 0, Step = 1 },
+	StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
 }
 
 -- Colours, fonts, misc globals -----------------------------------------------------------------------------------------
@@ -1594,10 +1768,51 @@ MAX_BATTLEFIELD_QUEUES = 3
 
 -- (objects whose every method is a quiet no-op, through the widgets' verbs)
 function CreateUnitHealPredictionCalculator() return setmetatable({}, WidgetMeta) end
+-- (a curve as the game samples it: a step holds each point's value until the next, linear runs between them)
+local Curve = {}
+Curve.__index = Curve
+function Curve:SetType(kind) self._s.kind = kind end
+function Curve:AddPoint(x, y)
+	table.insert(self._s.points, { x, y })
+	table.sort(self._s.points, function(a, b) return a[1] < b[1] end)
+end
+function Curve:ClearPoints() self._s.points = {} end
+function Curve:Evaluate(x)
+	local points = self._s.points
+	if #points == 0 then return 0 end
+	if x <= points[1][1] then return points[1][2] end
+	for index = 2, #points do
+		local a, b = points[index - 1], points[index]
+		if x < b[1] then
+			if self._s.kind == Enum.LuaCurveType.Step then return a[2] end
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+		end
+	end
+	return points[#points][2]
+end
 C_CurveUtil = {
-	CreateCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
+	CreateCurve = function() return setmetatable({ _s = { points = {}, kind = Enum.LuaCurveType.Linear } }, Curve) end,
 	CreateColorCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
 }
+-- The game's duration object for a time running from now (a cooldown, a totem, an aura): its time left read live as
+-- wow.now moves, and sampled through a curve as the game does. wow.duration(seconds, secret): with secret, as a fight
+-- hands one over, every answer secret but HasSecretValues. A spec hands these out from the calls it stubs
+-- (C_ActionBar.GetActionCooldownDuration...); wow.secretFight hides those it wraps.
+function wow.duration(seconds, secret)
+	local ends = wow.now + (seconds or 0)
+	local function Out(value) if secret then return wow.secret(value) end return value end
+	local function Left() return math.max(0, ends - wow.now) end
+	return {
+		HasSecretValues = function() return secret or false end,
+		IsZero = function() return Out(Left() <= 0) end,
+		GetRemainingDuration = function() return Out(Left()) end,
+		GetTotalDuration = function() return Out(seconds or 0) end,
+		GetEndTime = function() return Out(ends) end,
+		EvaluateRemainingDuration = function(_, curve) return Out(curve:Evaluate(Left())) end,
+		_left = Left, -- (for the stub: the same time, hidden)
+	}
+end
+
 AnchorUtil = { CreateGridLayout = function() return {} end, GridLayout = function() end, CreateAnchor = function(...) return { ... } end,
 	-- (the aura containers' flow layout: which way it grows, along which axis)
 	FlowDirection = { Left = "Left", Right = "Right", Up = "Up", Down = "Down" },
@@ -1618,7 +1833,12 @@ C_ChatInfo = { GetChannelShortcut = function() end, IsChannelRegional = function
 C_FriendList = { GetNumFriends = function() return 0 end, GetFriendInfoByIndex = function() end, GetFriendInfo = function() end, IsFriend = function() return false end }
 C_GuildInfo = { GuildRoster = function() end }
 GuildRoster = function() end
-C_NamePlate = { GetNamePlates = function() return {} end, GetNamePlateForUnit = function() end }
+-- (the nameplates up: wow.nameplates, each a frame of a test's with its namePlateUnitToken)
+wow.nameplates = {}
+C_NamePlate = { GetNamePlates = function() return { unpack(wow.nameplates) } end,
+	GetNamePlateForUnit = function(unit)
+		for _, plate in ipairs(wow.nameplates) do if plate.namePlateUnitToken == unit then return plate end end
+	end }
 C_Texture = { GetAtlasInfo = function(atlas) return { width = 16, height = 16, file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function() return false end }
 C_Bank = { FetchPurchasedBankTabIDs = function() return {} end, FetchPurchasedBankTabData = function() return {} end,
@@ -1760,7 +1980,6 @@ for index = 1, NUM_CHAT_WINDOWS do
 end
 DEFAULT_CHAT_FRAME = ChatFrame1
 SELECTED_CHAT_FRAME = ChatFrame1
-function ChatFrame1:_FireMessage(event, ...) end
 
 Minimap = CreateFrame("Minimap", "Minimap", UIParent)
 Minimap:SetSize(140, 140)
@@ -1825,7 +2044,8 @@ end
 --   * the player's auras: GetAuraDataByIndex / GetUnitAuras / GetAuraSlots give nothing,
 --     GetAuraDataByAuraInstanceID errors, UNIT_AURA's updateInfo fields are secret;
 --   * other units' auras: every field secret;
---   * other units' health and power, cast info, cooldowns, usability and range: secret.
+--   * other units' health and power, cast info, cooldowns, usability and range: secret (C_ActionBar's cooldown
+--     keeps isActive and isOnGCD; a duration object from wow.duration comes back hidden).
 -- wow.secretFight(false) ends it (PLAYER_REGEN_ENABLED) and puts the plain calls back.
 -- (An approximation: where the real client is unknown, it errs on the side of more secrets.)
 
@@ -1887,6 +2107,28 @@ function wow.secretFight(on)
 		end
 		local cooldown = C_Spell.GetSpellCooldown
 		swap(C_Spell, "GetSpellCooldown", function(...) return secretFields(cooldown(...), { isEnabled = true }) end)
+		-- (the duration objects a spec hands out: the same time, hidden)
+		local function hidden(fn)
+			return function(...)
+				local d = fn(...)
+				if type(d) == "table" and d._left then return wow.duration(d._left(), true) end
+				return d
+			end
+		end
+		if C_Spell.GetSpellCooldownDuration then swap(C_Spell, "GetSpellCooldownDuration", hidden(C_Spell.GetSpellCooldownDuration)) end
+		-- (the newer action calls, where a spec made them: the numbers secret, isActive and isOnGCD not)
+		local CAB = C_ActionBar
+		if CAB then
+			if CAB.GetActionCooldown then
+				local fn = CAB.GetActionCooldown
+				swap(CAB, "GetActionCooldown", function(...) return secretFields(fn(...), { isActive = true, isOnGCD = true }) end)
+			end
+			if CAB.GetActionCooldownDuration then swap(CAB, "GetActionCooldownDuration", hidden(CAB.GetActionCooldownDuration)) end
+			for _, name in ipairs({ "IsUsableAction", "IsActionInRange", "GetActionLossOfControlCooldownInfo" }) do
+				local fn = CAB[name]
+				if fn then swap(CAB, name, function(...) return secretAll(fn(...)) end) end
+			end
+		end
 		local usable, range = C_Spell.IsSpellUsable, C_Spell.IsSpellInRange
 		swap(C_Spell, "IsSpellUsable", function(...) return secretAll(usable(...)) end)
 		swap(C_Spell, "IsSpellInRange", function(...) return secretAll(range(...)) end)
@@ -1948,7 +2190,10 @@ end
 function wow.redLines()
 	local found = {}
 	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find("|cffff6060", 1, true) then found[#found + 1] = line end
+		-- (a secret line can't be read: the addon printed nothing red through it)
+		if type(line) == "string" and not wow.isSecret(line) and line:find("|cffff6060", 1, true) then
+			found[#found + 1] = line
+		end
 	end
 	return found
 end

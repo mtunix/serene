@@ -10,14 +10,17 @@ local Safe, Clean = ns.Safe, ns.Clean
 local SHOW = 5                          -- seconds the bar stays after experience is gained
 local GOLD_IN, HOLD, SWEEP = 0.9, 0.6, 1.2 -- seconds: the gold running in, staying, the bar's colour sweeping over it
 local GLOW_OUT = 1.1                    -- seconds: the tip's glow (and any gold still showing) fading once the bar is there
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local CONTAINERS = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
 	"StatusTrackingBarManager", "MainMenuExpBar" }
 
 local lastXP, lastMax, lastLevel
 local gainedAt = -math.huge
--- { from, gfrom, gain, to, start, levelled, mode, last, moved, now, gold, fading, done } (experience points, as the
--- game's bar counts them)
+-- The gain being shown, in experience points as the game's bar counts them: from (where the bar's own colour sweeps
+-- in from), goldFrom (where the gold runs in from: the end of the last gain's gold, while that one still moves), gain
+-- (where this gain starts: the part the glow lights), to; start (its time), levelled; mode ("cover" or "follow"), last
+-- and moved (the game's bar, as last seen moving, and when); barEnd and goldEnd (where the bar's colour and the gold
+-- have got to); fading (when the glow began fading), done.
 local anim
 local bar, overlay
 local lastMode -- (/serene debug: how the last gain was shown)
@@ -121,30 +124,30 @@ local function Dress(target)
 	return game
 end
 
--- Where everything stands: the bar's colour up to `purple`, gold from there to `gold`, the glow lighting what was just
--- gained (from `gained` to the gold's edge), brightest at the tip (`glow`: 1, down to 0 as they fade away).
-local function Place(purple, gold, glow, gained)
+-- Where everything stands: the bar's colour up to `barEnd`, gold from there to `goldEnd`, the glow lighting what was
+-- just gained (from `gained` to the gold's edge), brightest at the tip (`glow`: 1, down to 0 as they fade away).
+local function Place(barEnd, goldEnd, glow, gained)
 	local o = overlay
 	if o.fill:IsShown() then
-		o.fill:SetWidth(math.max(0.01, purple))
-		o.fill:SetAlpha(purple >= 0.5 and 1 or 0)
+		o.fill:SetWidth(math.max(0.01, barEnd))
+		o.fill:SetAlpha(barEnd >= 0.5 and 1 or 0)
 	end
-	local span = gold - purple
+	local span = goldEnd - barEnd
 	o.gold:SetShown(span >= 0.5 and glow > 0)
 	o.gold:ClearAllPoints()
-	o.gold:SetPoint("TOPLEFT", o, "TOPLEFT", purple, 0)
-	o.gold:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", purple, 0)
+	o.gold:SetPoint("TOPLEFT", o, "TOPLEFT", barEnd, 0)
+	o.gold:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", barEnd, 0)
 	o.gold:SetWidth(math.max(0.5, span))
-	local length = gold - math.max(0, math.min(gained, gold))
+	local length = goldEnd - math.max(0, math.min(gained, goldEnd))
 	o.glow:SetShown(length >= 1 and glow > 0)
 	o.glow:ClearAllPoints()
-	o.glow:SetPoint("TOPRIGHT", o, "TOPLEFT", gold, 0)
-	o.glow:SetPoint("BOTTOMRIGHT", o, "BOTTOMLEFT", gold, 0)
+	o.glow:SetPoint("TOPRIGHT", o, "TOPLEFT", goldEnd, 0)
+	o.glow:SetPoint("BOTTOMRIGHT", o, "BOTTOMLEFT", goldEnd, 0)
 	o.glow:SetWidth(math.max(1, length))
-	o.tip:SetShown(gold >= 1 and glow > 0)
+	o.tip:SetShown(goldEnd >= 1 and glow > 0)
 	o.tip:ClearAllPoints()
-	o.tip:SetPoint("TOPRIGHT", o, "TOPLEFT", gold, 0)
-	o.tip:SetPoint("BOTTOMRIGHT", o, "BOTTOMLEFT", gold, 0)
+	o.tip:SetPoint("TOPRIGHT", o, "TOPLEFT", goldEnd, 0)
+	o.tip:SetPoint("BOTTOMRIGHT", o, "BOTTOMLEFT", goldEnd, 0)
 end
 
 -- How lit the gold and the tip are, wherever they stand (set every frame, even one the bar's numbers can't be read).
@@ -164,38 +167,40 @@ local function Light(glow)
 	end
 end
 
+-- The first look, after the game has dealt with the same news: already at the end? Serene's copy stands in ("cover");
+-- else the game is moving its bar itself ("follow").
+local function Decide(target, now)
+	local v = Value(target)
+	anim.mode = "follow"
+	if type(v) == "number" and v >= anim.to - 0.5 then
+		local game = Dress(target)
+		if game then
+			anim.mode = "cover"
+			if hidden ~= game then
+				Reveal()
+				if pcall(game.SetAlpha, game, 0) then hidden = game end
+			end
+			overlay.fill:Show()
+		end
+	elseif type(v) == "number" then
+		anim.from = math.min(v, anim.to)
+	end
+	lastMode = anim.mode
+	anim.last, anim.moved = v, now
+end
+
 local function Paint()
 	if not anim or not overlay then return end
 	local target = overlay:GetParent()
 	local now = GetTime()
 	local since = now - anim.start
-	-- (the first look, after the game has dealt with the same news: already at the end? Serene's copy stands in;
-	-- else the game is moving its bar itself)
-	if not anim.mode then
-		local v = Value(target)
-		anim.mode = "follow"
-		if type(v) == "number" and v >= anim.to - 0.5 then
-			local game = Dress(target)
-			if game then
-				anim.mode = "cover"
-				if hidden ~= game then
-					Reveal()
-					if pcall(game.SetAlpha, game, 0) then hidden = game end
-				end
-				overlay.fill:Show()
-			end
-		elseif type(v) == "number" then
-			anim.from = math.min(v, anim.to)
-		end
-		lastMode = anim.mode
-		anim.last, anim.moved = v, now
-	end
-	local gold = anim.gfrom + (anim.to - anim.gfrom) * ease(math.min(1, since / GOLD_IN))
-	local purple
+	if not anim.mode then Decide(target, now) end
+	local goldEnd = anim.goldFrom + (anim.to - anim.goldFrom) * ease(math.min(1, since / GOLD_IN))
+	local barEnd
 	if anim.mode == "cover" then
 		local sweep = math.max(0, since - GOLD_IN - HOLD)
 		local p = math.min(1, sweep / SWEEP)
-		purple = anim.from + (anim.to - anim.from) * ease(p)
+		barEnd = anim.from + (anim.to - anim.from) * ease(p)
 		if p >= 1 and not anim.fading then
 			anim.fading = now
 			if hidden then
@@ -204,10 +209,10 @@ local function Paint()
 			end
 		end
 	else
-		purple = Value(target) or anim.from
-		if purple ~= anim.last then anim.last, anim.moved = purple, now end
+		barEnd = Value(target) or anim.from
+		if barEnd ~= anim.last then anim.last, anim.moved = barEnd, now end
 		-- (the game's bar there and still for a moment, or five seconds at most: the glow fades)
-		if not anim.fading and ((now - anim.moved > 0.2 and purple >= anim.to - 0.5 and since > GOLD_IN) or since > 5) then
+		if not anim.fading and ((now - anim.moved > 0.2 and barEnd >= anim.to - 0.5 and since > GOLD_IN) or since > 5) then
 			anim.fading = now
 		end
 	end
@@ -219,15 +224,15 @@ local function Paint()
 		glow = (1 - t) ^ 2
 		if t >= 1 then anim.done = now end
 	end
-	anim.now, anim.gold = purple, gold
-	local px, gx = X(target, purple), X(target, gold)
+	anim.barEnd, anim.goldEnd = barEnd, goldEnd
+	local bx, gx = X(target, barEnd), X(target, goldEnd)
 	local nx = X(target, anim.gain)
-	if px and gx then Place(px, math.max(px, gx), glow, nx or px) end
+	if bx and gx then Place(bx, math.max(bx, gx), glow, nx or bx) end
 	Light(glow)
 	if anim.fading then
 		lastFade = lastFade or { frames = 0, placed = 0 }
 		lastFade.frames = lastFade.frames + 1
-		lastFade.placed = lastFade.placed + ((px and gx) and 1 or 0)
+		lastFade.placed = lastFade.placed + ((bx and gx) and 1 or 0)
 		lastFade.seconds = now - anim.fading
 	end
 	if anim.done then
@@ -303,16 +308,17 @@ local function OnXP()
 		if (levelled or xp > lastXP) and ns.On("xpGain") then
 			local now = GetTime()
 			gainedAt = now
-			local from, gfrom = lastXP, lastXP
+			local from, goldFrom = lastXP, lastXP
 			if levelled then
-				from, gfrom = 0, 0
-			elseif anim and type(anim.now) == "number" and anim.now <= xp then
+				from, goldFrom = 0, 0
+			elseif anim and type(anim.barEnd) == "number" and anim.barEnd <= xp then
 				-- (still moving: on from where the fills have got to)
-				from = anim.now
-				gfrom = type(anim.gold) == "number" and math.max(from, math.min(anim.gold, xp)) or from
+				from = anim.barEnd
+				goldFrom = type(anim.goldEnd) == "number" and math.max(from, math.min(anim.goldEnd, xp)) or from
 			end
 			-- (`gain`: where this gain starts, the part the glow lights)
-			anim = { from = from, gfrom = gfrom, gain = levelled and 0 or lastXP, to = xp, start = now, levelled = levelled }
+			anim = { from = from, goldFrom = goldFrom, gain = levelled and 0 or lastXP, to = xp, start = now,
+				levelled = levelled }
 			lastFade = nil
 			-- (its first look on this frame's update, after the game has dealt with the same news)
 			Start()

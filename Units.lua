@@ -37,13 +37,14 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   /serene elite on|off       the game's dragon around an elite's or a rare's portrait
 --   /serene border line|none   line: the card in a hairline of the game's gold (one pixel, soft), the portrait in a
 --                hairline rim, the bars (flat) coming out of it; none: the glass capsule alone
+--   (Serene's page) partyText: a party card's number, "percent", "lost" or "none"; partyWidth: its bars' length
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local RING_EXTRA = 6  -- the hairline look: the portrait this much taller than the box (the box's corners behind it)
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local INK = ns.INK
 local SOFT = ns.SOFT_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SILVER = { 0.78, 0.8, 0.84 }
 local GLASS_ALPHA = 0.6
 local PAD = 2         -- the glass beyond the card's parts
@@ -111,7 +112,22 @@ local TARGETED = { 1, 0.86, 0.5, 0.95 } -- the edge of the card you target
 local THREAT = { 0.85, 0.36, 0.3, 0.9 } -- the edge of one a mob is after
 local BAR_TEXTS = { "TextString", "LeftText", "RightText", "CenterText" } -- (the game's numbers: Serene's one instead)
 
-local dressed = {}   -- unit frame -> { health, power, glass, mark, art = {}, name }
+-- unit frame -> its card, `d` throughout:
+--   the game's parts: frame, name (the frame's), health, power, portrait (and every one found, portraits), nameText,
+--     levelText; a party card's leaders, role and absent;
+--   the game's art: put away (art, badges), its crest moved (emblems, emblemOf, emblemSkip, prestigeBadge,
+--     prestigePortrait, lookFor), its dragon fitted (dragon, dragonAt, dragonSize, portraitAt, portraitSize);
+--   Serene's own: glass (its slab and cap), box (its ground and lines), stubs, ring, ringFrame, mask, holes, mark, a
+--     party card's words and number; overheal (UnitHeals.lua) and cast (CastBar.lua);
+--   what it is: compact (a target's target), party, side (the portrait's: "left" or "right"), reversed;
+--   taken once: measured, barGap, healthAt;
+--   the last layout, which the rows under the card (the target's target, the cast bar: CastBar.lua) are placed from:
+--     below (its lowest bar), size (the portrait's), margin (the glass beyond the bars), top (the name row over the
+--     bars), floor (its lowest edge under the bars), spine (from the bars' end to the portrait's middle);
+--   flags: dirty (to be laid out again), pending (a layout waiting for the next frame), later (once the fight is
+--     over), edgeColor (a party card's edge);
+--   d:Segments(), UnitHeals.lua's.
+local dressed = {}
 local away = {}      -- region -> true while put away
 local holding = false -- (Serene's own calls, not heard by its hooks)
 local hooked = {}     -- region -> true once hooked (hooks can't be taken off: never twice)
@@ -194,13 +210,17 @@ end
 
 -- Putting away, kept away ------------------------------------------------------------------------------------------
 -- The game shows its art again (a vehicle, an elite, a flash in a fight): it goes again at once.
+-- (Hold, PutAway, HookFill, Paint, HookBar and Movable have twins in Party.lua, kept apart: each reads its own
+-- file's holding, hooked and active)
 
+-- (twin: Party.lua's Hold)
 local function Hold(region)
 	holding = true
 	pcall(region.SetAlpha, region, 0)
 	holding = false
 end
 
+-- (twin: Party.lua's PutAway)
 local function PutAway(region)
 	if not IsRegion(region) then return end
 	away[region] = true
@@ -274,23 +294,13 @@ ns.UnitHealthColor, ns.UnitPowerColor = HealthColor, PowerColor
 
 -- The bars -----------------------------------------------------------------------------------------------------------
 
--- The art's mask off the fill (its slanted, rounded ends), squared.
-local function Unmask(bar)
-	local fill = Safe(bar.GetStatusBarTexture, bar)
-	if type(fill) ~= "table" or not fill.GetNumMaskTextures then return end
-	local count = Clean(Safe(fill.GetNumMaskTextures, fill)) or 0
-	for index = count, 1, -1 do -- (from the end: taking one off moves the ones after it down)
-		local mask = Safe(fill.GetMaskTexture, fill, index)
-		if mask then pcall(fill.RemoveMaskTexture, fill, mask) end
-	end
-end
-
 local Paint -- (below)
 local FitDragon -- (below)
 local PartyWidth, PlaceParty, Number, Edge -- (below: the party's cards)
 
 -- The fill itself: the game also sets its art on the fill directly, not through the bar (the target's, on every new
 -- target: its atlas back, gradient and all, while Serene's colour, unchanged, is never painted again). Serene's again.
+-- (twin: Party.lua's HookFill, without SetColorTexture: the game isn't known to call it on a tile's fill)
 local function HookFill(bar)
 	local fill = Safe(bar.GetStatusBarTexture, bar)
 	if type(fill) ~= "table" or hooked[fill] then return end
@@ -305,6 +315,7 @@ local function HookFill(bar)
 	end
 end
 
+-- (twin: Party.lua's Paint, without Unmask: the portrait frames' art masks their fill; a tile's isn't known to)
 Paint = function(bar)
 	local color = bar.sereneColor
 	if not color then return end
@@ -312,10 +323,12 @@ Paint = function(bar)
 	pcall(bar.SetStatusBarTexture, bar, FLAT)
 	pcall(bar.SetStatusBarColor, bar, color[1], color[2], color[3], 1)
 	holding = false
-	Unmask(bar)
+	-- (the art's mask off the fill, its slanted, rounded ends: squared. CastBar.lua's, loaded after this file)
+	if ns.Unmask then ns.Unmask(bar) end
 	HookFill(bar) -- (the fill may be a new one)
 end
 
+-- (twin: Party.lua's HookBar)
 local function HookBar(bar)
 	if hooked[bar] then return end
 	hooked[bar] = true
@@ -489,6 +502,7 @@ end
 
 -- A part the game protects (the target's target's bars, hanging from its secure frame) can't be moved in a fight:
 -- left where it is, and the card laid out again once the fight is over (`blocked`, read at the end of Layout).
+-- (twin: Party.lua's Movable, which only answers)
 local blocked = false
 local function Movable(region)
 	if not InCombatLockdown() or not Clean(Safe(region.IsProtected, region)) then return true end
@@ -514,8 +528,8 @@ local function Size(region, width, height)
 end
 
 -- The portrait for a card this tall (its name row and its bars), an even size so its middle falls on a whole pixel.
-local function PortraitSize(content, e, lined, ringExtra)
-	if lined then return math.floor((content + 2 * e + ringExtra) / 2 + 0.5) * 2 end
+local function PortraitSize(content, margin, lined, ringExtra)
+	if lined then return math.floor((content + 2 * margin + ringExtra) / 2 + 0.5) * 2 end
 	return math.floor(content / 2 + 0.5) * 2
 end
 
@@ -530,12 +544,12 @@ end
 -- target's.
 local function LayoutCast(d)
 	if not active or not d.cast or not d.below or not d.spine then return end
-	local e = d.e
+	local margin = d.margin
 	local tot = TOT_OF[d.name] and dressed[_G[TOT_OF[d.name]] or false]
 	local beside = tot and tot.spine and Clean(Safe(tot.frame.IsShown, tot.frame))
-	local narrow = beside and (TOT_WIDTH + (tot.e or e) + ROW_GAP + e - (d.spine - tot.spine)) or 0
+	local narrow = beside and (TOT_WIDTH + (tot.margin or margin) + ROW_GAP + margin - (d.spine - tot.spine)) or 0
 	local rise = (ns.db.unitBorder == "line" and ns.On("unitPortraits")) and TOT_RING / 2 + 1 or 0
-	ns.LayoutUnitCast(d, narrow, -(d.floor + ROW_GAP + rise + e))
+	ns.LayoutUnitCast(d, narrow, -(d.floor + ROW_GAP + rise + margin))
 end
 
 -- The target's target: its frame under the target's card (protected: moved out of a fight only; in one, once it is
@@ -566,14 +580,14 @@ end
 
 -- The target's target laid out small: its frame placed from the target's card (its portrait's middle under the
 -- target's portrait's, or its box's edge under the target's box's), its bars inside it. Returns how tall its bars are.
-local function PlaceCompact(d, pd, lined, e, px, portrait, top)
+local function PlaceCompact(d, pd, lined, margin, px, portrait, top)
 	local bars = TOT_HEALTH + (Shown(d.power) and d.barGap + TOT_POWER or 0)
-	local size = portrait and PortraitSize(top + bars, e, lined, TOT_RING) or 0
+	local size = portrait and PortraitSize(top + bars, margin, lined, TOT_RING) or 0
 	local rise = (lined and portrait) and TOT_RING / 2 + 1 or 0 -- (the portrait over its box's edge)
-	local spine = portrait and (lined and size / 2 or INNER + size / 2) or e
-	local outer = portrait and (lined and size + px or INNER + size + PAD) or e
-	local ceil, floor = top + e + rise, e + rise
-	MoveCompact(d, pd, pd.spine - spine + outer, -(pd.floor + ROW_GAP), e + TOT_WIDTH + outer, ceil + bars + floor)
+	local spine = portrait and (lined and size / 2 or INNER + size / 2) or margin
+	local outer = portrait and (lined and size + px or INNER + size + PAD) or margin
+	local ceil, floor = top + margin + rise, margin + rise
+	MoveCompact(d, pd, pd.spine - spine + outer, -(pd.floor + ROW_GAP), margin + TOT_WIDTH + outer, ceil + bars + floor)
 	Size(d.health, TOT_WIDTH, TOT_HEALTH)
 	if d.power then Size(d.power, nil, TOT_POWER) end
 	if d.side == "right" then
@@ -598,7 +612,7 @@ local function EmblemSize(region, height)
 end
 
 local function PlaceEmblems(d)
-	if #d.emblems == 0 or not d.side or not d.e then return end
+	if #d.emblems == 0 or not d.side or not d.margin then return end
 	local portrait = ns.On("unitPortraits") and d.portrait and d.size and d.portrait or nil
 	local outer = d.side == "right" and 1 or -1
 	local anchor, point, x, y, height
@@ -608,7 +622,7 @@ local function PlaceEmblems(d)
 		height = math.max(12, math.floor(d.size * EMBLEM + 0.5))
 	else
 		anchor, point = d.health, d.side == "right" and "TOPRIGHT" or "TOPLEFT"
-		x, y = outer * d.e, (d.top or 0) + d.e
+		x, y = outer * d.margin, (d.top or 0) + d.margin
 		height = 14
 	end
 	for _, region in ipairs(d.emblems) do
@@ -704,7 +718,7 @@ function PlaceParty(d, portrait)
 			Place(icon, { "CENTER", portrait, "CENTER", outer * r, r })
 			Size(icon, s, s)
 		else
-			Place(icon, { "BOTTOMLEFT", d.health, "TOPLEFT", 0, d.top + d.e })
+			Place(icon, { "BOTTOMLEFT", d.health, "TOPLEFT", 0, d.top + d.margin })
 		end
 	end
 	if d.role then
@@ -782,6 +796,201 @@ function Edge(d, unit)
 	if d.ring then d.ring:SetVertexColor(color[1], color[2], color[3], color[4] or 1) end
 end
 
+-- The stubs in the bar's colour while the bar is filled at the portrait's end (the target's bars fill toward it).
+local function Stubs(d)
+	local lined = ns.db.unitBorder == "line" and ns.On("unitPortraits") and d.portrait
+	for bar, stub in pairs(d.stubs) do
+		local show = lined and stub.placed and Shown(bar) and bar.sereneColor
+		if show then
+			local fill = Safe(bar.GetStatusBarTexture, bar)
+			local width = fill and Clean(Safe(fill.GetWidth, fill))
+			local shownFill = fill and Clean(Safe(fill.IsShown, fill)) ~= false
+			if type(width) == "number" then -- (unreadable in a fight: taken as filled)
+				show = shownFill and width > 0.5
+			end
+		end
+		if show then
+			local c = bar.sereneColor
+			stub:SetVertexColor(c[1], c[2], c[3], 1)
+			stub:Show()
+		else
+			stub:Hide()
+		end
+	end
+end
+
+-- (the bars filling the game's way again, its heal prediction with them)
+local function Unreverse(d)
+	if not d.reversed then return end
+	for _, bar in ipairs({ d.health, d.power or false }) do
+		if bar and bar.SetReverseFill then pcall(bar.SetReverseFill, bar, false) end
+	end
+	d.reversed = false
+	d:Segments()
+end
+
+-- (first, as the game drew it: which side the portrait is on, what sits around the level)
+local function Measure(d, pd, hx)
+	local health = d.health
+	d.measured = true
+	local px = d.portrait and Clean(Safe(d.portrait.GetCenter, d.portrait))
+	d.side = (px and px > hx) and "right" or "left"
+	FindBadges(d)
+	-- (the gap the game leaves between the bars, kept: 0 to 3)
+	local healthBottom = Clean(Safe(health.GetBottom, health))
+	local powerTop = d.power and Clean(Safe(d.power.GetTop, d.power))
+	d.barGap = (healthBottom and powerTop) and math.max(0, math.min(3, healthBottom - powerTop)) or 1
+	if d.compact then
+		d.side = pd.side -- (the same side as the target's: its little portrait under the big one)
+		d.barGap = 1
+	end
+end
+
+-- The portrait is about to be placed from the bars: bars still hanging from it (as the pet's do) would make a
+-- loop, and the game would leave the portrait nowhere (and the bars, the name and the glass with it). The bars
+-- hung from the frame instead, where the game drew them (looked at once, before the portrait first moves).
+local function Unhang(d)
+	local health = d.health
+	if not (d.portrait and OnPortrait(health, d.portrait)) then return end
+	if not d.healthAt then
+		local fl, ft = Clean(Safe(d.frame.GetLeft, d.frame)), Clean(Safe(d.frame.GetTop, d.frame))
+		local hl, ht = Clean(Safe(health.GetLeft, health)), Clean(Safe(health.GetTop, health))
+		if fl and ft and hl and ht then d.healthAt = { hl - fl, ht - ft } end
+	end
+	if d.healthAt then Place(health, { "TOPLEFT", d.frame, "TOPLEFT", d.healthAt[1], d.healthAt[2] }) end
+end
+
+-- The name row over the bars: the level at its end, the name from its start up to the level (or a party card's role).
+local function NameRow(d, nameGap)
+	local health = d.health
+	if d.levelText then
+		Place(d.levelText, { "BOTTOMRIGHT", health, "TOPRIGHT", -1, nameGap })
+		pcall(d.levelText.SetJustifyH, d.levelText, "RIGHT")
+	end
+	if d.nameText then
+		local right = d.levelText and { "BOTTOMRIGHT", d.levelText, "BOTTOMLEFT", d.mark and -12 or -4, 0 }
+			or { "BOTTOMRIGHT", health, "TOPRIGHT", d.party and -(PARTY_ROLE + 3) or -1, nameGap }
+		Place(d.nameText, { "BOTTOMLEFT", health, "TOPLEFT", 1, nameGap }, right)
+		pcall(d.nameText.SetJustifyH, d.nameText, "LEFT")
+		pcall(d.nameText.SetWordWrap, d.nameText, false)
+	end
+end
+
+-- The hairline look: the box of glass around the name and the bars in a pixel of soft gold; the portrait a little
+-- taller, its middle on the box's end (the box's corners behind it), in a pixel-thin rim of the same. (dy: the
+-- portrait's middle from the health bar's)
+local function LayoutLined(d, portrait, size, below, top, margin, px, dy)
+	local health, box, ring = d.health, d.box, d.ring
+	box.lines:Fit()
+	d.glass.slab:Hide()
+	d.glass.cap:Hide()
+	box:Show()
+	if not portrait then
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
+		if ring then ring:Hide() end
+		Unreverse(d)
+		return
+	end
+	d.size = size
+	-- (right at the bars' end: they come out of it)
+	if d.side == "right" then
+		Place(portrait, { "LEFT", health, "RIGHT", 0, dy })
+	else
+		Place(portrait, { "RIGHT", health, "LEFT", 0, dy })
+	end
+	Size(portrait, size, size)
+	Round(d)
+	if d.side == "right" then
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", size / 2, -margin)
+	else
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -size / 2, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
+	end
+	if ring then
+		ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
+		ring:SetSize(size + 2 * px, size + 2 * px)
+		ring:Show()
+	end
+	-- (each bar reaches on behind the portrait to its middle: where the circle curves away from the bar's
+	-- end, the bar seems to come out of it)
+	for _, bar in ipairs({ health, Shown(d.power) and d.power or false }) do
+		local stub = bar and d.stubs[bar]
+		if stub then
+			stub:ClearAllPoints()
+			if d.side == "right" then
+				stub:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
+				stub:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 0, 0)
+			else
+				stub:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
+				stub:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", 0, 0)
+			end
+			stub:SetWidth(size / 2)
+			stub.placed = true
+			if d.side == "right" and bar.SetReverseFill then
+				-- (the target's bars fill toward its portrait, on the right, and empty away from it: a mirror
+				-- of yours)
+				pcall(bar.SetReverseFill, bar, true)
+				d.reversed = true
+			end
+		end
+	end
+	if d.reversed then d:Segments() end -- (its heal prediction mirrored with it)
+end
+
+-- The glass capsule: the portrait flush beside the bars, as tall as the name row and the bars; the glass
+-- rounded around it.
+local function LayoutCapsule(d, portrait, size, below, top)
+	local health, slab, cap, ring = d.health, d.glass.slab, d.glass.cap, d.ring
+	Unreverse(d)
+	d.box:Hide()
+	if ring then ring:Hide() end
+	slab:Show()
+	if not portrait then
+		slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
+		slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
+		cap:Hide()
+		return
+	end
+	d.size = size
+	if d.side == "right" then
+		Place(portrait, { "TOPLEFT", health, "TOPRIGHT", INNER, top }, { "BOTTOMLEFT", below, "BOTTOMRIGHT", INNER, 0 })
+	else
+		Place(portrait, { "TOPRIGHT", health, "TOPLEFT", -INNER, top }, { "BOTTOMRIGHT", below, "BOTTOMLEFT", -INNER, 0 })
+	end
+	Size(portrait, size)
+	Round(d)
+	cap:SetWidth(size / 2 + PAD)
+	if d.side == "left" then
+		slab:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
+		slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
+		cap:SetPoint("TOPRIGHT", portrait, "TOP", 0, PAD)
+		cap:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetTexCoord(0, 0.5, 0, 1)
+	else
+		slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
+		slab:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
+		cap:SetPoint("BOTTOMLEFT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetTexCoord(0.5, 1, 0, 1)
+	end
+	cap:Show()
+end
+
+-- (the glass under the bars and under the portrait both; the ring over the portrait)
+local function StackLevels(d, portrait)
+	local level = Clean(Safe(d.health.GetFrameLevel, d.health)) or 2
+	local holder = portrait and Safe(portrait.GetParent, portrait)
+	local portraitLevel = holder and Clean(Safe(holder.GetFrameLevel, holder))
+	for _, other in ipairs({ d.power and Clean(Safe(d.power.GetFrameLevel, d.power)) or false, portraitLevel or false }) do
+		if other and other < level then level = other end
+	end
+	pcall(d.glass.SetFrameLevel, d.glass, math.max(0, level - 1))
+	pcall(d.box.SetFrameLevel, d.box, math.max(0, level - 1))
+	pcall(d.ringFrame.SetFrameLevel, d.ringFrame, (portraitLevel or level) + 2)
+end
+
 local function Layout(d)
 	local health = d.health
 	local hx = Clean(Safe(health.GetCenter, health))
@@ -791,42 +1000,18 @@ local function Layout(d)
 	d.dirty = false
 	d.later = false
 	blocked = false
-	-- (first, as the game drew it: which side the portrait is on, what sits around the level)
-	if not d.measured then
-		d.measured = true
-		local px = d.portrait and Clean(Safe(d.portrait.GetCenter, d.portrait))
-		d.side = (px and px > hx) and "right" or "left"
-		FindBadges(d)
-		-- (the gap the game leaves between the bars, kept: 0 to 3)
-		local healthBottom = Clean(Safe(health.GetBottom, health))
-		local powerTop = d.power and Clean(Safe(d.power.GetTop, d.power))
-		d.barGap = (healthBottom and powerTop) and math.max(0, math.min(3, healthBottom - powerTop)) or 1
-		if d.compact then
-			d.side = pd.side -- (the same side as the target's: its little portrait under the big one)
-			d.barGap = 1
-		end
-	end
-	-- The portrait is about to be placed from the bars: bars still hanging from it (as the pet's do) would make a
-	-- loop, and the game would leave the portrait nowhere (and the bars, the name and the glass with it). The bars
-	-- hung from the frame instead, where the game drew them (looked at once, before the portrait first moves).
-	if d.portrait and OnPortrait(health, d.portrait) then
-		if not d.healthAt then
-			local fl, ft = Clean(Safe(d.frame.GetLeft, d.frame)), Clean(Safe(d.frame.GetTop, d.frame))
-			local hl, ht = Clean(Safe(health.GetLeft, health)), Clean(Safe(health.GetTop, health))
-			if fl and ft and hl and ht then d.healthAt = { hl - fl, ht - ft } end
-		end
-		if d.healthAt then Place(health, { "TOPLEFT", d.frame, "TOPLEFT", d.healthAt[1], d.healthAt[2] }) end
-	end
+	if not d.measured then Measure(d, pd, hx) end
+	Unhang(d)
 	local lined = ns.db.unitBorder == "line"
 	local px = ns.Pixel(health)
-	local e = lined and PAD + px or PAD -- (the glass beyond the bars)
+	local margin = lined and PAD + px or PAD -- (the glass beyond the bars)
 	local portrait = ns.On("unitPortraits") and d.portrait or nil
 	local ringExtra = d.compact and TOT_RING or RING_EXTRA
 	if d.compact then SmallFont(d.nameText, TOT_FONT) end
 	local nameGap = d.compact and TOT_NAME_GAP or NAME_GAP
 	local row = RowHeight(d)
 	local top = row + nameGap -- (the name row above the bars)
-	local compactBars = d.compact and PlaceCompact(d, pd, lined, e, px, portrait, top)
+	local compactBars = d.compact and PlaceCompact(d, pd, lined, margin, px, portrait, top)
 	if d.party then
 		-- (one longer bar of health, the power a line under it: the length Serene's setting, the height the game's
 		-- two bars together)
@@ -839,19 +1024,7 @@ local function Layout(d)
 		Place(d.power, { "TOPLEFT", health, "BOTTOMLEFT", 0, -d.barGap }, { "TOPRIGHT", health, "BOTTOMRIGHT", 0, -d.barGap })
 	end
 	local below = Shown(d.power) and d.power or health
-
-	-- the name row
-	if d.levelText then
-		Place(d.levelText, { "BOTTOMRIGHT", health, "TOPRIGHT", -1, nameGap })
-		pcall(d.levelText.SetJustifyH, d.levelText, "RIGHT")
-	end
-	if d.nameText then
-		local right = d.levelText and { "BOTTOMRIGHT", d.levelText, "BOTTOMLEFT", d.mark and -12 or -4, 0 }
-			or { "BOTTOMRIGHT", health, "TOPRIGHT", d.party and -(PARTY_ROLE + 3) or -1, nameGap }
-		Place(d.nameText, { "BOTTOMLEFT", health, "TOPLEFT", 1, nameGap }, right)
-		pcall(d.nameText.SetJustifyH, d.nameText, "LEFT")
-		pcall(d.nameText.SetWordWrap, d.nameText, false)
-	end
+	NameRow(d, nameGap)
 
 	-- the portrait and the glass
 	local barTop, healthBottom, barBottom
@@ -864,139 +1037,32 @@ local function Layout(d)
 		barBottom = Clean(Safe(below.GetBottom, below))
 	end
 	local content = (barTop and barBottom) and (barTop - barBottom + top) or (top + 30) -- (the name row and the bars)
-	local glass, slab, cap, box, ring = d.glass, d.glass.slab, d.glass.cap, d.box, d.ring
-	slab:ClearAllPoints()
-	cap:ClearAllPoints()
-	box:ClearAllPoints()
-	if ring then ring:ClearAllPoints() end
+	local size = portrait and PortraitSize(content, margin, lined, ringExtra)
+	d.glass.slab:ClearAllPoints()
+	d.glass.cap:ClearAllPoints()
+	d.box:ClearAllPoints()
+	if d.ring then d.ring:ClearAllPoints() end
 	if lined then
-		-- The hairline look: the box of glass around the name and the bars in a pixel of soft gold; the portrait a
-		-- little taller, its middle on the box's end (the box's corners behind it), in a pixel-thin rim of the same.
-		box.lines:Fit()
-		slab:Hide()
-		cap:Hide()
-		box:Show()
-		if portrait then
-			local size = PortraitSize(content, e, lined, ringExtra)
-			d.size = size
-			local gap = 0 -- (the bars from the portrait's edge: they come out of it)
-			-- (its middle level with the middle of the name row and the bars)
-			local dy = (barTop and barBottom and healthBottom)
-				and ((barTop + top + barBottom) / 2 - (barTop + healthBottom) / 2) or 0
-			holding = true
-			pcall(portrait.ClearAllPoints, portrait)
-			pcall(portrait.SetSize, portrait, size, size)
-			if d.side == "right" then
-				pcall(portrait.SetPoint, portrait, "LEFT", health, "RIGHT", gap, dy)
-			else
-				pcall(portrait.SetPoint, portrait, "RIGHT", health, "LEFT", -gap, dy)
-			end
-			holding = false
-			Round(d)
-			if d.side == "right" then
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -e, top + e)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", gap + size / 2, -e)
-			else
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -(gap + size / 2), top + e)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", e, -e)
-			end
-			if ring then
-				ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
-				ring:SetSize(size + 2 * px, size + 2 * px)
-				ring:Show()
-			end
-			-- (each bar reaches on behind the portrait to its middle: where the circle curves away from the bar's
-			-- end, the bar seems to come out of it)
-			for _, bar in ipairs({ health, Shown(d.power) and d.power or false }) do
-				local stub = bar and d.stubs[bar]
-				if stub then
-					stub:ClearAllPoints()
-					if d.side == "right" then
-						stub:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
-						stub:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 0, 0)
-					else
-						stub:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
-						stub:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", 0, 0)
-					end
-					stub:SetWidth(gap + size / 2)
-					stub.placed = true
-					if d.side == "right" and bar.SetReverseFill then
-						-- (the target's bars fill toward its portrait, on the right, and empty away from it: a mirror
-						-- of yours)
-						pcall(bar.SetReverseFill, bar, true)
-						d.reversed = true
-					end
-				end
-			end
-			if d.reversed then d:Segments() end -- (its heal prediction mirrored with it)
-		else
-			box:SetPoint("TOPLEFT", health, "TOPLEFT", -e, top + e)
-			box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", e, -e)
-			if ring then ring:Hide() end
-			d:Unreverse()
-		end
+		-- (the portrait's middle level with the middle of the name row and the bars)
+		local dy = (barTop and barBottom and healthBottom)
+			and ((barTop + top + barBottom) / 2 - (barTop + healthBottom) / 2) or 0
+		LayoutLined(d, portrait, size, below, top, margin, px, dy)
 	else
-		-- The glass capsule: the portrait flush beside the bars, as tall as the name row and the bars; the glass
-		-- rounded around it.
-		d:Unreverse()
-		box:Hide()
-		if ring then ring:Hide() end
-		slab:Show()
-		if portrait then
-			local size = PortraitSize(content, e, lined, ringExtra)
-			d.size = size
-			if d.side == "right" then
-				Place(portrait, { "TOPLEFT", health, "TOPRIGHT", INNER, top }, { "BOTTOMLEFT", below, "BOTTOMRIGHT", INNER, 0 })
-			else
-				Place(portrait, { "TOPRIGHT", health, "TOPLEFT", -INNER, top }, { "BOTTOMRIGHT", below, "BOTTOMLEFT", -INNER, 0 })
-			end
-			holding = true
-			pcall(portrait.SetWidth, portrait, size)
-			holding = false
-			Round(d)
-			cap:SetWidth(size / 2 + PAD)
-			if d.side == "left" then
-				slab:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
-				slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
-				cap:SetPoint("TOPRIGHT", portrait, "TOP", 0, PAD)
-				cap:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetTexCoord(0, 0.5, 0, 1)
-			else
-				slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
-				slab:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
-				cap:SetPoint("BOTTOMLEFT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetTexCoord(0.5, 1, 0, 1)
-			end
-			cap:Show()
-		else
-			slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
-			slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
-			cap:Hide()
-		end
+		LayoutCapsule(d, portrait, size, below, top)
 	end
-	-- (the glass under the bars and under the portrait both; the ring over the portrait)
-	local level = Clean(Safe(health.GetFrameLevel, health)) or 2
-	local holder = portrait and Safe(portrait.GetParent, portrait)
-	local portraitLevel = holder and Clean(Safe(holder.GetFrameLevel, holder))
-	for _, other in ipairs({ d.power and Clean(Safe(d.power.GetFrameLevel, d.power)) or false, portraitLevel or false }) do
-		if other and other < level then level = other end
-	end
-	pcall(glass.SetFrameLevel, glass, math.max(0, level - 1))
-	pcall(box.SetFrameLevel, box, math.max(0, level - 1))
-	pcall(d.ringFrame.SetFrameLevel, d.ringFrame, (portraitLevel or level) + 2)
+	StackLevels(d, portrait)
 	d.below = below
 	-- (what the rows under the card are placed from: how far its lowest edge is under its bars, where its portrait's
 	-- middle is from the bars' end)
-	d.e = e
+	d.margin = margin
 	d.top = top
 	if not portrait then d.size = nil end
 	Carve(d, portrait, d.size, px)
 	PlaceEmblems(d)
 	FitDragon(d)
-	d.floor = e + ((lined and portrait) and ringExtra / 2 + 1 or 0)
+	d.floor = margin + ((lined and portrait) and ringExtra / 2 + 1 or 0)
 	if not d.compact then
-		d.spine = portrait and d.size and (lined and d.size / 2 or INNER + d.size / 2) or e
+		d.spine = portrait and d.size and (lined and d.size / 2 or INNER + d.size / 2) or margin
 		local tot = TOT_OF[d.name] and dressed[_G[TOT_OF[d.name]] or false]
 		if tot then tot.dirty = true end
 	end
@@ -1203,16 +1269,13 @@ local function Colour(d)
 	-- (the game may put its own mask back: Serene's disc again)
 	if d.portrait and ns.On("unitPortraits") then Round(d) end
 	PaintMark(d)
-	d:Stubs()
+	Stubs(d)
 	ns.UnitHeals.Overheal(d, unit) -- (the game's own update heard too, below; this the look that catches the rest)
 end
 
-local function Dress(frame, name)
-	local health = HealthBar(frame)
-	if not IsRegion(health) or not health.SetStatusBarTexture then return end
-	local d = { frame = frame, name = name, health = health, power = PowerBar(frame), art = {}, portraits = {},
-		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil, party = IN_PARTY[name] }
-	if d.power and not d.power.SetStatusBarTexture then d.power = nil end
+-- The game's art put away (its frame, flashes, the band behind the name...), and its PvP crest taken to be moved.
+local function FindArt(d)
+	local frame, name, health = d.frame, d.name, d.health
 	for _, region in ipairs(Each(frame, ART)) do d.art[#d.art + 1] = region end
 	if d.party then
 		for _, region in ipairs(Each(frame, PARTY_ART)) do d.art[#d.art + 1] = region end
@@ -1251,6 +1314,11 @@ local function Dress(frame, name)
 		AddEmblem(d, First(frame, { "PrestigeBadge" }), true)
 		d.lookFor = 2
 	end
+end
+
+-- The portrait, the name and the level.
+local function FindParts(d)
+	local frame, name = d.frame, d.name
 	local seen = {}
 	for _, portrait in ipairs(Each(frame, PORTRAITS)) do
 		if not seen[portrait] then
@@ -1268,31 +1336,33 @@ local function Dress(frame, name)
 		or (name == "PlayerFrame" and _G.PlayerLevelText) or _G[name .. "TextureFrameLevelText"] or nil
 	if not IsRegion(d.nameText) then d.nameText = nil end
 	if not IsRegion(d.levelText) then d.levelText = nil end
-	HookBar(health)
-	if d.power then HookBar(d.power) end
-	if d.party then
-		-- (the game's numbers on both bars away: Serene's one number instead)
-		for _, bar in ipairs({ health, d.power or false }) do
-			for _, key in ipairs(bar and BAR_TEXTS or {}) do PutAway(rawget(bar, key)) end
-		end
-		d.leaders = Each(frame, { "LeaderIcon", "GuideIcon" })
-		d.role = First(frame, { "RoleIcon" })
-		d.absent = First(frame, { "NotPresentIcon" })
-		d.words = CreateFrame("Frame", nil, frame)
-		d.words:SetAllPoints(frame)
-		d.words:EnableMouse(false)
-		d.number = d.words:CreateFontString(nil, "OVERLAY")
-		local font = d.nameText and Clean((Safe(d.nameText.GetFont, d.nameText))) or "Fonts\\FRIZQT__.TTF"
-		d.number:SetFont(font, PARTY_TEXT, "")
-		d.number:SetJustifyH("RIGHT")
-		d.number:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
-		d.number:SetShadowColor(0, 0, 0, 0.9)
-		d.number:SetShadowOffset(1, -1)
-	else
-		QuietTexts(health)
-		QuietTexts(d.power)
+end
+
+-- A party card's own: its crown, its role and the "not here" sign found, and one number of Serene's in its bar.
+local function MakeNumber(d)
+	local frame = d.frame
+	-- (the game's numbers on both bars away: Serene's one number instead)
+	for _, bar in ipairs({ d.health, d.power or false }) do
+		for _, key in ipairs(bar and BAR_TEXTS or {}) do PutAway(rawget(bar, key)) end
 	end
-	Quiet(d.nameText)
+	d.leaders = Each(frame, { "LeaderIcon", "GuideIcon" })
+	d.role = First(frame, { "RoleIcon" })
+	d.absent = First(frame, { "NotPresentIcon" })
+	d.words = CreateFrame("Frame", nil, frame)
+	d.words:SetAllPoints(frame)
+	d.words:EnableMouse(false)
+	d.number = d.words:CreateFontString(nil, "OVERLAY")
+	local font = d.nameText and Clean((Safe(d.nameText.GetFont, d.nameText))) or "Fonts\\FRIZQT__.TTF"
+	d.number:SetFont(font, PARTY_TEXT, "")
+	d.number:SetJustifyH("RIGHT")
+	d.number:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+	d.number:SetShadowColor(0, 0, 0, 0.9)
+	d.number:SetShadowOffset(1, -1)
+end
+
+-- The glass: the capsule's slab and cap, and the hairline look's box with the bars' stubs.
+local function MakeGlass(d)
+	local frame = d.frame
 	local glass = CreateFrame("Frame", nil, frame)
 	glass:SetAllPoints(frame) -- (only a holder: its two parts are anchored to the card's)
 	glass:EnableMouse(false)
@@ -1312,48 +1382,21 @@ local function Dress(frame, name)
 	d.box.lines = ns.Hairline(d.box)
 	d.box:Hide()
 	d.stubs = {}
-	for _, bar in ipairs({ health, d.power or false }) do
+	for _, bar in ipairs({ d.health, d.power or false }) do
 		if bar then
 			d.stubs[bar] = d.box:CreateTexture(nil, "ARTWORK")
 			d.stubs[bar]:SetTexture(FLAT)
 			d.stubs[bar]:Hide()
 			-- (an empty bar loses its stub, a filling one gets it back)
-			bar:HookScript("OnValueChanged", function() if d.Stubs then d:Stubs() end end)
+			bar:HookScript("OnValueChanged", function() Stubs(d) end)
 		end
 	end
-	function d:Unreverse()
-		if not self.reversed then return end
-		for _, bar in ipairs({ self.health, self.power or false }) do
-			if bar and bar.SetReverseFill then pcall(bar.SetReverseFill, bar, false) end
-		end
-		self.reversed = false
-		self:Segments()
-	end
-	ns.UnitHeals.Dress(d)
-	-- The stubs in the bar's colour while the bar is filled at the portrait's end (the target's bars fill toward it).
-	function d:Stubs()
-		local lined = ns.db.unitBorder == "line" and ns.On("unitPortraits") and self.portrait
-		for bar, stub in pairs(self.stubs) do
-			local show = lined and stub.placed and Shown(bar) and bar.sereneColor
-			if show then
-				local fill = Safe(bar.GetStatusBarTexture, bar)
-				local width = fill and Clean(Safe(fill.GetWidth, fill))
-				local shownFill = fill and Clean(Safe(fill.IsShown, fill)) ~= false
-				if type(width) == "number" then -- (unreadable in a fight: taken as filled)
-					show = shownFill and width > 0.5
-				end
-			end
-			if show then
-				local c = bar.sereneColor
-				stub:SetVertexColor(c[1], c[2], c[3], 1)
-				stub:Show()
-			else
-				stub:Hide()
-			end
-		end
-	end
-	d.ringFrame = CreateFrame("Frame", nil, frame) -- (above the portrait: the elite mark)
-	d.ringFrame:SetAllPoints(frame)
+end
+
+-- The rim behind the portrait, drawn by the portrait's holder (returned: the rim's hole is made there).
+local function MakeRing(d)
+	d.ringFrame = CreateFrame("Frame", nil, d.frame) -- (above the portrait: the elite mark)
+	d.ringFrame:SetAllPoints(d.frame)
 	d.ringFrame:EnableMouse(false)
 	local holder = d.portrait and Safe(d.portrait.GetParent, d.portrait)
 	if holder and holder.CreateTexture then
@@ -1364,7 +1407,11 @@ local function Dress(frame, name)
 		d.ring:SetVertexColor(ns.LINE[1], ns.LINE[2], ns.LINE[3], ns.LINE[4])
 		d.ring:Hide()
 	end
-	-- (the holes under the portrait, one per frame the carved parts belong to: placed by Carve)
+	return holder
+end
+
+-- (the holes under the portrait, one per frame the carved parts belong to: placed by Carve)
+local function MakeHoles(d, holder)
 	d.holes = {}
 	local function Hole(owner, textures)
 		if not (owner and owner.CreateMaskTexture) then return end
@@ -1372,11 +1419,33 @@ local function Dress(frame, name)
 		mask:SetTexture(HOLE, "CLAMP", "CLAMP")
 		d.holes[#d.holes + 1] = { mask = mask, textures = textures, on = false }
 	end
-	Hole(glass, { glass.slab, glass.cap })
+	Hole(d.glass, { d.glass.slab, d.glass.cap })
 	local inBox = { d.box.ground, d.box.lines.top, d.box.lines.bottom, d.box.lines.left, d.box.lines.right }
 	for _, stub in pairs(d.stubs) do inBox[#inBox + 1] = stub end
 	Hole(d.box, inBox)
 	if d.ring then Hole(holder, { d.ring }) end
+end
+
+local function Dress(frame, name)
+	local health = HealthBar(frame)
+	if not IsRegion(health) or not health.SetStatusBarTexture then return end
+	local d = { frame = frame, name = name, health = health, power = PowerBar(frame), art = {}, portraits = {},
+		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil, party = IN_PARTY[name] }
+	if d.power and not d.power.SetStatusBarTexture then d.power = nil end
+	FindArt(d)
+	FindParts(d)
+	HookBar(health)
+	if d.power then HookBar(d.power) end
+	if d.party then
+		MakeNumber(d)
+	else
+		QuietTexts(health)
+		QuietTexts(d.power)
+	end
+	Quiet(d.nameText)
+	MakeGlass(d)
+	ns.UnitHeals.Dress(d)
+	MakeHoles(d, MakeRing(d))
 	if CLASSIFIED[name] then
 		Mark(d)
 		Dragon(d)

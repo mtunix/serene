@@ -23,8 +23,8 @@ local BLANK = "Interface\\AddOns\\Serene\\Media\\Blank"
 local GROUP_TIME = 120     -- seconds within which one speaker's lines are a group
 local FADE_IN = 0.3        -- seconds a new line takes to fade in
 local HELD_MOST = 80       -- channel lines kept per window during a fight
-local INK = { 0.035, 0.04, 0.05 }
-local GOLD = { 1, 0.82, 0.35 }
+local INK = ns.INK
+local GOLD = ns.GOLD_RGB
 
 local function Newest(frame, index)
 	local buffer = frame.historyBuffer
@@ -209,7 +209,6 @@ local function OnAdded(frame, text)
 		Dirty(frame)
 	end
 end
-ns.ChatOnAdded = OnAdded -- (tests)
 
 -- The copy box ------------------------------------------------------------------------------------------------------
 
@@ -516,7 +515,7 @@ end
 local fighting, replaying = false, false
 local held = {} -- window -> { { event, n, args... }, ... }
 
-local function Hold(frame, event, ...)
+local function Withhold(frame, event, ...)
 	if replaying or not fighting or not (ns.On("chat") and ns.On("calm")) or type(frame) ~= "table" then return false end
 	local list = held[frame] or {}
 	held[frame] = list
@@ -524,12 +523,11 @@ local function Hold(frame, event, ...)
 	if #list > HELD_MOST then table.remove(list, 1) end
 	return true
 end
-ns.ChatHold = Hold -- (tests)
 
 -- The fight over: each window's waiting lines, through the game's own handling (its filters, its look).
 local function Replay()
 	if fighting then return end -- (a new fight began meanwhile: they wait for its end)
-	replaying = true -- (Hold lets them through)
+	replaying = true -- (Withhold lets them through)
 	for frame, list in pairs(held) do
 		local handler = frame.GetScript and frame:GetScript("OnEvent")
 		for _, each in ipairs(list) do
@@ -539,8 +537,6 @@ local function Replay()
 	replaying = false
 	wipe(held)
 end
-ns.ChatReplay = Replay -- (tests)
-function ns.ChatFighting(value) fighting = value end -- (tests)
 
 -- Start -----------------------------------------------------------------------------------------------------------
 
@@ -561,7 +557,7 @@ local function Init()
 	if not ns.On("chat") then return end
 	local add = _G.ChatFrame_AddMessageEventFilter or (_G.ChatFrameUtil and _G.ChatFrameUtil.AddMessageEventFilter)
 	if add then
-		pcall(add, "CHAT_MSG_CHANNEL", Hold)
+		pcall(add, "CHAT_MSG_CHANNEL", Withhold)
 		for _, event in ipairs(URL_EVENTS) do pcall(add, event, UrlFilter) end
 	end
 	if EventRegistry and EventRegistry.RegisterCallback then

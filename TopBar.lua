@@ -1,5 +1,5 @@
 local _, ns = ...
-local Safe, Clean = ns.Safe, ns.Clean
+local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 
 -- The top bar: what Titan Panel told you, in Serene's glass.
 -- * One dark band at the top of the screen, fading at both ends, a fine gold rule under it; only as wide as what it
@@ -17,8 +17,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- /serene top on|off
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK = ns.INK
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local HEIGHT, FADE, PAD, GAP = 20, 36, 6, 9 -- the band's height, each fading end, a word's side room, to the dot
 local SIZE = 11
@@ -27,12 +26,6 @@ local EVERY = 0.5 -- seconds between two looks at the words
 local WARN = "|cffffd100"
 local BAD = "|cffff6a5a"
 local RESTED = "|cff8fb8ff"
-
-local ZONE_COLORS = {
-	sanctuary = { 0.55, 0.85, 1 }, friendly = { 0.55, 0.92, 0.55 }, hostile = { 1, 0.5, 0.45 },
-	contested = { 1, 0.78, 0.4 }, arena = { 1, 0.5, 0.45 }, combat = { 1, 0.5, 0.45 },
-}
-local DEFAULT_ZONE = { 1, 0.92, 0.75 }
 
 -- The words, in their order on the bar.
 local ORDER = { "queue", "zone", "coords", "xp", "gold", "bags", "repair", "loot", "perf", "volume", "clock" }
@@ -60,16 +53,6 @@ end
 local function Shown(key)
 	local list = ns.db.topItems
 	return type(list) == "table" and list[key] and true or false
-end
-
-local function GetVar(name)
-	if C_CVar and C_CVar.GetCVar then return Clean(Safe(C_CVar.GetCVar, name)) end
-	return Clean(Safe(GetCVar, name))
-end
-
-local function SetVar(name, value)
-	if C_CVar and C_CVar.SetCVar then return Safe(C_CVar.SetCVar, name, value) end
-	return Safe(SetCVar, name, value)
 end
 
 -- Money ------------------------------------------------------------------------------------------------------------
@@ -205,32 +188,11 @@ local function QualityColor(quality)
 end
 
 -- Clock --------------------------------------------------------------------------------------------------------------
-
-local function Clock()
-	if GameTime_GetTime then
-		local text = Clean(Safe(GameTime_GetTime, true))
-		if type(text) == "string" and text ~= "" then return text end
-	end
-	return date("%H:%M")
-end
+-- (the time, where you stand and the zone's colour are the compass's own: Minimap.lua's, as it says them too)
 
 local function Invites()
 	local count = C_Calendar and Clean(Safe(C_Calendar.GetNumPendingInvites))
 	return type(count) == "number" and count or 0
-end
-
--- Coordinates --------------------------------------------------------------------------------------------------------
-
-local function Coordinates()
-	local map = C_Map and Clean(Safe(C_Map.GetBestMapForUnit, "player"))
-	if not map then return nil end
-	local position = Safe(C_Map.GetPlayerMapPosition, map, "player")
-	if type(position) ~= "table" or not position.GetXY then return nil end
-	local x, y = Safe(position.GetXY, position)
-	x, y = Clean(x), Clean(y)
-	-- (0, 0: no position here, as in an instance)
-	if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
-	return x * 100, y * 100
 end
 
 -- The queue ----------------------------------------------------------------------------------------------------------
@@ -247,36 +209,38 @@ local LFG_CATEGORIES = { "LE_LFG_CATEGORY_LFD", "LE_LFG_CATEGORY_RF", "LE_LFG_CA
 	"LE_LFG_CATEGORY_LFR", "LE_LFG_CATEGORY_FLEXRAID", "LE_LFG_CATEGORY_WORLDPVP", "LE_LFG_CATEGORY_BATTLEFIELD" }
 local LFG_STATE = { queued = "searching", rolecheck = "role check", proposal = "ready", suspended = "paused" }
 
--- Every queue you are in: { name, state, ready, waited, estimate } (seconds).
-local function Queues()
-	local list, grouped = {}, false
-	-- (the dungeon finder and its kin)
-	if GetLFGMode then
-		local seen = {}
-		for _, key in ipairs(LFG_CATEGORIES) do
-			local category = _G[key]
-			if type(category) == "number" and not seen[category] then
-				seen[category] = true
-				local mode = Clean(Safe(GetLFGMode, category))
-				if mode == "lfgparty" or mode == "abandonedInDungeon" then grouped = true end
-				local state = LFG_STATE[mode]
-				if state then
-					local entry = { name = "Group finder", state = state, ready = mode == "proposal" }
-					if mode == "queued" and GetLFGQueueStats then
-						-- (hasData ... instanceName 11, averageWait 12, ... myWait 16, queuedTime 17)
-						local stats = { Safe(GetLFGQueueStats, category) }
-						local name, average, mine, since = Clean(stats[11]), Clean(stats[12]), Clean(stats[16]), Clean(stats[17])
-						if type(name) == "string" and name ~= "" then entry.name = name end
-						if type(since) == "number" and since > 0 then entry.waited = GetTime() - since end
-						local wait = type(mine) == "number" and mine > 0 and mine or average
-						if type(wait) == "number" and wait > 0 then entry.estimate = wait end
-					end
-					list[#list + 1] = entry
+-- The dungeon finder and its kin: its queues into the list; whether you are in a group it made.
+local function Finder(list)
+	if not GetLFGMode then return false end
+	local grouped, seen = false, {}
+	for _, key in ipairs(LFG_CATEGORIES) do
+		local category = _G[key]
+		if type(category) == "number" and not seen[category] then
+			seen[category] = true
+			local mode = Clean(Safe(GetLFGMode, category))
+			if mode == "lfgparty" or mode == "abandonedInDungeon" then grouped = true end
+			local state = LFG_STATE[mode]
+			if state then
+				local entry = { name = "Group finder", state = state, ready = mode == "proposal" }
+				if mode == "queued" and GetLFGQueueStats then
+					-- (hasData ... instanceName 11, averageWait 12, ... myWait 16, queuedTime 17)
+					local stats = { Safe(GetLFGQueueStats, category) }
+					local name, average, mine, since = Clean(stats[11]), Clean(stats[12]), Clean(stats[16]), Clean(stats[17])
+					if type(name) == "string" and name ~= "" then entry.name = name end
+					if type(since) == "number" and since > 0 then entry.waited = GetTime() - since end
+					local wait = type(mine) == "number" and mine > 0 and mine or average
+					if type(wait) == "number" and wait > 0 then entry.estimate = wait end
 				end
+				list[#list + 1] = entry
 			end
 		end
 	end
-	-- (battlegrounds)
+	return grouped
+end
+
+-- Battlegrounds: their queues into the list; whether you are in one.
+local function Battlegrounds(list)
+	local grouped = false
 	local most = Clean(Safe(GetMaxBattlefieldID)) or MAX_BATTLEFIELD_QUEUES or 0
 	for index = 1, (type(most) == "number" and most or 0) do
 		local status, map = Safe(GetBattlefieldStatus, index)
@@ -293,24 +257,34 @@ local function Queues()
 			grouped = true
 		end
 	end
-	-- (the group finder's listings: your own group listed, or groups you asked to join)
+	return grouped
+end
+
+-- The group finder's listings into the list: your own group listed, or groups you asked to join.
+local function Listings(list)
 	local lfg = C_LFGList
-	if lfg then
-		if Clean(Safe(lfg.HasActiveEntryInfo)) then list[#list + 1] = { name = "Your group", state = "listed" } end
-		local applications = Clean(Safe(lfg.GetApplications))
-		if type(applications) == "table" then
-			local applied, invited = 0, 0
-			for _, id in ipairs(applications) do
-				local _, status = Safe(lfg.GetApplicationInfo, id)
-				status = Clean(status)
-				if status == "applied" then applied = applied + 1 elseif status == "invited" then invited = invited + 1 end
-			end
-			if invited > 0 then list[#list + 1] = { name = "Group finder", state = "invited", ready = true } end
-			if applied > 0 then
-				list[#list + 1] = { name = "Group finder", state = applied == 1 and "applied" or (applied .. " applied") }
-			end
-		end
+	if not lfg then return end
+	if Clean(Safe(lfg.HasActiveEntryInfo)) then list[#list + 1] = { name = "Your group", state = "listed" } end
+	local applications = Clean(Safe(lfg.GetApplications))
+	if type(applications) ~= "table" then return end
+	local applied, invited = 0, 0
+	for _, id in ipairs(applications) do
+		local _, status = Safe(lfg.GetApplicationInfo, id)
+		status = Clean(status)
+		if status == "applied" then applied = applied + 1 elseif status == "invited" then invited = invited + 1 end
 	end
+	if invited > 0 then list[#list + 1] = { name = "Group finder", state = "invited", ready = true } end
+	if applied > 0 then
+		list[#list + 1] = { name = "Group finder", state = applied == 1 and "applied" or (applied .. " applied") }
+	end
+end
+
+-- Every queue you are in: { name, state, ready, waited, estimate } (seconds).
+local function Queues()
+	local list = {}
+	local grouped = Finder(list)
+	grouped = Battlegrounds(list) or grouped
+	Listings(list)
 	-- (the eye shown, the game's reason unknown here; not when it is only for a group you are in already)
 	if #list == 0 and not grouped and ns.QueueShown and ns.QueueShown() then
 		list[#list + 1] = { name = "Group finder", state = "searching" }
@@ -368,8 +342,7 @@ local DEF = {}
 DEF.zone = {
 	text = function()
 		local zone = Clean(Safe(GetMinimapZoneText)) or Clean(Safe(GetZoneText)) or ""
-		local c = ZONE_COLORS[Clean(Safe(GetZonePVPInfo)) or ""] or DEFAULT_ZONE
-		return zone, c
+		return zone, ns.ZoneColor()
 	end,
 	tip = function(tip)
 		tip:AddLine(Clean(Safe(GetZoneText)) or "", GOLD[1], GOLD[2], GOLD[3])
@@ -389,12 +362,12 @@ DEF.zone = {
 
 DEF.coords = {
 	text = function()
-		local x, y = Coordinates()
+		local x, y = ns.Coordinates()
 		if not x then return nil end
 		return ns.MUTED .. ("%.1f  %.1f"):format(x, y) .. "|r"
 	end,
 	tip = function(tip)
-		local x, y = Coordinates()
+		local x, y = ns.Coordinates()
 		tip:SetText(NAMES.coords)
 		if x then tip:AddLine(ns.SOFT .. ("%.1f, %.1f"):format(x, y) .. "|r") end
 		Hint(tip, "Click: world map")
@@ -462,9 +435,7 @@ DEF.gold = {
 			table.sort(others, function(a, b) return a.money > b.money end)
 			tip:AddLine(" ")
 			for _, other in ipairs(others) do
-				local color = RAID_CLASS_COLORS and other.class and RAID_CLASS_COLORS[other.class]
-				local name = color and ("|c%s%s|r"):format(color.colorStr or "ffffffff", other.name) or other.name
-				tip:AddDoubleLine(name, Coins(other.money))
+				tip:AddDoubleLine(ns.ClassHex(other.class) .. other.name .. "|r", Coins(other.money))
 			end
 			tip:AddLine(" ")
 			tip:AddDoubleLine(Label("All on " .. realm), Coins(total))
@@ -641,7 +612,7 @@ DEF.volume = {
 DEF.clock = {
 	text = function()
 		local mark = Invites() > 0 and (WARN .. "• |r") or ""
-		return mark .. Clock()
+		return mark .. ns.Clock()
 	end,
 	tip = function(tip)
 		tip:SetText(date("%A, %d %B"))
@@ -844,14 +815,7 @@ local function MakeMenu()
 	menu:SetClampedToScreen(true)
 	menu:EnableMouse(true)
 	menu:Hide()
-	local ground = menu:CreateTexture(nil, "BACKGROUND")
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], 0.92)
-	local rule = menu:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	ns.Window.Glass(menu, 0.92)
 	menu.rows = {}
 	for index, key in ipairs(ORDER) do
 		local row = MenuRow(index, NAMES[key], function()

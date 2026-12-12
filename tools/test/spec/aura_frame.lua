@@ -34,12 +34,6 @@ local function Last(container, method, kind)
 	return found and found[1]
 end
 
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.001 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
-
 -- Icons of a kind, made as the game makes them when auras arrive.
 local function Make(container, kind, n)
 	local maker = Groups(container)[kind].opts.initializeFrame
@@ -216,7 +210,7 @@ test("the missing buffs sit one gap left of the top row's icons", function()
 	local full = Make(SereneAuras, "full", 3)
 	ns.Refresh()
 	local w = full[1]:GetWidth()
-	near(GhostOffset(), -(3 * w + 2 * GAP + GAP))
+	near(GhostOffset(), -(3 * w + 2 * GAP + GAP), 0.001)
 	ok(SereneAuraGhosts:IsShown(), "shown")
 	eq(SereneAuraGhost1:GetAttribute("spell"), 6673, "a click casts it")
 	clean()
@@ -227,7 +221,7 @@ test("the top row ends where a row is full", function()
 	local full = Make(SereneAuras, "full", 5)
 	ns.Refresh()
 	local w = full[1]:GetWidth()
-	near(GhostOffset(), -(3 * w + 2 * GAP + GAP))
+	near(GhostOffset(), -(3 * w + 2 * GAP + GAP), 0.001)
 	clean()
 end)
 
@@ -236,10 +230,10 @@ test("the top row is the first group shown: the small row and the world shelf st
 	local full = Make(SereneAuras, "full", 2)
 	Make(SereneAuras, "small", 3)
 	ns.Refresh()
-	near(GhostOffset(), -(2 * full[1]:GetWidth() + GAP + GAP), "full, then small below")
+	near(GhostOffset(), -(2 * full[1]:GetWidth() + GAP + GAP), 0.001, "full, then small below")
 	local world = Make(SereneAuras, "world", 1)
 	ns.Refresh()
-	near(GhostOffset(), -(world[1]:GetWidth() + GAP), "the world shelf on top, alone")
+	near(GhostOffset(), -(world[1]:GetWidth() + GAP), 0.001, "the world shelf on top, alone")
 	clean()
 end)
 
@@ -248,7 +242,7 @@ test("Lightning Shield on the top row, the short buffs on the line below", funct
 	local kept = Make(SereneAuras, "kept", 1)
 	Make(SereneAuras, "full", 3)
 	ns.Refresh()
-	near(GhostOffset(), -(kept[1]:GetWidth() + GAP), "the charges alone on top")
+	near(GhostOffset(), -(kept[1]:GetWidth() + GAP), 0.001, "the charges alone on top")
 	clean()
 end)
 
@@ -256,7 +250,7 @@ test("only small icons: the top row is theirs, with their narrower gaps", functi
 	wow.login({})
 	local small = Make(SereneAuras, "small", 4)
 	ns.Refresh()
-	near(GhostOffset(), -(4 * small[1]:GetWidth() + 3 * SMALL_GAP + GAP))
+	near(GhostOffset(), -(4 * small[1]:GetWidth() + 3 * SMALL_GAP + GAP), 0.001)
 	clean()
 end)
 

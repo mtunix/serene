@@ -17,7 +17,7 @@ After that, read the page for the area you're working on:
 | [units.md](units.md) | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience |
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
-| [bags-merchant.md](bags-merchant.md) | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Merchant |
+| [bags-merchant.md](bags-merchant.md) | Items, Inventory, Window, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Stacks |
 | [mail.md](mail.md) | Mail, MailSend |
 | [flight.md](flight.md) | Flight, FlightTimes |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
@@ -58,6 +58,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `Actions.lua` | Answers questions about the action buttons and their slots (`ns.Actions`) for every bar file. |
 | `Items.lua` | Reads bag slots and the bank's containers and decides each item's section, and so what counts as junk (`ns.Items`), for the bags, merchant and tooltips. |
 | `Inventory.lua` | Remembers every character's bags, bank, money and class (`ns.Inventory`), and adds their counts to item tooltips. |
+| `Window.lua` | Holds what Serene's own windows share (`ns.Window`): the glass, words, scrolling lists and one-frame draws, a game's window set aside out of sight, and the stand-in pattern of the merchant's and the mailbox's windows. |
 | `Tooltip.lua` | Puts tooltips on glass, quietens their colours and fades them; its `ns.ShowTip` and `ns.HideTip` are used by most files. |
 | `Chat.lua` | Puts each chat message on its own glass, shows the tabs as words and widens the window as Edit Mode allows. |
 | `ChatLoot.lua` | Folds loot, rolls, money, experience and reputation messages into a few short lines. |
@@ -95,7 +96,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `TopBar.lua` | Draws the band at the top: zone, experience, money, bags, durability, performance and the clock. |
 | `Tracker.lua` | Hides the quest tracker and brings it back with a key. |
 | `Names.lua` | Hides or shows the names over heads with one key. |
-| `Merchant.lua` | Buys full stacks (Alt-click or the Stack button) and restyles the game's stack-split popup. |
+| `Stacks.lua` | Buys full stacks (Alt-click or the Stack button, switched by `buyStacks`) and restyles the game's stack-split popup (with `merchant`). |
 | `Vendor.lua` | Draws Serene's merchant window, sells junk and repairs at every merchant. |
 | `Mail.lua` | Draws Serene's mail window: every mail in one list, the money in them, collecting and locks. |
 | `MailSend.lua` | The mail window's send page: to whom, the letter, the items and money sent with it. |
@@ -111,11 +112,9 @@ Modules initialise in TOC order, which is the order of this table.
 | `Setup.lua` | Shows the setup on the first login (presets and a few pages) and what's new after an update. |
 | `Bindings.xml` | Declares the key bindings for Peek, the tracker and names. |
 | `Media/` | Holds Serene's textures; the scripts that make them are in `tools/media/`. |
-| `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals and dead code. |
+| `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals, dead code and game calls that may not exist outside `pcall` (the names always there are in `tools/globals.txt`). |
 | `tools/test/` | Runs the addon's logic outside the game against a stub of the client ([workflow.md](workflow.md)). |
-| `.github/workflows/check.yml` | Runs the check and the tests on GitHub for every push to `main` and every pull request. |
-
-Two names are easy to mix up. `Vendor.lua` is the merchant window and is switched by the setting `merchant`; `Merchant.lua` buys full stacks and is switched by the setting `vendor`.
+| `.github/workflows/check.yml` | Runs the check and the tests on GitHub for every push to `main` and `dev`, every tag and every pull request, then packs the addon for CurseForge: an alpha for `dev`, a release when `main` gets a new TOC version ([workflow.md](workflow.md#branches-and-releases)). |
 
 ## Writing these docs
 

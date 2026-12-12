@@ -1,7 +1,6 @@
 -- BarKeys.lua (keys that teach: bright while you still click, away once known) and BarUse.lua (presses counted per
 -- slot in hours of play: unused buttons, easier keys).
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 function TryUseActionButton(button, down) end -- (the game's key bindings press a button through this)
 local ns = wow.load({ "Core.lua", "Actions.lua", "ActionBars.lua", "BarKeys.lua", "BarSets.lua", "BarUse.lua" })
 
@@ -228,7 +227,7 @@ test("the review: unused buttons cleared from it", function()
 	clear:Click()
 	eq(wow.actions[1], nil, "the slot emptied")
 	eq(store.slots[1], nil)
-	eq(wow.held, nil, "nothing left on the cursor")
+	eq(wow.cursor, nil, "nothing left on the cursor")
 end)
 
 test("easier keys: a busy action on no key traded with a quiet one on an easy key", function()
@@ -250,7 +249,7 @@ test("easier keys: a busy action on no key traded with a quiet one on an easy ke
 	eq(wow.actions[37].id, 133)
 	eq(store.slots[1].n, 200, "its count went with it")
 	eq(store.slots[37].n, 1)
-	eq(wow.held, nil)
+	eq(wow.cursor, nil)
 end)
 
 test("no swap when the busy action isn't much busier", function()

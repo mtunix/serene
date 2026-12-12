@@ -1,7 +1,7 @@
 local _, ns = ...
 local Safe, Clean = ns.Safe, ns.Clean
 
--- A full stack at a merchant:
+-- A full stack at a merchant.                              (switched by buyStacks; the popup's glass by merchant)
 -- * the popup to choose how many (shift-click an item) gets a third button, "Stack": one full stack bought; with
 --   Serene's merchant window on, the popup itself is in glass (wherever it opens: the bags' split too);
 -- * Alt-click an item: a full stack bought at once (its tooltip says how many, for how much).
@@ -92,7 +92,7 @@ local function Confirm(index, plan)
 		StaticPopupDialogs.SERENE_MERCHANT_STACK = {
 			text = "Buy %s?", button1 = rawget(_G, "YES") or "Yes", button2 = rawget(_G, "NO") or "No",
 			OnAccept = function(_, data)
-				if not data or not ns.On("vendor") or (data.id and ItemID(data.index) ~= data.id) then return end
+				if not data or not ns.On("buyStacks") or (data.id and ItemID(data.index) ~= data.id) then return end
 				local again = Plan(data.index)
 				if again then Purchase(data.index, again) end
 			end,
@@ -105,7 +105,7 @@ local function Confirm(index, plan)
 end
 
 local function Buy(index)
-	if not ns.On("vendor") then return end
+	if not ns.On("buyStacks") then return end
 	local plan, why = Plan(index)
 	if not plan then
 		if why == "money" then ns.Print("not enough money for one more") end
@@ -400,7 +400,7 @@ local function MakeButton()
 end
 
 local function OnSplitShow()
-	local owner = ns.On("vendor") and Owner()
+	local owner = ns.On("buyStacks") and Owner()
 	local plan = owner and Plan(owner:GetID())
 	if plan and not stackButton then MakeButton() end
 	local three = plan and Dress(true)
@@ -429,7 +429,7 @@ local function HookButtons()
 end
 
 local function Hint(tooltip, index)
-	if not ns.On("vendor") or tooltip ~= GameTooltip then return end
+	if not ns.On("buyStacks") or tooltip ~= GameTooltip then return end
 	local plan = Plan(index)
 	if not plan then return end
 	-- (a how-to line: with Shift, or after a moment, while calm tooltips are on)

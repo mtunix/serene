@@ -1,8 +1,10 @@
 -- Ranks.lua: a spell's new rank onto the buttons holding the rank that was the highest; Reagents.lua: casts left of a
 -- reagent spell, amber when low, a word at a merchant who sells the reagent.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
-local ns = wow.load({ "Core.lua", "Actions.lua", "Ranks.lua", "Reagents.lua" })
+local ns = wow.load({ "Core.lua", "Actions.lua", "Items.lua", "Tooltip.lua", "ActionBars.lua", "Ranks.lua", "Reagents.lua" })
+-- (the game's own bars: neither needs Serene's, whose restyle colours the counts itself; ActionBars.lua for the button
+-- over the bars, Tooltip.lua for its tooltip)
+ns.DEFAULTS.actionBars = false
 
 local WHO = "Testrealm-Tester"
 
@@ -79,6 +81,21 @@ test("not by itself: a mark on the button and a quiet button to do it", function
 	no(pill:IsShown())
 end)
 
+test("the quiet button's tooltip: the spells, the click only with Shift (Serene's calm tooltips)", function()
+	Book(133)
+	wow.put(1, "spell", 133)
+	wow.login({ barRanksAuto = false })
+	wow.advance(4)
+	Learn(143)
+	wow.hover(SereneRankButton)
+	eq(tipLines(), { { "New ranks learnt", "" }, { "Fireball", "" } })
+	wow.hover(nil)
+	wow.shift = true
+	wow.hover(SereneRankButton)
+	eq(tipLines()[3], { ns.MUTED .. "Click: onto your bars|r", "" })
+	clean()
+end)
+
 test("several spells: the button says how many", function()
 	Book(133)
 	wow.book[2].id = 116
@@ -113,12 +130,12 @@ test("something held on the cursor is left alone, tried again later", function()
 	wow.login({})
 	wow.advance(4)
 	Book(143)
-	wow.held = { kind = "item", id = 159 }
+	wow.cursor = { "item", 159 }
 	wow.fire("SPELLS_CHANGED")
 	wow.advance(1)
 	eq(wow.actions[1].id, 133)
-	eq(wow.held.id, 159, "yours, still held")
-	wow.held = nil
+	eq(wow.cursor[2], 159, "yours, still held")
+	wow.cursor = nil
 	wow.advance(3)
 	eq(wow.actions[1].id, 143)
 end)

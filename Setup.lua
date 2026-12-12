@@ -9,8 +9,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- /serene setup and /serene news open it again (and two buttons on the panel's General page).
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
-local TEXT = { 0.92, 0.91, 0.88 }
+local GOLD = ns.GOLD_RGB
+local TEXT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local INK = ns.INK
 local PAD = 28
@@ -22,11 +22,7 @@ local CARD_GAP = 8
 
 local kit = ns.SettingsKit or {}
 local Header, Toggle, Choice, Slider, Note = kit.Header, kit.Toggle, kit.Choice, kit.Slider, kit.Note
-
--- Settings a module only reads at login: changed here, the setup ends with a reload. (Settings.lua marks the same
--- ones "reload"; spec/setup.lua holds the two lists together.)
-local RELOAD = { "chat", "minimap", "menuBar", "actionBars", "units", "castBar", "auras", "auraUnits", "auraPlates",
-	"auraFrame", "bags", "toast", "party", "partyAuras", "barTotems" }
+local Label = kit.Label
 
 -- The presets: what each sets, the rest of the keys any of them touches going back to Serene's defaults (so picking
 -- one after another never leaves a mix). Settings no preset names are left as they are.
@@ -78,8 +74,8 @@ local NEWS = {
 		Toggle(c, "In softly, away slowly", "castFade", { note = "no shake", depends = on })
 	end },
 	{ "1.2.0", "Party and raid frames", function(c)
-		Toggle(c, "Serene's party and raid frames", "party", { note = "reload", reload = true })
-		Toggle(c, "Their auras", "partyAuras", { note = "Serene's; reload", reload = true, depends = { "party" } })
+		Toggle(c, "Serene's party and raid frames", "party", { note = "reload" })
+		Toggle(c, "Their auras", "partyAuras", { note = "Serene's; reload", depends = { "party" } })
 		Toggle(c, "What they lack of yours", "partyGhosts", { note = "faint; click: cast",
 			depends = { "party", "partyAuras" } })
 		Choice(c, "Party cards' number", "partyText",
@@ -92,8 +88,7 @@ local NEWS = {
 		Note(c, "Every mail in one list with the money in them summed; collect the money only, all but the locked mails, or all. A lock keeps a mail, a sender or a kind of mail in the mailbox.", { depends = { "mail" } })
 	end },
 	{ "1.2.0", "The totem bar", function(c)
-		Toggle(c, "The totem bar in the bars' look", "barTotems", { note = "shamans; reload", reload = true,
-			depends = { "actionBars" } })
+		Toggle(c, "The totem bar in the bars' look", "barTotems", { note = "shamans; reload", depends = { "actionBars" } })
 		Note(c, "Each totem's time left on its button, a soft glow as it runs out, the pickers on glass.",
 			{ depends = { "actionBars", "barTotems" } })
 	end },
@@ -155,19 +150,19 @@ local PAGES = {
 	{ key = "frames", title = "Bars and frames",
 		text = "The game's own action bars, unit frames and buffs made calm: their art away, flat bars on glass, round icons.",
 		build = function(c)
-			Toggle(c, "Serene's action bars", "actionBars", { note = "reload", reload = true })
+			Toggle(c, "Serene's action bars", "actionBars", { note = "reload" })
 			Choice(c, "Their buttons", "barStyle", { { "classic", "Classic" }, { "glass", "Glass" }, { "round", "Round" } },
 				{ depends = { "actionBars", "barStyleSame" } })
 			Toggle(c, "Fade what isn't ready", "barReady", { note = "cooldown, range, mana" })
 			Toggle(c, "Glow on buttons worth using", "hints", { note = "food, a missing buff", after = Hints })
-			Toggle(c, "Serene's unit frames", "units", { note = "reload", reload = true })
-			Toggle(c, "Your cast bar made calm", "castBar", { note = "reload", reload = true })
-			Toggle(c, "Serene's buffs and debuffs", "auras", { note = "reload", reload = true })
+			Toggle(c, "Serene's unit frames", "units", { note = "reload" })
+			Toggle(c, "Your cast bar made calm", "castBar", { note = "reload" })
+			Toggle(c, "Serene's buffs and debuffs", "auras", { note = "reload" })
 		end },
 	{ key = "chat", title = "Chat and tooltips",
 		text = "Each message on a soft glass of its own, fading after a while; fewer and shorter lines for loot and channels.",
 		build = function(c)
-			Toggle(c, "Chat in glass", "chat", { note = "reload", reload = true })
+			Toggle(c, "Chat in glass", "chat", { note = "reload" })
 			Slider(c, "Messages stay", "lineTime", 5, 300, 5, kit.Seconds, { depends = { "chat" } })
 			Toggle(c, "Short channel tags  [G] [1]", "tags", { depends = { "chat" } })
 			Toggle(c, "Loot and rolls in few lines", "loot", { depends = { "chat" } })
@@ -177,7 +172,7 @@ local PAGES = {
 	{ key = "bags", title = "Bags and merchants",
 		text = "Serene's own windows for the bags, the bank and the merchant; at every merchant, junk sold and gear repaired.",
 		build = function(c)
-			Toggle(c, "Serene's bags and bank", "bags", { note = "reload", reload = true })
+			Toggle(c, "Serene's bags and bank", "bags", { note = "reload" })
 			Toggle(c, "Serene's merchant window", "merchant")
 			Toggle(c, "Serene's mail window", "mail")
 			Toggle(c, "Sell the junk", "sellJunk", { note = "greys, the bags' Junk" })
@@ -191,9 +186,10 @@ local PAGES = {
 		end },
 }
 
-local atLogin = {} -- the reload settings as the modules read them at login
+-- (a setting read only at login, ns.RELOAD, changed here: the setup ends with a reload)
+local atLogin = {} -- those settings as the modules read them at login
 local function NeedsReload()
-	for _, key in ipairs(RELOAD) do
+	for key in pairs(ns.RELOAD) do
 		if ns.db[key] ~= atLogin[key] then return true end
 	end
 	return false
@@ -209,14 +205,6 @@ local dots = {}
 local back, forward, skip
 local finished = false
 local since -- (the newest version seen before this login: news after it is new)
-
-local function Label(parent, text, font, color)
-	local label = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
-	label:SetText(text or "")
-	label:SetJustifyH("LEFT")
-	if color then label:SetTextColor(color[1], color[2], color[3]) end
-	return label
-end
 
 -- A soft pill with a word: gold for the way on, quiet for the rest.
 local function Pill(parent, gold)
@@ -485,7 +473,7 @@ function ns.OpenSetup(which)
 end
 
 local function Init()
-	for _, key in ipairs(RELOAD) do atLogin[key] = ns.db[key] end
+	for key in pairs(ns.RELOAD) do atLogin[key] = ns.db[key] end
 	since = ns.db.setupSeen
 	local latest = NEWS[#NEWS][1]
 	local open
@@ -499,6 +487,6 @@ local function Init()
 	if open then C_Timer.After(2, function() ns.OpenSetup(open) end) end
 end
 
-ns.Setup = { news = NEWS, presets = PRESETS, reload = RELOAD } -- (tests)
+ns.Setup = { news = NEWS, presets = PRESETS } -- (tests)
 
 table.insert(ns.modules, { init = Init })

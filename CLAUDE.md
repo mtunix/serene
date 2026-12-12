@@ -33,7 +33,7 @@ At the start of any task touching code:
    | Tooltip, Toasts | [docs/tooltips-toasts.md](docs/tooltips-toasts.md) |
    | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience | [docs/units.md](docs/units.md) |
    | Auras, AuraFrame, UnitAuras, PartyAuras | [docs/auras.md](docs/auras.md) |
-   | Items, Inventory, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Merchant | [docs/bags-merchant.md](docs/bags-merchant.md) |
+   | Items, Inventory, Window, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Stacks | [docs/bags-merchant.md](docs/bags-merchant.md) |
    | Mail, MailSend | [docs/mail.md](docs/mail.md) |
    | Flight, FlightTimes | [docs/flight.md](docs/flight.md) |
    | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems | [docs/action-bars.md](docs/action-bars.md) |
@@ -73,7 +73,7 @@ Work on `dev`; merging it into `main` releases the TOC's `## Version` to CurseFo
 Run from the addon folder. Both tools need `lupa` and `luaparser`, kept outside the addon (WoW scans `AddOns/`):
 
 ```bash
-pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once, the versions CI uses
 
 python3 tools/check.py                    # parse errors, unknown globals, locals used early, accidental globals, dead code,
                                           # game calls without pcall

@@ -1,10 +1,7 @@
 -- Mail.lua: Serene's mail window, the money in the mails, collecting (money, collect, all), locks.
 
 local ns = wow.load()
-
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7 }
-wow.items[2592] = { name = "Wool Cloth", quality = 1, stack = 20, sell = 33, classID = 7 }
-wow.items[2488] = { name = "Gladius", quality = 1, sell = 100, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function Sale(money) return { sender = "Stormwind Auction House", subject = "Auction successful: Linen Cloth", money = money } end
 
@@ -25,7 +22,7 @@ local function Click(word, button) word:GetScript("OnClick")(word, button or "Le
 
 -- (collecting runs on the window's OnUpdate: time goes by until it has stopped)
 local function Collected(mode)
-	ns.MailCollect(mode)
+	Click(SereneMail[mode])
 	for _ = 1, 200 do
 		wow.advance(0.1)
 		if not SereneMail.stop:IsShown() then break end
@@ -38,10 +35,28 @@ local function Takes()
 	return table.concat(list, " ")
 end
 
-local function Said(pattern)
-	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
+-- (the list's rows shown, in their order)
+local function Listed()
+	local rows = {}
+	for _, inner in ipairs({ SereneMail:GetChildren() }) do
+		for _, scrollChild in ipairs({ inner:GetChildren() }) do
+			for _, r in ipairs({ scrollChild:GetChildren() }) do
+				if r.mail and r:IsShown() then rows[#rows + 1] = r end
+			end
+		end
 	end
+	return rows
+end
+
+-- (a row's lock right-clicked: the words of its menu)
+local function LockWords(row)
+	Click(row.lock, "RightButton")
+	local words = {}
+	for _, r in ipairs(SereneBagsMenu.rows) do
+		if r:IsShown() then words[#words + 1] = r.text:GetText() end
+	end
+	ns.BagMenuHide()
+	return table.concat(words, "; ")
 end
 
 test("the inbox: the auction house's subjects in short, returned mail, mail from your characters", function()
@@ -53,14 +68,19 @@ test("the inbox: the auction house's subjects in short, returned mail, mail from
 		{ sender = "Gerald", subject = "hi" },
 	}
 	Login({ inv = { [GetRealmName()] = { ["Lindford Ashbeard"] = { class = "MAGE", money = 10 } } } })
-	local list = ns.MailInbox()
-	eq(#list, 5)
-	eq({ list[1].kind, list[1].short, list[1].money }, { "sold", "Sold: Linen Cloth", 5000 })
-	eq({ list[2].kind, list[2].short, list[2].items }, { "expired", "Expired: Gladius", 1 })
-	eq(list[3].kind, "returned")
-	eq(list[4].kind, "alts", "a character's first name alone")
-	eq(list[4].firstCount, 20)
-	eq(list[5].kind, nil)
+	Visit()
+	local rows = Listed()
+	eq(#rows, 5)
+	eq(rows[1].subject:GetText(), "Sold: Linen Cloth")
+	ok(rows[1].money:GetText():find("50s"), rows[1].money:GetText())
+	ok(LockWords(rows[1]):find("Every mail of kind: auction sold", 1, true), "its kind")
+	eq(rows[2].subject:GetText(), "Expired: Gladius")
+	ok(LockWords(rows[2]):find("Every mail of kind: auction expired", 1, true), "its kind")
+	ok(LockWords(rows[3]):find("Every mail of kind: returned", 1, true), "returned")
+	ok(rows[4].sender:GetText():find("^|cffffd159"), "a character's first name alone: in gold")
+	ok(LockWords(rows[4]):find("Every mail from your characters", 1, true), "a character's")
+	eq(tostring(rows[4].count:GetText()), "20", "the first item's count")
+	no(LockWords(rows[5]):find("Every mail", 1, true), "no kind")
 	clean()
 end)
 
@@ -116,7 +136,7 @@ test("collect: money and items of every mail but the locked, a COD's and a GM's"
 	}
 	Login()
 	Visit()
-	eq(#ns.MailInbox(), 5)
+	eq(#Listed(), 5)
 	Click(SereneMail.collect)
 	wow.advance(3)
 	eq(wow.money, 123456 + 5000 + 100 + 700, "every mail's money")
@@ -196,7 +216,7 @@ test("full bags: the money is taken, the items wait, and a line says so", functi
 	Collected("collect")
 	eq(wow.money, 123456 + 5000)
 	eq(#wow.mail, 1, "the cloth waits")
-	ok(Said("bags are full"), "said")
+	ok(said("bags are full"), "said")
 	no(Takes():find("item"), "no item taken with no room")
 	clean()
 end)
@@ -291,10 +311,10 @@ test("/serene debug: a line for the mailbox, at one or not", function()
 	wow.mail = { Sale(100) }
 	Login()
 	wow.slash("/serene debug")
-	ok(Said("mail: no mailbox open"), "away")
+	ok(said("mail: no mailbox open"), "away")
 	Visit()
 	wow.slash("/serene debug")
-	ok(Said("mail: at a mailbox; 1 of 1 mails"), "at one")
+	ok(said("mail: at a mailbox; 1 of 1 mails"), "at one")
 	clean()
 end)
 

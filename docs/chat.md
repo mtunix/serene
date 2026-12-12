@@ -34,7 +34,7 @@ The game keeps re-placing the input line and the tab dock. `AlignAll` runs every
 
 ### Backdrops and fades
 
-`DrawLines` runs every frame. For each visible line it places a backdrop (`Veil`) on `under` and gives it the line's own alpha, so the backdrop fades out with the message. A backdrop reaches half the line spacing above and below its line, so two neighbours meet exactly; if they overlapped, the doubled darkness would read as a line between messages. `under` is a child of UIParent, which already applies UIParent's alpha (set by rest mode), so `DrawWindow` divides that back out to match what you actually see on the message. `TAIL` is 0, so the backdrop fills the window's width and the gradient tail code is unused. Gradients keep their opacity in their colours and ignore `SetAlpha`, which is why `Tail` rebuilds the gradient instead of fading it.
+`DrawLines` runs every frame. For each visible line it places a backdrop (`Veil`) as wide as the window on `under` and gives it the line's own alpha, so the backdrop fades out with the message. A backdrop reaches half the line spacing above and below its line, so two neighbours meet exactly; if they overlapped, the doubled darkness would read as a line between messages. `under` is a child of UIParent, which already applies UIParent's alpha (set by rest mode), so `DrawWindow` divides that back out to match what you actually see on the message.
 
 `MarkOf` decides whether a line gets a coloured edge: gold with a light tint when someone else's message names you, violet for whispers. It only re-reads a line when its words change, and treats secret text as unmarked.
 
@@ -80,7 +80,7 @@ Chat.lua calls `ns.LinesPolish(frame)` for each window it dresses. That adds an 
 
 `ns.ChatFadeIn(words)` gives the fade-in for a new line over `FADE_IN` (0.3 s); Chat.lua's driver asks it.
 
-With `calm` on, `Hold` (a filter on `CHAT_MSG_CHANNEL`) keeps public channel lines back during a fight, at most `HELD_MOST` (80) per window. The module's events frame tracks the fight, and 0.5 s after it ends `Replay` plays the held lines through each window's own `OnEvent`, so they go through the game's filters and look exactly as they would have.
+With `calm` on, `Withhold` (a filter on `CHAT_MSG_CHANNEL`) keeps public channel lines back during a fight, at most `HELD_MOST` (80) per window. The module's events frame tracks the fight, and 0.5 s after it ends `Replay` plays the held lines through each window's own `OnEvent`, so they go through the game's filters and look exactly as they would have.
 
 Copying works three ways. Alt+click copies one line into `CopyBox`; Shift+Alt+click, the copy icon (`CopyButton`) or `/serene copy` opens the window's whole history in a sheet (`CopyHistory`). `Plain` strips a line's colour codes and links for copying. Web addresses in player chat become `|Haddon:Serene:url:...|h` links (`Linkify`, applied by `UrlFilter`); a click on one opens the copy box. Clicks are heard both from `EventRegistry`'s "SetItemRef" callback and a `SetItemRef` hook, and `OnLink` de-duplicates them.
 
@@ -118,7 +118,7 @@ When the game raises `CHAT_MSG_LOOT`, it runs the message filters once for each 
 
 `ns.PlayerCard(owner, link)` shows a small card when the mouse is over a player's name in the chat (setting `card`): level, race and class with the name in its class colour, guild and rank, where they are, and whether they're a friend, in your guild or in your group. Nothing is requested from the server on hover. The card is built from the sender's GUID on the chat line, the live group, guild roster and friends list, and `known`, a session memory keyed by `Key(name)` that a listener fills from your target, the unit under the mouse, nameplates, the group, /who answers and chat senders. A level remembered more than `OLD` (10 minutes) ago says how long ago it was seen.
 
-The listener registers its events in `init` whether or not the chat is on. It does a little work for every message on the 14 player-chat events, where `FromGUID` reads the sender's GUID into `known`.
+The listener registers its events in `init` only when `chat` is on at login: what it remembers only ever shows on the card, and only the chat in glass asks for the card. It does a little work for every message on the 14 player-chat events, where `FromGUID` reads the sender's GUID into `known`.
 
 ## ChatShell.lua
 
@@ -142,4 +142,4 @@ The bar and the grip only take the mouse while they're visible (hover above 0.3)
 | `loot`, `gains` | ChatLoot | Loot and rolls folded; money, experience and reputation in one line |
 | `card` | ChatCard | The card over a player's name |
 
-`ns.ChatDebug` (part of `/serene debug`) prints the selected window's rect, Edit Mode's box and the widening. The other `ns.Chat*` and `ns.Loot*` names exported by these files are there for the tests.
+`ns.ChatDebug` (part of `/serene debug`) prints the selected window's rect, Edit Mode's box and the widening. Besides `ns.ChatFadeIn` and `ns.ChatBox` (ChatShell finds a window's Edit Mode box through it), the `ns.Chat*` and `ns.Loot*` names these files export (`ns.ChatStrip`, `ns.LootRead`...) are there for the tests.

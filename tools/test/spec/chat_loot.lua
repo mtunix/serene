@@ -5,21 +5,8 @@
 local ns = wow.load()
 local MUTED = ns.MUTED
 
--- A chat window with the game's history buffer: the newest line first, as the game keeps it.
-local function Window()
-	local f = CreateFrame("ScrollingMessageFrame", nil, UIParent)
-	local lines = {}
-	f.lines = lines
-	f.historyBuffer = { GetEntryAtIndex = function(_, index) return lines[index] end }
-	f.AddMessage = function(_, text, r, g, b)
-		table.insert(lines, 1, { message = text, timestamp = GetTime(), r = r, g = g, b = b })
-	end
-	f.RemoveMessagesByPredicate = function(_, drop)
-		for index = #lines, 1, -1 do if drop(lines[index]) then table.remove(lines, index) end end
-	end
-	f.MarkDisplayDirty = function() end
-	return f
-end
+-- The windows are the stub's ChatFrame1..10, with the game's history buffer (the newest line first); the sentences
+-- are said in them through the chat's filters (wow.say), as the game raises its chat events.
 
 -- The window's words, oldest first.
 local function Texts(f)
@@ -142,84 +129,91 @@ end)
 
 -- Loot in few lines ----------------------------------------------------------------------------------------------------
 
-local function Loot(f, text, lineID)
-	return ns.LootFilter(f, "CHAT_MSG_LOOT", text, "", "", "", "", "", 0, 0, "", 0, lineID)
+-- A loot sentence said in a window (ChatFrame1 unless told): true when Serene hid the game's line.
+local function Loot(text, lineID, f)
+	wow.chatFrame = f
+	local _, shown = wow.say("CHAT_MSG_LOOT", text, "", "", "", "", "", 0, 0, "", 0, lineID)
+	wow.chatFrame = nil
+	return not shown
 end
 
 test("one player's loot in a row is one line, joined while it comes", function()
 	wow.login(nil)
-	local f = Window()
-	ok(Loot(f, "Sopra receives loot: " .. LINK .. "."), "the game's line hidden")
+	local f = ChatFrame1
+	ok(Loot("Sopra receives loot: " .. LINK .. "."), "the game's line hidden")
 	eq(Texts(f), { "Sopra looted " .. LINK })
 	wow.advance(3)
-	ok(Loot(f, "Sopra receives loot: " .. EGG .. "x2."))
+	ok(Loot("Sopra receives loot: " .. EGG .. "x2."))
 	eq(Texts(f), { "Sopra looted " .. LINK .. ", " .. EGG .. "x2" }, "joined on the same line")
 	-- (yours too: "You looted")
-	ok(Loot(f, "You receive loot: " .. LINK .. "."))
+	ok(Loot("You receive loot: " .. LINK .. "."))
 	eq(Texts(f)[2], "You looted " .. LINK, "another looter: a line of their own")
 end)
 
 test("loot after a pause, or after another line, starts a new line", function()
 	wow.login(nil)
-	local f = Window()
-	Loot(f, "Sopra receives loot: " .. LINK .. ".")
+	local f = ChatFrame1
+	Loot("Sopra receives loot: " .. LINK .. ".")
 	wow.advance(9)
-	Loot(f, "Sopra receives loot: " .. EGG .. ".")
+	Loot("Sopra receives loot: " .. EGG .. ".")
 	eq(#Texts(f), 2, "more than 8 seconds apart")
 	f:AddMessage("Someone says: hi")
-	Loot(f, "Sopra receives loot: " .. LINK .. ".")
+	Loot("Sopra receives loot: " .. LINK .. ".")
 	eq(Texts(f), { "Sopra looted " .. LINK, "Sopra looted " .. EGG, "Someone says: hi", "Sopra looted " .. LINK },
 		"a line said between: never written back above it")
 end)
 
 test("loot lines are left as the game wrote them when loot (or the chat) is off, or when not understood", function()
 	wow.login(nil)
-	local f = Window()
-	no(Loot(f, "Mysterious words"), "not understood")
-	no(Loot(f, wow.secret("Sopra receives loot: x.")), "a secret line")
+	local f = ChatFrame1
+	no(Loot("Mysterious words"), "not understood")
 	ns.db.loot = false
-	no(Loot(f, "Sopra receives loot: " .. LINK .. "."), "loot off")
+	no(Loot("Sopra receives loot: " .. LINK .. "."), "loot off")
 	ns.db.loot, ns.db.chat = true, false
-	no(Loot(f, "Sopra receives loot: " .. LINK .. "."), "chat off")
-	eq(Texts(f), {})
+	no(Loot("Sopra receives loot: " .. EGG .. "."), "chat off")
+	eq(Texts(f), { "Mysterious words", "Sopra receives loot: " .. LINK .. ".", "Sopra receives loot: " .. EGG .. "." })
+	ns.db.chat = true
+	local secret = wow.secret("Sopra receives loot: x.")
+	no(Loot(secret), "a secret line")
+	ok(f.lines[1].message == secret)
 end)
 
 -- Rolls ------------------------------------------------------------------------------------------------------------
 
-local function Roll(f, name, ...)
-	return Loot(f, Say(_G[name], ...))
+local function Roll(name, ...)
+	return Loot(Say(_G[name], ...))
 end
 
 test("a roll: every choice and roll on one line, then its winner; the winner's loot line dropped", function()
 	wow.login(nil)
-	local f = Window()
+	local f = ChatFrame1
 	local head = "|cffa0a0a0|Haddon:Serene:roll:1|h[Roll]|h|r " .. EGG .. " "
-	ok(Roll(f, "LOOT_ROLL_GREED", "Sopra", EGG))
+	ok(Roll("LOOT_ROLL_GREED", "Sopra", EGG))
 	eq(Texts(f), { head .. MUTED .. "· rolling (1)|r" })
-	ok(Roll(f, "LOOT_ROLL_NEED", "Bob", EGG))
-	ok(Roll(f, "LOOT_ROLL_ROLLED_GREED", 12, EGG, "Sopra"))
-	ok(Roll(f, "LOOT_ROLL_ROLLED_NEED", 87, EGG, "Bob"))
+	ok(Roll("LOOT_ROLL_NEED", "Bob", EGG))
+	ok(Roll("LOOT_ROLL_ROLLED_GREED", 12, EGG, "Sopra"))
+	ok(Roll("LOOT_ROLL_ROLLED_NEED", 87, EGG, "Bob"))
 	eq(Texts(f), { head .. MUTED .. "· rolling (2)|r" }, "still one line")
-	ok(Roll(f, "LOOT_ROLL_WON", "Bob", EGG))
+	ok(Roll("LOOT_ROLL_WON", "Bob", EGG))
 	eq(Texts(f), { head .. "→ Bob " .. MUTED .. "(Need 87)|r" })
-	ok(Loot(f, "Bob receives loot: " .. EGG .. "."), "the winner's loot: already said")
+	ok(Loot("Bob receives loot: " .. EGG .. "."), "the winner's loot: already said")
 	eq(#Texts(f), 1)
 end)
 
 test("everyone passing on an item says so on its line", function()
 	wow.login(nil)
-	local f = Window()
-	Roll(f, "LOOT_ROLL_PASSED", "Sopra", EGG)
-	Roll(f, "LOOT_ROLL_ALL_PASSED", EGG)
+	local f = ChatFrame1
+	Roll("LOOT_ROLL_PASSED", "Sopra", EGG)
+	Roll("LOOT_ROLL_ALL_PASSED", EGG)
 	eq(Texts(f), { "|cffa0a0a0|Haddon:Serene:roll:1|h[Roll]|h|r " .. EGG .. " " .. MUTED .. "· everyone passed|r" })
 end)
 
 test("a roll line written lower down again when other lines came since", function()
 	wow.login(nil)
-	local f = Window()
-	Roll(f, "LOOT_ROLL_GREED", "Sopra", EGG)
+	local f = ChatFrame1
+	Roll("LOOT_ROLL_GREED", "Sopra", EGG)
 	f:AddMessage("Someone says: hi")
-	Roll(f, "LOOT_ROLL_NEED", "Bob", EGG)
+	Roll("LOOT_ROLL_NEED", "Bob", EGG)
 	local texts = Texts(f)
 	eq(#texts, 2, "the old line taken out")
 	eq(texts[1], "Someone says: hi")
@@ -228,20 +222,20 @@ end)
 
 test("one sentence heard by two windows moves the roll once, and each window shows it", function()
 	wow.login(nil)
-	local a, b = Window(), Window()
+	local a, b = ChatFrame1, ChatFrame2
 	local text = Say(LOOT_ROLL_NEED, "Bob", EGG)
-	ok(Loot(a, text, 501))
-	ok(Loot(b, text, 501))
+	ok(Loot(text, 501, a))
+	ok(Loot(text, 501, b))
 	ok(Texts(a)[1]:find("rolling (1)", 1, true), "window a")
 	ok(Texts(b)[1]:find("rolling (1)", 1, true), "window b: the same state, not counted twice")
 end)
 
 test("a new choice on an item already won is a new roll", function()
 	wow.login(nil)
-	local f = Window()
-	Roll(f, "LOOT_ROLL_NEED", "Bob", EGG)
-	Roll(f, "LOOT_ROLL_WON", "Bob", EGG)
-	Roll(f, "LOOT_ROLL_GREED", "Sopra", EGG)
+	local f = ChatFrame1
+	Roll("LOOT_ROLL_NEED", "Bob", EGG)
+	Roll("LOOT_ROLL_WON", "Bob", EGG)
+	Roll("LOOT_ROLL_GREED", "Sopra", EGG)
 	local texts = Texts(f)
 	eq(#texts, 2)
 	ok(texts[2]:find("roll:2", 1, true) and texts[2]:find("rolling (1)", 1, true), texts[2])
@@ -249,10 +243,10 @@ end)
 
 test("the mouse over [Roll]: who chose what, the winner first", function()
 	wow.login(nil)
-	local f = Window()
-	Roll(f, "LOOT_ROLL_ROLLED_GREED", 12, EGG, "Sopra")
-	Roll(f, "LOOT_ROLL_ROLLED_NEED", 87, EGG, "Bob")
-	Roll(f, "LOOT_ROLL_WON", "Bob", EGG)
+	local f = ChatFrame1
+	Roll("LOOT_ROLL_ROLLED_GREED", 12, EGG, "Sopra")
+	Roll("LOOT_ROLL_ROLLED_NEED", 87, EGG, "Bob")
+	Roll("LOOT_ROLL_WON", "Bob", EGG)
 	ok(ns.RollTooltip(f, "addon:Serene:roll:1"))
 	local lines = wow.state(GameTooltip).lines
 	eq(lines[1].left, EGG)
@@ -279,76 +273,68 @@ end)
 local SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
 local COPPER = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
 
-local function Gain(f, event, text) return ns.GainsFilter(f, event, text) end
+-- A gains sentence said in ChatFrame1: true when Serene hid the game's line.
+local function Gain(event, text)
+	local _, shown = wow.say(event, text)
+	return not shown
+end
 
 test("money, experience and reputation: one quiet line that grows", function()
 	wow.login(nil)
-	local f = Window()
-	ok(Gain(f, "CHAT_MSG_MONEY", "You loot 1 Silver, 20 Copper"))
+	local f = ChatFrame1
+	ok(Gain("CHAT_MSG_MONEY", "You loot 1 Silver, 20 Copper"))
 	eq(Texts(f), { MUTED .. "+1" .. SILVER .. " 20" .. COPPER .. "|r" })
-	ok(Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "Defias Thug dies, you gain 540 experience."))
-	ok(Gain(f, "CHAT_MSG_COMBAT_FACTION_CHANGE", "Your Stormwind reputation has increased by 50."))
-	ok(Gain(f, "CHAT_MSG_COMBAT_FACTION_CHANGE", "Your Defias Brotherhood reputation has decreased by 25."))
-	ok(Gain(f, "CHAT_MSG_MONEY", "You loot 5 Copper"))
+	ok(Gain("CHAT_MSG_COMBAT_XP_GAIN", "Defias Thug dies, you gain 540 experience."))
+	ok(Gain("CHAT_MSG_COMBAT_FACTION_CHANGE", "Your Stormwind reputation has increased by 50."))
+	ok(Gain("CHAT_MSG_COMBAT_FACTION_CHANGE", "Your Defias Brotherhood reputation has decreased by 25."))
+	ok(Gain("CHAT_MSG_MONEY", "You loot 5 Copper"))
 	eq(Texts(f), { MUTED .. "+1" .. SILVER .. " 25" .. COPPER .. "  ·  +540 XP  ·  Stormwind +50  ·  Defias Brotherhood -25|r" })
 end)
 
 test("a quest's reward said by the game's system joins the line; other system lines are left alone", function()
 	wow.login(nil)
-	local f = Window()
-	ok(Gain(f, "CHAT_MSG_SYSTEM", "Experience gained: 500."))
-	ok(Gain(f, "CHAT_MSG_SYSTEM", "Received 2 Silver."))
+	local f = ChatFrame1
+	ok(Gain("CHAT_MSG_SYSTEM", "Experience gained: 500."))
+	ok(Gain("CHAT_MSG_SYSTEM", "Received 2 Silver."))
 	eq(Texts(f), { MUTED .. "+2" .. SILVER .. "  ·  +500 XP|r" })
-	no(Gain(f, "CHAT_MSG_SYSTEM", "You are now Away."))
-	no(Gain(f, "CHAT_MSG_SAY", "540"), "not a gains event")
-end)
-
-test("the gains line keeps growing 20 seconds, 90 in a fight", function()
-	wow.login(nil)
-	local f = Window()
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
-	wow.advance(21)
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
-	eq(#Texts(f), 2, "a new line after 20 s")
-	ns.LootFighting(true)
-	wow.advance(60)
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
-	eq(#Texts(f), 2, "in a fight: still the same line after 60 s")
-	eq(Texts(f)[2], MUTED .. "+20 XP|r")
+	no(Gain("CHAT_MSG_SYSTEM", "You are now Away."))
+	no(Gain("CHAT_MSG_SAY", "540"), "not a gains event")
 end)
 
 test("a fight starting and ending switches the gains' time (PLAYER_REGEN events)", function()
 	wow.login(nil)
-	local f = Window()
+	local f = ChatFrame1
 	wow.fight(true)
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
+	Gain("CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
 	wow.advance(60)
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
+	Gain("CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
 	eq(#Texts(f), 1)
 	wow.fight(false)
 	wow.advance(25)
-	Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
+	Gain("CHAT_MSG_COMBAT_XP_GAIN", "You gain 10 experience.")
 	eq(#Texts(f), 2)
 end)
 
 test("gains left alone when off, secret, or not understood", function()
 	wow.login(nil)
-	local f = Window()
-	no(Gain(f, "CHAT_MSG_MONEY", "Nothing of value"))
-	no(Gain(f, "CHAT_MSG_COMBAT_XP_GAIN", "no number"))
-	no(Gain(f, "CHAT_MSG_COMBAT_FACTION_CHANGE", "Something about factions"))
-	no(Gain(f, "CHAT_MSG_MONEY", wow.secret("You loot 5 Copper")))
+	local f = ChatFrame1
+	no(Gain("CHAT_MSG_MONEY", "Nothing of value"))
+	no(Gain("CHAT_MSG_COMBAT_XP_GAIN", "no number"))
+	no(Gain("CHAT_MSG_COMBAT_FACTION_CHANGE", "Something about factions"))
 	ns.db.gains = false
-	no(Gain(f, "CHAT_MSG_MONEY", "You loot 5 Copper"))
-	eq(Texts(f), {})
+	no(Gain("CHAT_MSG_MONEY", "You loot 5 Copper"))
+	eq(Texts(f), { "Nothing of value", "no number", "Something about factions", "You loot 5 Copper" })
+	ns.db.gains = true
+	local secret = wow.secret("You loot 5 Copper")
+	no(Gain("CHAT_MSG_MONEY", secret))
+	ok(f.lines[1].message == secret)
 end)
 
 -- Through the game's filters -------------------------------------------------------------------------------------------
 
 test("through the chat's filters: loot and gains lines replaced by Serene's", function()
 	wow.login(nil)
-	local f = Window()
-	wow.chatFrame = f
+	local f = ChatFrame1
 	local shown, kept = wow.say("CHAT_MSG_LOOT", "Sopra receives loot: " .. LINK .. ".")
 	no(kept, "the game's loot line hidden")
 	shown, kept = wow.say("CHAT_MSG_MONEY", "You loot 3 Copper")
@@ -362,7 +348,7 @@ end)
 -- Writing a line again ---------------------------------------------------------------------------------------------------
 
 test("LootRefresh: the newest line written again in place; an older one moved to the bottom", function()
-	local f = Window()
+	local f = ChatFrame1
 	local entry = ns.LootRefresh(f, nil, "one")
 	eq(Texts(f), { "one" })
 	local again = ns.LootRefresh(f, entry, "one, two")

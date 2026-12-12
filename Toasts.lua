@@ -20,8 +20,11 @@ local WIDTH, HEIGHT = 270, 40 -- the toast (the icon's round end included)
 local ICON = 40               -- the icon's size with its rim: as tall as the card
 local PAD = 10                -- between the icon and the words, and at the card's right end
 local GAP = 10                -- between the anchor and the lowest toast (as the game stacks them)
+local INSET = 7               -- the title's top and the name's bottom, in from the toast's edges
+local TITLE, NAME = 12, 14    -- the title's height and the name's
+local POINTS_GAP = 8          -- between the words and an achievement's points
 local GLASS_ALPHA = 0.75
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local INK = ns.INK
 local MUTED = ns.MUTED_RGB
 local SAMPLE_ICON = "Interface\\Icons\\INV_Misc_Food_15"
@@ -37,7 +40,7 @@ local dressed = {}   -- toast -> Serene's parts for it
 local attic          -- a hidden frame holding the game's art put away
 local original       -- the anchor's own place, before Serene moved it
 local seen = {}      -- toast -> how it was drawn when last up (/serene debug)
-local placing = false -- (Serene's own SetPoint on the anchor, not heard by its hook)
+local holding = false -- (Serene's own SetPoint on the anchor, not heard by its hook)
 local mover          -- the sample toast /serene toasts move shows
 
 local IsTexture, IsText = ns.IsTexture, ns.IsFontString
@@ -162,11 +165,12 @@ local function Describe(frame, d)
 	return line .. "\n    art still showing: " .. (#left > 0 and table.concat(left, ", ") or "none")
 end
 
-local function Layout(frame, d)
+-- The card: glass from the icon's middle to the right end, cut round at the icon (the notch), its hairline closed by
+-- the icon's rim.
+local function LayCard(frame, d, px)
 	pcall(frame.SetSize, frame, WIDTH, HEIGHT)
 	local level = Clean(Safe(frame.GetFrameLevel, frame)) or 1
 	pcall(d.card.SetFrameLevel, d.card, math.max(0, level - 1)) -- (under the toast's own icon and words)
-	local px = ns.Pixel(frame)
 	d.card:ClearAllPoints()
 	d.card:SetPoint("TOPLEFT", frame, "TOPLEFT", ICON / 2, 0)
 	d.card:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
@@ -193,28 +197,32 @@ local function Layout(frame, d)
 		ground:SetPoint("TOPLEFT", d.card, "TOPLEFT")
 		d.card.lines.left:Show()
 	end
+end
 
+-- The icon round at the left end, in its rim.
+local function LayIcon(frame, d, px)
 	local icon = d.icon
-	if icon then
-		pcall(icon.ClearAllPoints, icon)
-		pcall(icon.SetPoint, icon, "CENTER", frame, "LEFT", ICON / 2, 0)
-		Smooth(icon)
-		pcall(icon.SetSize, icon, ICON - 2 * px, ICON - 2 * px)
-		pcall(icon.SetTexCoord, icon, 0.1, 0.9, 0.1, 0.9) -- (past the light bevel round the game's icons)
-		if not d.mask then pcall(icon.SetMask, icon, ROUND) end -- (no mask object on this client: the old way)
-		pcall(icon.SetAlpha, icon, 1)
-		pcall(icon.Show, icon)
-		-- (round it, a pixel larger: a hollow rim of gold, only its edge outside the icon; rim and icon kept within
-		-- the toast's own height, as the game's recipe toast cuts away whatever reaches outside it)
-		d.ring:ClearAllPoints()
-		d.ring:SetPoint("CENTER", frame, "LEFT", ICON / 2, 0)
-		d.ring:SetSize(ICON, ICON)
-		d.ring:Show()
-	else
-		d.ring:Hide()
-	end
+	if not icon then return d.ring:Hide() end
+	pcall(icon.ClearAllPoints, icon)
+	pcall(icon.SetPoint, icon, "CENTER", frame, "LEFT", ICON / 2, 0)
+	Smooth(icon)
+	pcall(icon.SetSize, icon, ICON - 2 * px, ICON - 2 * px)
+	pcall(icon.SetTexCoord, icon, 0.1, 0.9, 0.1, 0.9) -- (past the light bevel round the game's icons)
+	if not d.mask then pcall(icon.SetMask, icon, ROUND) end -- (no mask object on this client: the old way)
+	pcall(icon.SetAlpha, icon, 1)
+	pcall(icon.Show, icon)
+	-- (round it, a pixel larger: a hollow rim of gold, only its edge outside the icon; rim and icon kept within
+	-- the toast's own height, as the game's recipe toast cuts away whatever reaches outside it)
+	d.ring:ClearAllPoints()
+	d.ring:SetPoint("CENTER", frame, "LEFT", ICON / 2, 0)
+	d.ring:SetSize(ICON, ICON)
+	d.ring:Show()
+end
 
-	local left = icon and ICON + PAD or PAD
+-- The words between the icon and the right end: the title quiet above, the name in gold under it, and an
+-- achievement's points.
+local function LayWords(frame, d)
+	local left = d.icon and ICON + PAD or PAD
 	local right = PAD
 	-- an achievement's points: a quiet number at the right end (none: nothing there, the words reach the end)
 	local points = d.points
@@ -230,7 +238,7 @@ local function Layout(frame, d)
 			pcall(points.SetPoint, points, "RIGHT", frame, "RIGHT", -PAD, 0)
 			pcall(points.SetAlpha, points, 1)
 			local w = Clean(Safe(points.GetStringWidth, points))
-			right = PAD + (type(w) == "number" and math.ceil(w) or 14) + 8
+			right = PAD + (type(w) == "number" and math.ceil(w) or 14) + POINTS_GAP
 		else
 			pcall(points.SetAlpha, points, 0)
 		end
@@ -243,9 +251,9 @@ local function Layout(frame, d)
 		pcall(title.SetJustifyH, title, "LEFT")
 		pcall(title.SetShadowOffset, title, 0, 0)
 		pcall(title.ClearAllPoints, title)
-		pcall(title.SetPoint, title, "TOPLEFT", frame, "TOPLEFT", left, -7)
-		pcall(title.SetPoint, title, "TOPRIGHT", frame, "TOPRIGHT", -right, -7)
-		pcall(title.SetHeight, title, 12)
+		pcall(title.SetPoint, title, "TOPLEFT", frame, "TOPLEFT", left, -INSET)
+		pcall(title.SetPoint, title, "TOPRIGHT", frame, "TOPRIGHT", -right, -INSET)
+		pcall(title.SetHeight, title, TITLE)
 		pcall(title.SetAlpha, title, 1)
 	end
 	if name then
@@ -256,13 +264,20 @@ local function Layout(frame, d)
 		if name.SetMaxLines then pcall(name.SetMaxLines, name, 1) end
 		if name.SetWordWrap then pcall(name.SetWordWrap, name, false) end
 		pcall(name.ClearAllPoints, name)
-		pcall(name.SetPoint, name, "BOTTOMLEFT", frame, "BOTTOMLEFT", left, 7)
-		pcall(name.SetPoint, name, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, 7)
-		pcall(name.SetHeight, name, 14)
+		pcall(name.SetPoint, name, "BOTTOMLEFT", frame, "BOTTOMLEFT", left, INSET)
+		pcall(name.SetPoint, name, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, INSET)
+		pcall(name.SetHeight, name, NAME)
 		pcall(name.SetAlpha, name, 1)
 		-- (a long achievement's name a size smaller rather than cut)
 		if Clean(Safe(name.IsTruncated, name)) then pcall(name.SetFontObject, name, "GameFontNormalSmall") end
 	end
+end
+
+local function Layout(frame, d)
+	local px = ns.Pixel(frame)
+	LayCard(frame, d, px)
+	LayIcon(frame, d, px)
+	LayWords(frame, d)
 	PutAway(frame, d, 0) -- (again: art a toast only makes when shown)
 	-- (a snapshot for /serene debug: a toast is gone before a command can be typed)
 	if frame ~= mover and C_Timer and C_Timer.After then
@@ -357,10 +372,10 @@ local function Place()
 	if not anchor then return end
 	if type(at) ~= "table" or type(at.x) ~= "number" or type(at.y) ~= "number" then
 		if original and original.moved then -- (placed and then reset: the game's own place back)
-			placing = true
+			holding = true
 			pcall(anchor.ClearAllPoints, anchor)
 			for _, point in ipairs(original) do pcall(anchor.SetPoint, anchor, unpack(point)) end
-			placing = false
+			holding = false
 			original.moved = false
 		end
 		return
@@ -372,10 +387,10 @@ local function Place()
 		end
 	end
 	local ratio = Ratio(anchor)
-	placing = true
+	holding = true
 	pcall(anchor.ClearAllPoints, anchor)
 	pcall(anchor.SetPoint, anchor, "TOP", UIParent, "BOTTOM", at.x * ratio, (at.y - GAP) * ratio)
-	placing = false
+	holding = false
 	original.moved = true
 end
 
@@ -548,7 +563,7 @@ local function Init()
 	if anchor then
 		-- (the game moves the anchor back now and then: placed again at once)
 		hooksecurefunc(anchor, "SetPoint", function()
-			if not placing and ns.db.toastAt then Place() end
+			if not holding and ns.db.toastAt then Place() end
 		end)
 		if anchor.AddAlertFrame then
 			hooksecurefunc(anchor, "AddAlertFrame", function(_, frame)

@@ -29,13 +29,12 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- BagRoom.lua; the small menu: BagMenu.lua; what is remembered, and the tooltips' counts: Inventory.lua.)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
+local GOLD = ns.GOLD_RGB
 local SIZE, GAP, PAD = 34, 4, 12      -- a cell, the room between cells, the room inside the glass
 local HEAD, SECTION, SECTION_GAP = 30, 18, 8
 local FOOT = 50
 local GLOW_TIME = 3                   -- seconds a new item glows
-local GLASS = 0.9
 local JUNK_ALPHA = 0.5
 
 -- (reading the bags and what an item is, its section and its price: Items.lua)
@@ -61,6 +60,8 @@ local glowUntil = 0            -- (no glow after this: nothing to animate)
 local bagsByBank = false       -- the bags opened because a banker was spoken to (closed with the bank)
 local Refresh, PutDown, Aside  -- (below)
 local Menu = ns.BagMenu        -- (the small menu: whose bags, an item's section; BagMenu.lua)
+local Window = ns.Window       -- (what Serene's windows share: Window.lua)
+local Text = Window.Text
 
 -- Reading the bags ----------------------------------------------------------------------------------------------------
 
@@ -167,9 +168,10 @@ end
 -- What is remembered (Inventory.lua) -------------------------------------------------------------------------------------
 
 local Inventory = ns.Inventory
-local Me, Realm, Mine, Remember, Remembered = Inventory.Me, Inventory.Realm, Inventory.Mine, Inventory.Remember,
+local Me = ns.Me
+local Characters, Mine, Remember, Remembered = Inventory.Characters, Inventory.Mine, Inventory.Remember,
 	Inventory.Remembered
-local ClassHex = Inventory.ClassHex
+local ClassHex = ns.ClassHex
 
 local function Ago(at)
 	if type(at) ~= "number" then return nil end
@@ -526,13 +528,6 @@ end
 
 -- The windows -------------------------------------------------------------------------------------------------------
 
-local function Text(parent, font, color)
-	local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-	text:SetJustifyH("LEFT")
-	if color then text:SetTextColor(color[1], color[2], color[3]) end
-	return text
-end
-
 -- (each from the corner Place anchors it by: the bags bottom right, the bank top left)
 local function SavePosition(win)
 	local key = win.kind == "bags" and "bagsPos" or "bankPos"
@@ -599,33 +594,13 @@ local function Drags(frame, win)
 	end)
 end
 
--- A word in the header or foot: muted, white under the mouse, a tooltip with what a click does.
+-- A word in the header or foot (Window.lua's), taking a drop and a drag like the glass around it.
 local function Word(win, text, onClick, tip)
-	local word = CreateFrame("Button", nil, win)
-	word:SetHeight(18)
-	word:RegisterForClicks("AnyUp")
-	word.text = Text(word, "GameFontHighlightSmall", MUTED_RGB)
-	word.text:SetPoint("CENTER")
-	function word:SetWords(words)
-		self.text:SetText(words)
-		self:SetWidth(math.ceil(Clean(Safe(self.text.GetStringWidth, self.text)) or 30) + 6)
-	end
-	word:SetWords(text)
-	word:SetScript("OnClick", function(self, button)
+	local word = Window.Word(win, text, function(self, button)
 		if GetTime() - (win.droppedAt or 0) < 0.2 then return end -- (the end of a drag)
 		if PutDown(win) then return end -- (an item clicked onto the word: put down, not a click)
 		onClick(self, button)
-	end)
-	word:SetScript("OnEnter", function(self)
-		self.text:SetTextColor(1, 1, 1)
-		if tip and ns.ShowTip then
-			ns.ShowTip(self, function(tooltip) tip(tooltip) end, "ANCHOR_TOP")
-		end
-	end)
-	word:SetScript("OnLeave", function(self)
-		self.text:SetTextColor(MUTED_RGB[1], MUTED_RGB[2], MUTED_RGB[3])
-		if ns.HideTip then ns.HideTip() end
-	end)
+	end, tip)
 	Drags(word, win)
 	return word
 end
@@ -662,14 +637,14 @@ end
 local function CharacterMenu(win, owner)
 	local _, me = Me()
 	local names = {}
-	for name in pairs(Realm()) do
+	for name in pairs(Characters()) do
 		if name ~= me then names[#names + 1] = name end
 	end
 	table.sort(names)
 	table.insert(names, 1, me)
 	local rows = { { text = win.kind == "bags" and "Whose bags" or "Whose bank" } }
 	for _, name in ipairs(names) do
-		local character = Realm()[name] or {}
+		local character = Characters()[name] or {}
 		rows[#rows + 1] = { text = ClassHex(character.class) .. name .. "|r", on = Viewing(win) == name,
 			action = function()
 				win.viewing = name ~= me and name or nil
@@ -695,29 +670,8 @@ end
 
 local OpenBank -- (below)
 
-local function MakeWindow(kind)
-	local win = CreateFrame("Frame", kind == "bags" and "SereneBags" or "SereneBank", UIParent)
-	win.kind = kind
-	win:SetFrameStrata("MEDIUM")
-	win:SetToplevel(true)
-	win:SetClampedToScreen(true)
-	win:SetMovable(true)
-	win:EnableMouse(true)
-	win:SetSize(PAD * 2 + SIZE, HEAD + FOOT)
-	win:Hide()
-	win.holders, win.buttons, win.offline, win.headers, win.slots = {}, {}, {}, {}, {}
-	Drags(win, win)
-
-	local ground = win:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], GLASS)
-	local rule = win:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
-
-	-- the header: whose, and (bags) the bank; a quiet cross
+-- The header: whose (a click: another character's), a quiet cross.
+local function MakeHead(win)
 	win.who = Word(win, "", function(self) CharacterMenu(win, self) end, function(tooltip)
 		tooltip:AddLine(win.kind == "bags" and "Bags" or "Bank", SOFT[1], SOFT[2], SOFT[3])
 		if ns.TipHint then
@@ -731,57 +685,63 @@ local function MakeWindow(kind)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -7)
 	win.note = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.note:SetPoint("LEFT", win.who, "RIGHT", 4, 0)
-	if kind == "bags" then
-		win.bankWord = Word(win, "bank", function() OpenBank(Viewing(win)) end)
-		win.bankWord:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
-		-- (a row under the header, on demand: your bag slots)
-		win.slotsWord = Word(win, "bags", function()
-			win.showSlots = not win.showSlots
-			Refresh(win)
-		end)
-		win.slotsWord:SetPoint("RIGHT", win.bankWord, "LEFT", -8, 0)
-		-- (the cheapest item, to delete for room)
-		win.roomWord = Word(win, "make room", function() ns.BagRoom.Toggle() end)
-		win.roomWord:SetPoint("RIGHT", win.slotsWord, "LEFT", -8, 0)
-	else
-		-- (a row under the header, on demand: the bank's tabs, or bag slots, and buying one more)
-		win.tabsWord = Word(win, "tabs", function()
-			win.showTabs = not win.showTabs
-			Refresh(win)
-		end, function(tooltip)
-			if win.bankBags then
-				tooltip:AddLine("The bank's bag slots", SOFT[1], SOFT[2], SOFT[3])
-				tooltip:AddLine(ns.MUTED .. "Put on a bag, swap one, take one off, buy one more|r", nil, nil, nil, true)
-			elseif win.tabBags then
-				tooltip:AddLine("The bank's tabs and their bags", SOFT[1], SOFT[2], SOFT[3])
-				tooltip:AddLine(ns.MUTED .. "Put a bag in a tab, swap one, take one off, buy one more|r", nil, nil, nil, true)
-			else
-				tooltip:AddLine("The bank's tabs", SOFT[1], SOFT[2], SOFT[3])
-				tooltip:AddLine(ns.MUTED .. "How full each is, and buying one more|r", nil, nil, nil, true)
-			end
-		end)
-		win.tabsWord:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
-		-- (buying a bag slot, or a tab where the client has no button of its own for it: the game's own bank page,
-		-- with its price and confirmation; put away again on BANKFRAME_CLOSED)
-		function win.Reveal()
-			local frame = _G.BankFrame
-			if not frame then return end
-			revealing = true
-			Aside(false)
-			frame:SetParent(UIParent)
-			win:Hide()
-		end
-		win.tabsText = Text(win, "GameFontHighlightSmall", MUTED_RGB)
-		win.tabsText:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -HEAD - 4)
-		win.buyWord = Word(win, "", function() if win.buy then win.buy() end end, function(tooltip)
-			tooltip:AddLine(win.buyTip or "", SOFT[1], SOFT[2], SOFT[3])
-			tooltip:AddLine(ns.MUTED .. (win.buyHow or "") .. "|r", nil, nil, nil, true)
-		end)
-		win.buyWord:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -HEAD - 1)
-	end
-	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
+end
 
-	-- the foot: free room, and money
+-- The bags' words in the header: the bank, their slots, "make room".
+local function MakeBagWords(win)
+	win.bankWord = Word(win, "bank", function() OpenBank(Viewing(win)) end)
+	win.bankWord:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
+	-- (a row under the header, on demand: your bag slots)
+	win.slotsWord = Word(win, "bags", function()
+		win.showSlots = not win.showSlots
+		Refresh(win)
+	end)
+	win.slotsWord:SetPoint("RIGHT", win.bankWord, "LEFT", -8, 0)
+	-- (the cheapest item, to delete for room)
+	win.roomWord = Word(win, "make room", function() ns.BagRoom.Toggle() end)
+	win.roomWord:SetPoint("RIGHT", win.slotsWord, "LEFT", -8, 0)
+end
+
+-- The bank's words in the header: its tabs, and buying one more under it.
+local function MakeBankWords(win)
+	-- (a row under the header, on demand: the bank's tabs, or bag slots, and buying one more)
+	win.tabsWord = Word(win, "tabs", function()
+		win.showTabs = not win.showTabs
+		Refresh(win)
+	end, function(tooltip)
+		if win.bankBags then
+			tooltip:AddLine("The bank's bag slots", SOFT[1], SOFT[2], SOFT[3])
+			tooltip:AddLine(ns.MUTED .. "Put on a bag, swap one, take one off, buy one more|r", nil, nil, nil, true)
+		elseif win.tabBags then
+			tooltip:AddLine("The bank's tabs and their bags", SOFT[1], SOFT[2], SOFT[3])
+			tooltip:AddLine(ns.MUTED .. "Put a bag in a tab, swap one, take one off, buy one more|r", nil, nil, nil, true)
+		else
+			tooltip:AddLine("The bank's tabs", SOFT[1], SOFT[2], SOFT[3])
+			tooltip:AddLine(ns.MUTED .. "How full each is, and buying one more|r", nil, nil, nil, true)
+		end
+	end)
+	win.tabsWord:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
+	-- (buying a bag slot, or a tab where the client has no button of its own for it: the game's own bank page,
+	-- with its price and confirmation; put away again on BANKFRAME_CLOSED)
+	function win.Reveal()
+		local frame = _G.BankFrame
+		if not frame then return end
+		revealing = true
+		Aside(false)
+		frame:SetParent(UIParent)
+		win:Hide()
+	end
+	win.tabsText = Text(win, "GameFontHighlightSmall", MUTED_RGB)
+	win.tabsText:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -HEAD - 4)
+	win.buyWord = Word(win, "", function() if win.buy then win.buy() end end, function(tooltip)
+		tooltip:AddLine(win.buyTip or "", SOFT[1], SOFT[2], SOFT[3])
+		tooltip:AddLine(ns.MUTED .. (win.buyHow or "") .. "|r", nil, nil, nil, true)
+	end)
+	win.buyWord:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -HEAD - 1)
+end
+
+-- The foot: free room, and money.
+local function MakeFoot(win)
 	win.freeText = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.money = Text(win, "GameFontHighlightSmall", SOFT)
 	win.money:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, PAD + 10)
@@ -793,22 +753,35 @@ local function MakeWindow(kind)
 	ghostGround:SetColorTexture(1, 1, 1, 0.045)
 	win.ghost.text = Text(win.ghost, "GameFontHighlightSmall", MUTED_RGB)
 	win.ghost.text:SetPoint("CENTER")
+end
 
-	-- (new items glow a moment)
-	win:SetScript("OnUpdate", function(self)
-		local now = GetTime()
-		if now > glowUntil + 0.1 then return end
-		for _, row in pairs(self.buttons) do
-			for _, button in pairs(row) do
-				local at = button.sereneGlowAt
-				if at then
-					local alpha = 1 - (now - at) / GLOW_TIME
-					button.sereneGlow:SetAlpha(math.max(0, alpha))
-					if alpha <= 0 then button.sereneGlowAt = nil end
-				end
+-- (new items glow a moment)
+local function FadeGlows(self)
+	local now = GetTime()
+	if now > glowUntil + 0.1 then return end
+	for _, row in pairs(self.buttons) do
+		for _, button in pairs(row) do
+			local at = button.sereneGlowAt
+			if at then
+				local alpha = 1 - (now - at) / GLOW_TIME
+				button.sereneGlow:SetAlpha(math.max(0, alpha))
+				if alpha <= 0 then button.sereneGlowAt = nil end
 			end
 		end
-	end)
+	end
+end
+
+local function MakeWindow(kind)
+	local win = Window.Make(kind == "bags" and "SereneBags" or "SereneBank", PAD * 2 + SIZE, HEAD + FOOT)
+	win.kind = kind
+	win:SetMovable(true)
+	win.holders, win.buttons, win.offline, win.headers, win.slots = {}, {}, {}, {}, {}
+	Drags(win, win)
+	MakeHead(win)
+	if kind == "bags" then MakeBagWords(win) else MakeBankWords(win) end
+	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
+	MakeFoot(win)
+	win:SetScript("OnUpdate", FadeGlows)
 	tinsert(UISpecialFrames, win:GetName())
 	Place(win)
 	return win
@@ -828,10 +801,9 @@ local function SpecialWords(special)
 	return table.concat(words, "  ·  ")
 end
 
-local function Layout(win, sections, live, free, special, character)
-	local columns = Columns()
-	local width = PAD * 2 + columns * SIZE + (columns - 1) * GAP
-	local used = {}
+-- The sections from the top (under the header and its row), each a header and its cells; where they end, and how
+-- many plain buttons the remembered cells took.
+local function LaySections(win, sections, live, columns, width, used)
 	local y = -HEAD - (win.rowHeight or 0)
 	local headerIndex, offlineIndex = 0, 0
 	for _, section in ipairs(sections) do
@@ -867,20 +839,25 @@ local function Layout(win, sections, live, free, special, character)
 		y = y - math.ceil(#section.cells / columns) * (SIZE + GAP) + GAP - SECTION_GAP
 	end
 	for index = headerIndex + 1, #win.headers do win.headers[index]:Hide() end
+	return y, offlineIndex
+end
 
-	-- nothing to show
+-- Nothing to show: a word (never seen: where to see it); where it ends.
+local function LayEmpty(win, sections, y, width, unseen)
 	win.empty:Hide()
-	if not sections[1] then
-		win.empty:ClearAllPoints()
-		win.empty:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y - 4)
-		win.empty:SetWidth(width - PAD * 2)
-		win.empty:SetText(character == false and "Not seen yet: visit a banker once." or "Empty.")
-		win.empty:Show()
-		y = y - 24
-	end
+	if sections[1] then return y end
+	win.empty:ClearAllPoints()
+	win.empty:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y - 4)
+	win.empty:SetWidth(width - PAD * 2)
+	win.empty:SetText(unseen and "Not seen yet: visit a banker once." or "Empty.")
+	win.empty:Show()
+	return y - 24
+end
 
-	-- the foot: the free cell (the game's own, to drop an item on), the free room in special bags, money
-	local freeButton = live and free.bag and LiveButton(win, free.bag, free.slot)
+-- The foot: the free cell (the game's own, to drop an item on), the free room in special bags, money.
+local function LayFoot(win, view, used)
+	local free = view.free
+	local freeButton = view.live and free.bag and LiveButton(win, free.bag, free.slot)
 	if freeButton then
 		PaintLive(freeButton, nil, free.count)
 		freeButton:ClearAllPoints()
@@ -893,16 +870,18 @@ local function Layout(win, sections, live, free, special, character)
 		win.ghost:Show()
 	end
 	local words = (free.count or 0) .. " free"
-	local specials = SpecialWords(special)
+	local specials = SpecialWords(view.special)
 	if specials ~= "" then words = words .. "   " .. specials end
 	win.freeText:ClearAllPoints()
 	win.freeText:SetPoint("LEFT", win, "BOTTOMLEFT", PAD + SIZE + 8, PAD + SIZE / 2)
 	win.freeText:SetText(words)
 	win.money:ClearAllPoints()
 	win.money:SetPoint("RIGHT", win, "BOTTOMRIGHT", -PAD, PAD + SIZE / 2)
-	win.money:SetText(win.kind == "bags" and Money(character and character.money) or "")
+	win.money:SetText(win.kind == "bags" and Money(view.character and view.character.money) or "")
+end
 
-	-- what is not shown now
+-- What is not shown now: hidden, and no longer a cell's.
+local function Clear(win, used, offlineIndex)
 	for _, row in pairs(win.buttons) do
 		for _, button in pairs(row) do
 			if not used[button] then
@@ -915,6 +894,17 @@ local function Layout(win, sections, live, free, special, character)
 		win.offline[index]:Hide()
 		win.offline[index].sereneCell = nil
 	end
+end
+
+-- view: what the window shows, { live, free, special, character, unseen } (Refresh).
+local function Layout(win, sections, view)
+	local columns = Columns()
+	local width = PAD * 2 + columns * SIZE + (columns - 1) * GAP
+	local used = {}
+	local y, offlineIndex = LaySections(win, sections, view.live, columns, width, used)
+	y = LayEmpty(win, sections, y, width, view.unseen)
+	LayFoot(win, view, used)
+	Clear(win, used, offlineIndex)
 	win:SetSize(width, -y + FOOT)
 end
 
@@ -926,15 +916,17 @@ Refresh = function(win)
 	if live and protectedButtons and InCombatLockdown() then win.pending = true return end
 	win.pending = false
 	local where = win.kind == "bags" and "bags" or "bank"
-	local entries, free, special, character
+	-- (what it shows: live or remembered; unseen: nothing remembered of it yet)
+	local view, entries = { live = live }, nil
 	if live then
-		entries, free, special = Scan(win.kind == "bags" and BagIDs() or BankIDs())
-		Remember(where, entries, free, special)
-		character = Mine()
+		entries, view.free, view.special = Scan(win.kind == "bags" and BagIDs() or BankIDs())
+		Remember(where, entries, view.free, view.special)
+		view.character = Mine()
 	else
-		entries, free, special, character = Remembered(Viewing(win), where)
-		if not entries then entries, free, special, character = {}, { count = 0 }, {}, false end
+		entries, view.free, view.special, view.character = Remembered(Viewing(win), where)
+		if not entries then entries, view.free, view.special, view.unseen = {}, { count = 0 }, {}, true end
 	end
+	local character = view.character
 	local name = Viewing(win)
 	win.who:SetWords(ClassHex(character and character.class) .. name .. "|r")
 	local notes = {}
@@ -949,7 +941,7 @@ Refresh = function(win)
 	end
 	if win.kind == "bank" then ns.BankTabsRow(win, live) else ns.BagSlotsRow(win, live) end
 	ns.BagRoom.Suggest(win, live)
-	Layout(win, Sections(entries), live, free, special, character)
+	Layout(win, Sections(entries), view)
 	ns.BagSlotsHover(win)
 end
 
@@ -1018,36 +1010,9 @@ local function Stow()
 	frame:SetParent(NoTabYet() and UIParent or hidden)
 end
 
--- The game's bank page shown by the game but out of sight: no opacity, off the screen (clamping would pull it back),
--- or back where the game's panel layout put it. (The layout still keeps the left place for it during that visit.)
-local OFF_SCREEN = -10000
-local kept, clamped
-function Aside(away)
-	local frame = _G.BankFrame
-	if not frame then return end
-	if away then
-		local _, _, _, x = frame:GetPoint(1)
-		-- (already aside: the points kept are still the game's, not overwritten with these)
-		if x ~= OFF_SCREEN then
-			kept = {}
-			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
-		end
-		if frame.IsClampedToScreen and frame:IsClampedToScreen() then
-			clamped = true
-			frame:SetClampedToScreen(false)
-		end
-		frame:SetAlpha(0)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
-	elseif kept then
-		frame:SetAlpha(1)
-		frame:ClearAllPoints()
-		for _, point in ipairs(kept) do frame:SetPoint(point[1], point[2], point[3], point[4], point[5]) end
-		kept = nil
-		if clamped then frame:SetClampedToScreen(true) end
-		clamped = nil
-	end
-end
+-- The game's bank page shown by the game but out of sight (Window.lua), or back where the game's panel layout put it.
+-- (The layout still keeps the left place for it during that visit.)
+Aside = function(away) ns.Window.Aside(_G.BankFrame, away) end
 
 -- (the page truly showing, and not to buy a tab: aside; again whenever the game's layout places its panels, and a
 -- frame later, should the game place it once more)
@@ -1227,7 +1192,7 @@ end
 
 ns.BagsSections = Sections -- (tests)
 -- (the windows' measures and words, for what is drawn in them by other files: BagSlots.lua, BagRoom.lua)
-ns.bags = { PAD = PAD, HEAD = HEAD, GAP = GAP, SIZE = SIZE, GLASS = GLASS, Text = Text, Word = Word, Drags = Drags,
+ns.bags = { PAD = PAD, HEAD = HEAD, GAP = GAP, SIZE = SIZE, Word = Word, Drags = Drags,
 	Refresh = function(win) return Refresh(win) end, Window = function() return bags end, Kept = Kept, Keep = Keep,
 	SpecialKind = SpecialKind }
 

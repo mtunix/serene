@@ -2,61 +2,69 @@
 -- brings it back at once. Never in a fight, in Edit Mode or while peeking.
 
 local ns = wow.load({ "Core.lua", "Fade.lua", "Modes.lua" })
-local loaded = wow.now -- (Modes counts "still" from when its file loaded)
 
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.03 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
+-- (the mode is looked at every 0.1 s: each check here half a second either side of the moment it changes)
 
 test("still for idleAfter seconds (120 by default): rest", function()
 	wow.login({})
-	eq(ns.ModesMode(loaded + 119), nil)
-	eq(ns.ModesMode(loaded + 120), "rest")
+	wow.advance(119.5)
+	eq(ns.ModeNow(), nil)
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
 	ns.db.idleAfter = 300
-	eq(ns.ModesMode(loaded + 299), nil)
-	eq(ns.ModesMode(loaded + 300), "rest")
+	wow.advance(179)
+	eq(ns.ModeNow(), nil, "idleAfter raised: awake again until it passes")
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
 end)
 
 test("away (the game's AFK): rest after 8 s still", function()
 	wow.login({})
 	wow.player.afk = true
-	eq(ns.ModesMode(loaded + 7.9), nil)
-	eq(ns.ModesMode(loaded + 8), "rest")
+	wow.advance(7.5)
+	eq(ns.ModeNow(), nil)
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
 end)
 
 test("a secret AFK answer is not taken as away", function()
 	wow.login({})
 	UnitIsAFK = function() return wow.secret(true) end
-	eq(ns.ModesMode(loaded + 10), nil)
+	wow.advance(10)
+	eq(ns.ModeNow(), nil)
 end)
 
 test("idle switched off: never rest", function()
 	wow.login({ idle = false })
 	wow.player.afk = true
-	eq(ns.ModesMode(loaded + 10000), nil)
+	wow.advance(1000, 1)
+	eq(ns.ModeNow(), nil)
 end)
 
 test("never in Edit Mode or while the peek key is held", function()
 	wow.login({})
 	EditModeManagerFrame.IsEditModeActive = function() return true end
-	eq(ns.ModesMode(loaded + 1000), nil)
+	wow.advance(1000, 1)
+	eq(ns.ModeNow(), nil)
 	EditModeManagerFrame.IsEditModeActive = nil
 	Serene_Peek("down")
-	eq(ns.ModesMode(loaded + 1000), nil)
+	wow.advance(1)
+	eq(ns.ModeNow(), nil)
 	Serene_Peek("up")
-	eq(ns.ModesMode(loaded + 1000), "rest")
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
 end)
 
 test("never in a fight; the fight's end counts as being awake", function()
 	wow.login({})
 	wow.fight(true)
-	eq(ns.ModesMode(loaded + 1000), nil)
-	wow.now = loaded + 1000
+	wow.advance(1000, 1)
+	eq(ns.ModeNow(), nil)
 	wow.fight(false)
-	eq(ns.ModesMode(wow.now + 119), nil, "counted again from the fight's end")
-	eq(ns.ModesMode(wow.now + 120), "rest")
+	wow.advance(119.5)
+	eq(ns.ModeNow(), nil, "counted again from the fight's end")
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
 end)
 
 test("the interface fades out (1.2 s) after idleAfter, and is back at once (0.25 s) when the mouse moves", function()
@@ -67,7 +75,7 @@ test("the interface fades out (1.2 s) after idleAfter, and is back at once (0.25
 	wow.advance(0.5)
 	eq(ns.ModeNow(), "rest", "30 s still")
 	wow.advance(0.5)
-	near(UIParent:GetAlpha(), 0.5, "halfway out after 0.6 s")
+	near(UIParent:GetAlpha(), 0.5, 0.03, "halfway out after 0.6 s")
 	wow.advance(0.7)
 	eq(UIParent:GetAlpha(), 0)
 	wow.cursorX = 600
@@ -136,5 +144,5 @@ test("Serene never touches UIParent's opacity while you are active", function()
 		wow.cursorX = (wow.cursorX or 500) + 10
 		wow.advance(1)
 	end
-	near(UIParent:GetAlpha(), 0.7)
+	near(UIParent:GetAlpha(), 0.7, 0.03)
 end)

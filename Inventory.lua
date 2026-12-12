@@ -5,18 +5,16 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- and name (SereneDB.inv). Bags.lua keeps it (each look at your bags, and at the bank while at a banker) and shows it
 -- (another character's bags, the bank from anywhere). Item tooltips say how many are in the bank or on your other
 -- characters: only what you wouldn't see anyway (with "bags" and "bagCounts" on).
---   ns.Inventory.Me()                       the realm and your name
---   Realm(), Mine()                         every character on this realm; yours (its money and class kept fresh)
+--   ns.Inventory.Characters(), Mine()       every character on this realm; yours (its money and class kept fresh)
 --   Remember(where, entries, free, special) "bags" or "bank", as just scanned
 --   Remembered(name, where)                 a character's, as entries again: entries, free, special, character
---   ClassHex(class)                         a class's colour, as a text colour
 
 local IdOf = ns.Items.IdOf
 local countsIndex -- itemID -> { name -> { bags, bank } }, built when asked
 
 local Me = ns.Me
 
-local function Realm()
+local function Characters()
 	local realm = Me()
 	ns.db.inv[realm] = ns.db.inv[realm] or {}
 	return ns.db.inv[realm]
@@ -24,7 +22,7 @@ end
 
 local function Mine()
 	local _, name = Me()
-	local characters = Realm()
+	local characters = Characters()
 	local me = characters[name] or {}
 	characters[name] = me
 	me.class = Clean(select(2, Safe(UnitClass, "player"))) or me.class
@@ -44,7 +42,7 @@ local function Remember(where, entries, free, special)
 end
 
 local function Remembered(name, where)
-	local character = Realm()[name]
+	local character = Characters()[name]
 	if not character or type(character[where]) ~= "table" then return nil end
 	local entries = {}
 	for _, item in ipairs(character[where]) do
@@ -55,23 +53,14 @@ local function Remembered(name, where)
 	return entries, { count = character[where .. "Free"] or 0 }, character[where .. "Special"] or {}, character
 end
 
-local function ClassHex(class)
-	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
-	local color = colors and class and colors[class]
-	if not color then return ns.SOFT end
-	return ("|cff%02x%02x%02x"):format(color.r * 255, color.g * 255, color.b * 255)
-end
-
-
-ns.Inventory = { Me = Me, Realm = Realm, Mine = Mine, Remember = Remember, Remembered = Remembered,
-	ClassHex = ClassHex }
+ns.Inventory = { Characters = Characters, Mine = Mine, Remember = Remember, Remembered = Remembered }
 
 -- Counts in item tooltips -------------------------------------------------------------------------------------------------
 
 local function Index()
 	if countsIndex then return countsIndex end
 	countsIndex = {}
-	for name, character in pairs(Realm()) do
+	for name, character in pairs(Characters()) do
 		for _, where in ipairs({ "bags", "bank" }) do
 			for _, item in ipairs(type(character[where]) == "table" and character[where] or {}) do
 				local id = IdOf(item[1])
@@ -116,8 +105,8 @@ local function OnItemTooltip(tooltip, data)
 	if mine then table.insert(others, 1, me) end
 	tooltip:AddLine(" ")
 	for _, name in ipairs(others) do
-		local character = Realm()[name] or {}
-		tooltip:AddDoubleLine(ClassHex(character.class) .. name .. "|r", ns.MUTED .. CountWords(holders[name]) .. "|r")
+		local character = Characters()[name] or {}
+		tooltip:AddDoubleLine(ns.ClassHex(character.class) .. name .. "|r", ns.MUTED .. CountWords(holders[name]) .. "|r")
 	end
 	if (tonumber(Clean(tooltip.shownMoneyFrames)) or 0) == 0 then tooltip:Show() end
 end

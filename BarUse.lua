@@ -19,9 +19,10 @@ local LEAST_HOURS = 1         -- an action's presses counted for keys only after
 local BUSY_RATE = 5           -- presses an hour: an action worth an easy key
 local SWAPS = 3
 local ROWS = 10
+local REDRAW_AFTER = 0.6      -- seconds after a click before the review is drawn again
 local INK = ns.INK
-local GOLD = { 1, 0.82, 0.35 }
-local TEXT = { 0.92, 0.91, 0.88 }
+local GOLD = ns.GOLD_RGB
+local TEXT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 
@@ -33,6 +34,9 @@ local panel
 local settled = false
 
 local function Hours(seconds) return seconds / 3600 end
+
+-- Unused: not pressed in this many hours of play.
+local function UnusedHours() return tonumber(ns.db.barUseHours) or ns.DEFAULTS.barUseHours end
 
 -- The slots as they are: an action new in a slot starts counting from now.
 local function Look(slot)
@@ -101,7 +105,7 @@ local function Since(entry) return store.played - (entry.last or entry.since or 
 local function Unused()
 	local list = {}
 	if not store then return list end
-	local limit = (tonumber(ns.db.barUseHours) or 10) * 3600
+	local limit = UnusedHours() * 3600
 	for slot, where in pairs(OnScreen()) do
 		local entry = store.slots[slot]
 		if entry and not store.keep[entry.what] and Since(entry) >= limit then
@@ -283,59 +287,56 @@ local function Where(where)
 	return ("%s, button %d, %s"):format(where.bar, where.index, KeyText(where.key))
 end
 
-Fill = function()
-	if not panel or not panel:IsShown() then return end
-	for _, row in ipairs(panel.rows) do
-		row:Hide()
-		for _, chip in ipairs(row.chips or {}) do chip:Hide() end
+-- The review is drawn top down on a sheet: { y, the next row's top; used, rows used so far }. Each row taken moves
+-- y down, and the sections add their own heads and room between them.
+local function NextRow(sheet)
+	sheet.used = sheet.used + 1
+	local row = panel.rows[sheet.used]
+	if not row then
+		row = Row(panel, 0)
+		row.chips = {}
+		panel.rows[sheet.used] = row
 	end
-	for _, head in ipairs(panel.heads) do head:Hide() end
-	local y, used = -40, 0
-	local function NextRow()
-		used = used + 1
-		local row = panel.rows[used]
-		if not row then
-			row = Row(panel, 0)
-			row.chips = {}
-			panel.rows[used] = row
+	row:ClearAllPoints()
+	row:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, sheet.y)
+	row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -14, sheet.y)
+	row:Show()
+	sheet.y = sheet.y - 30
+	return row
+end
+
+-- A row's buttons at its right end: { label, do, on }.
+local function Chips(row, list)
+	local x = 0
+	for index, def in ipairs(list) do
+		local chip = row.chips[index]
+		if not chip then
+			chip = Chip(row, def[1])
+			row.chips[index] = chip
 		end
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y)
-		row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -14, y)
-		row:Show()
-		y = y - 30
-		return row
+		chip:Set(def[1], def[3])
+		-- (drawn again a moment later, once the bars have changed)
+		chip:SetScript("OnClick", function() def[2]() C_Timer.After(REDRAW_AFTER, Fill) end)
+		chip:ClearAllPoints()
+		chip:SetPoint("RIGHT", row, "RIGHT", -x, 0)
+		x = x + chip:GetWidth() + 4
+		chip:Show()
 	end
-	local function Chips(row, list)
-		local x = 0
-		for index, def in ipairs(list) do
-			local chip = row.chips[index]
-			if not chip then
-				chip = Chip(row, def[1])
-				row.chips[index] = chip
-			end
-			chip:Set(def[1], def[3])
-			-- (drawn again a moment later, once the bars have changed)
-			chip:SetScript("OnClick", function() def[2]() C_Timer.After(0.6, Fill) end)
-			chip:ClearAllPoints()
-			chip:SetPoint("RIGHT", row, "RIGHT", -x, 0)
-			x = x + chip:GetWidth() + 4
-			chip:Show()
-		end
-	end
-	local hours = tonumber(ns.db.barUseHours) or 10
+end
+
+local function FillUnused(sheet)
 	local unused = Unused()
-	Head(1, ("Not pressed in %d h of play"):format(hours), y)
-	y = y - 18
+	Head(1, ("Not pressed in %d h of play"):format(UnusedHours()), sheet.y)
+	sheet.y = sheet.y - 18
 	if #unused == 0 then
-		local row = NextRow()
+		local row = NextRow(sheet)
 		row.icon:SetTexture(nil)
 		row.name:SetText("Every button on your bars is in use.")
 		row.detail:SetText("")
 	end
 	for index = 1, math.min(#unused, ROWS) do
 		local u = unused[index]
-		local row = NextRow()
+		local row = NextRow(sheet)
 		row.icon:SetTexture(Icon(u.slot))
 		row.name:SetText(ActionName(u.slot) or "?")
 		row.detail:SetText(("%s  ·  %d h unused"):format(Where(u.where), math.floor(Hours(Since(u.entry)))))
@@ -347,23 +348,26 @@ Fill = function()
 		})
 	end
 	if #unused > ROWS then
-		local row = NextRow()
+		local row = NextRow(sheet)
 		row.icon:SetTexture(nil)
 		row.name:SetText(("and %d more"):format(#unused - ROWS))
 		row.detail:SetText("")
 	end
+end
+
+local function FillSwaps(sheet)
 	local swaps = Swaps()
-	y = y - 8
-	Head(2, "Easier keys", y)
-	y = y - 18
+	sheet.y = sheet.y - 8
+	Head(2, "Easier keys", sheet.y)
+	sheet.y = sheet.y - 18
 	if #swaps == 0 then
-		local row = NextRow()
+		local row = NextRow(sheet)
 		row.icon:SetTexture(nil)
 		row.name:SetText("Your busiest actions have good keys.")
 		row.detail:SetText("Learnt from your presses; more play, better advice.")
 	end
 	for _, s in ipairs(swaps) do
-		local row = NextRow()
+		local row = NextRow(sheet)
 		row.icon:SetTexture(Icon(s.busy.slot))
 		row.name:SetText(("%s  (%d an hour, %s)"):format(ActionName(s.busy.slot) or "?", math.floor(s.busy.rate + 0.5),
 			KeyText(s.busy.where.key)))
@@ -371,7 +375,19 @@ Fill = function()
 			math.floor(s.quiet.rate + 0.5), KeyText(s.quiet.where.key)))
 		Chips(row, { { "Swap", function() Swap(s.busy.slot, s.quiet.slot) end } })
 	end
-	panel:SetHeight(-y + 12)
+end
+
+Fill = function()
+	if not panel or not panel:IsShown() then return end
+	for _, row in ipairs(panel.rows) do
+		row:Hide()
+		for _, chip in ipairs(row.chips or {}) do chip:Hide() end
+	end
+	for _, head in ipairs(panel.heads) do head:Hide() end
+	local sheet = { y = -40, used = 0 }
+	FillUnused(sheet)
+	FillSwaps(sheet)
+	panel:SetHeight(-sheet.y + 12)
 end
 
 function ns.BarUseUnkeep()
@@ -403,7 +419,7 @@ local function Notice()
 	if #list == 0 or said == store.told then return end
 	store.told = said
 	ns.Print(("%d button%s on your bars not pressed in %d h of play  -  /serene review"):format(#list,
-		#list == 1 and "" or "s", tonumber(ns.db.barUseHours) or 10))
+		#list == 1 and "" or "s", UnusedHours()))
 end
 
 local function Init()
