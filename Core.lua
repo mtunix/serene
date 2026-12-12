@@ -31,7 +31,7 @@ ns.DEFAULTS = {
 	hintBuffSoon = true, -- a class buff running out: what renews it glows faintly (Hints.lua)
 	hintBuffSoonAt = 120, -- running out: less than this many seconds left
 	hintLast = {},   -- per character: the spell of a group (armor, blessing, aspect...) used last
-	actionBars = true, -- the action bars made calm (ActionBars.lua)
+	actionBars = true, -- the action bars made calm (ActionBars.lua; a reload to switch)
 	barKeys = true,    -- the keys on the buttons
 	barNames = false,  -- macro names on the buttons
 	barEmpty = false,  -- empty slots shown too (off: see-through, shown faintly while dragging)
@@ -63,7 +63,7 @@ ns.DEFAULTS = {
 	barSupplies = true,      -- Serene's supply macros kept on the best you carry (BarSupplies.lua)
 	barUse = true,           -- unused buttons pointed out, easier keys suggested (BarUse.lua)
 	barUseHours = 10,        -- unused: not pressed in this many hours of play
-	barTotems = true,        -- the shaman's totem bar in the bars' look, telling what stands (Totems.lua; a reload)
+	barTotems = true,        -- the shaman's totem bar in the bars' look, telling what stands (Totems.lua; a reload to switch)
 	xpGain = true,     -- experience gained: its bar shown, the new part lit (Experience.lua)
 	toast = true,      -- the game's recipe and achievement toasts in Serene's look (Toasts.lua; a reload to switch)
 	-- toastAt: where the toasts appear, { x from the screen's middle, y from its bottom } (unset: the game's place)
@@ -144,7 +144,7 @@ ns.DEFAULTS = {
 	topItems = { queue = true, zone = true, coords = true, xp = true, gold = true, bags = true, repair = true, loot = true,
 		perf = true, volume = false, clock = true },
 	groups = { bars = true, unit = true, minimap = true, buffs = true, menu = true, party = false },
-	bags = true,       -- Serene's bags and bank (Bags.lua)
+	bags = true,       -- Serene's bags and bank (Bags.lua; a reload to switch)
 	bagColumns = 10,   -- cells in a row
 	bagCounts = true,  -- item tooltips: how many in the bank and on your other characters
 	bankAt = "bags",   -- where the bank opens: "bags" (beside Serene's bags, as a merchant's window) or "free" (where you put it)
@@ -164,6 +164,12 @@ ns.DEFAULTS = {
 	flight = true,         -- a flight's time: a band on a flight, the time in the flight map's tooltips (Flight.lua)
 	flightAt = "top",      -- where the band shows on a flight: "top" (under the top bar) or "cast" (where your cast bar is)
 }
+
+-- Settings a module reads only at login (off, it returns from its init early; on, it has hooked the game, which can't
+-- be undone): a change takes a /reload. The settings panel offers one, and the setup ends with one.
+ns.RELOAD = { chat = true, minimap = true, menuBar = true, actionBars = true, barTotems = true, units = true, party = true,
+	partyAuras = true, castBar = true, auras = true, auraUnits = true, auraPlates = true, auraFrame = true, bags = true,
+	toast = true }
 
 -- Saved, but not settings: what the files keep in SereneDB themselves (so no default). Anything saved that is neither
 -- this nor a setting is let go at login (a setting or a dump no file reads any more), so a new one goes here, on

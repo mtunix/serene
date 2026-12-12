@@ -113,16 +113,15 @@ end },
 
 The row builders are `Header(column, text)`, `Toggle(column, text, path, opts)`, `Choice(column, text, path, options, opts)` with options as `{ value, label }` pairs shown as pills, `Slider(column, text, path, low, high, step, show, opts)` where `show(value)` formats the number, `Actions(column, text, actions, opts)` for buttons that run a function, and `Note(column, text, opts)`, quiet text that wraps within the column's width, its row as tall as its lines. A path names a setting, `"fade"` or `"groups.bars"`, and the file's `Get` and `Set` read and write it.
 
-The options the rows take (`reload` only on toggles):
+The options the rows take:
 
 | Option | Effect |
 |---|---|
 | `depends` | settings the row needs: `"key"` on, `"!key"` off, or `"key=value"`; unmet, the row dims to 40% but stays clickable |
 | `after` | a function run after the value changes |
 | `note` | a short muted word beside the label, such as `"reload"` |
-| `reload` | changing it shows the gold "Reload to apply" button, which stays up until a reload even if you switch back (`needsReload`) |
 
-Toggles and choices apply at once through `Apply`, which calls `ns.Refresh()` and then every control's `Update()`; sliders call `ns.Refresh()` as they move. `tools/test/spec/settings.lua` checks that every control names a real setting of the right type, and that a choice only offers values its setting's comment in `ns.DEFAULTS` lists.
+Toggles and choices apply at once through `Apply`, which calls `ns.Refresh()` and then every control's `Update()`; sliders call `ns.Refresh()` as they move. Changing a setting that is read only at login, one in `ns.RELOAD` (Core.lua, beside `ns.DEFAULTS`), shows the gold "Reload to apply" button, which stays up until a reload even if you switch back (`needsReload`). `tools/test/spec/settings.lua` checks that every control names a real setting of the right type, that a choice only offers values its setting's comment in `ns.DEFAULTS` lists, and that a switch's note says "reload" exactly when `ns.RELOAD` has its setting, as its comment in `ns.DEFAULTS` does.
 
 ## Setup.lua
 
@@ -137,7 +136,7 @@ The pages' rows are the settings panel's own controls, built through `ns.Setting
 
 The presets are three cards, one under the other: **Serene** (the defaults), **Always in view** (nothing fades or rests, the quest tracker shown) and **A light touch** (the game's own bars, unit frames, cast bar, buffs, bags, merchant, menu, swing timer and toasts; no top bar, readiness or hints). Picking one sets every key any preset names, to that preset's value or else the default, so picking one after another never leaves a mix; settings no preset names stay as they are. The card whose keys match the settings now is gold, so a fresh install opens with Serene chosen.
 
-The setup keeps the values of the settings read only at login (`RELOAD`, the same ones the panel marks "reload") as they were at login. If any differs on the last page, its button is "Reload" and reloads the interface; closed any other way, a line in the chat says a `/reload` is owed.
+The setup keeps the values of the settings read only at login (`ns.RELOAD`, the same ones the panel offers a reload for) as they were at login. If any differs on the last page, its button is "Reload" and reloads the interface; closed any other way, a line in the chat says a `/reload` is owed.
 
 A version that brings settings worth showing gets an entry at the end of `NEWS`: `{ version, header, build }`, where `build(column)` adds the rows. Its version is never newer than the TOC's `## Version`, which `spec/setup.lua` checks; a version with nothing to switch needs no entry.
 
