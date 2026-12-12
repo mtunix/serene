@@ -1833,7 +1833,12 @@ C_ChatInfo = { GetChannelShortcut = function() end, IsChannelRegional = function
 C_FriendList = { GetNumFriends = function() return 0 end, GetFriendInfoByIndex = function() end, GetFriendInfo = function() end, IsFriend = function() return false end }
 C_GuildInfo = { GuildRoster = function() end }
 GuildRoster = function() end
-C_NamePlate = { GetNamePlates = function() return {} end, GetNamePlateForUnit = function() end }
+-- (the nameplates up: wow.nameplates, each a frame of a test's with its namePlateUnitToken)
+wow.nameplates = {}
+C_NamePlate = { GetNamePlates = function() return { unpack(wow.nameplates) } end,
+	GetNamePlateForUnit = function(unit)
+		for _, plate in ipairs(wow.nameplates) do if plate.namePlateUnitToken == unit then return plate end end
+	end }
 C_Texture = { GetAtlasInfo = function(atlas) return { width = 16, height = 16, file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function() return false end }
 C_Bank = { FetchPurchasedBankTabIDs = function() return {} end, FetchPurchasedBankTabData = function() return {} end,
