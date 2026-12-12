@@ -1,6 +1,6 @@
 -- The stub's own rules, where a spec could trip over them (tools/test/wow.lua).
 
-wow.load({ "Core.lua" })
+local ns = wow.load({ "Core.lua" })
 
 test("a frame's part whose key starts with a verb reads as a method; using it says what happened", function()
 	local frame = CreateFrame("Frame")
@@ -9,4 +9,17 @@ test("a frame's part whose key starts with a verb reads as a method; using it sa
 	eq(frame.Icon, nil, "a key that is no verb: nil")
 	frame.CancelButton = CreateFrame("Button", nil, frame)
 	eq(frame.CancelButton:GetObjectType(), "Button", "made in the spec: the part")
+end)
+
+test("the stub's secrets behave like the client's", function()
+	local s = wow.secret(5)
+	ok(issecretvalue(s))
+	eq(type(s), "number", "type() says what it hides")
+	raises(function() return s + 1 end, "secret")
+	raises(function() return s < 3 end)
+	raises(function() return s.x end, "secret")
+	raises(function() return math.max(s, 1) end, "secret")
+	ok(issecretvalue(s .. "x"), "concatenating gives a secret")
+	eq(ns.Clean(s), nil, "ns.Clean drops a secret")
+	eq(ns.Clean(5), 5)
 end)
