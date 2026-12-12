@@ -34,7 +34,7 @@ local HOVER_IN, HOVER_OUT, LINGER = 0.15, 0.4, 0.8 -- seconds: the round buttons
 local INFO_EVERY = 0.25 -- seconds between the band's words written again
 local AGAIN = 2 -- seconds: buttons added by addons meanwhile, pieces the game showed again
 
-local ZONE_COLORS = {
+local ZONE_COLORS = { -- (by the game's word for the zone: GetZonePVPInfo)
 	sanctuary = { 0.55, 0.85, 1 }, friendly = { 0.55, 0.92, 0.55 }, hostile = { 1, 0.5, 0.45 },
 	contested = { 1, 0.78, 0.4 }, arena = { 1, 0.5, 0.45 }, combat = { 1, 0.5, 0.45 },
 }
@@ -470,19 +470,22 @@ local function Layout()
 end
 
 -- Under the map: the zone, where you stand and the time -------------------------------------------------------------
+-- (the top bar says the same: these are its too, there with the compass off)
 
-local function Coordinates()
+-- Where you stand on the zone's map, in percent: x, y; nil where there is none.
+function ns.Coordinates()
 	local map = C_Map and Clean(Safe(C_Map.GetBestMapForUnit, "player"))
 	if not map then return nil end
 	local position = Safe(C_Map.GetPlayerMapPosition, map, "player")
 	if type(position) ~= "table" or not position.GetXY then return nil end
 	local x, y = Safe(position.GetXY, position)
 	x, y = Clean(x), Clean(y)
+	-- (0, 0: no position here, as in an instance)
 	if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
-	return ("%.1f, %.1f"):format(x * 100, y * 100)
+	return x * 100, y * 100
 end
 
-local function Clock()
+function ns.Clock()
 	-- (the game's own clock, in its 12 or 24 hour setting; else the computer's)
 	if GameTime_GetTime then
 		local text = Clean(Safe(GameTime_GetTime, true))
@@ -491,14 +494,19 @@ local function Clock()
 	return date("%H:%M")
 end
 
+-- The zone's colour: sanctuary, friendly, hostile, contested...
+function ns.ZoneColor()
+	return ZONE_COLORS[Clean(Safe(GetZonePVPInfo)) or ""] or DEFAULT_ZONE
+end
+
 local function UpdateInfo()
 	local zone = Clean(Safe(GetMinimapZoneText)) or Clean(Safe(GetZoneText)) or ""
-	local kind = Clean(Safe(GetZonePVPInfo))
-	local c = ZONE_COLORS[kind or ""] or DEFAULT_ZONE
+	local c = ns.ZoneColor()
 	info.zone:SetText(zone)
 	info.zone:SetTextColor(c[1], c[2], c[3])
-	local where = Coordinates()
-	info.line:SetText(where and (where .. "  ·  " .. Clock()) or Clock())
+	local x, y = ns.Coordinates()
+	local clock = ns.Clock()
+	info.line:SetText(x and (("%.1f, %.1f"):format(x, y) .. "  ·  " .. clock) or clock)
 end
 
 local function Gradient(texture, fromAlpha, toAlpha)
