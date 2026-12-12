@@ -266,7 +266,7 @@ ns.INK = { 0.035, 0.04, 0.05 }  -- the glass
 -- A class's colour as a text colour ("|cff..."), from its token ("MAGE"); warm white for a class not known. (An
 -- addon's own class colours, CUSTOM_CLASS_COLORS, before the game's.)
 function ns.ClassHex(class)
-	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
+	local colors = _G.CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
 	local color = type(class) == "string" and ((colors and colors[class])
 		or (C_ClassColor and ns.Safe(C_ClassColor.GetClassColor, class))) or nil
 	if type(color) ~= "table" or type(color.r) ~= "number" then return ns.SOFT end
