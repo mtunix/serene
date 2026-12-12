@@ -44,6 +44,8 @@ def main(argv):
     only = None
     if "-k" in argv:
         at = argv.index("-k")
+        if at + 1 >= len(argv):
+            sys.exit("usage: run.py [-v] [words...] [-k name]: -k wants the words a test's name has")
         only = argv[at + 1].lower()
         del argv[at:at + 2]
     folder = os.path.join(HERE, "spec")
@@ -55,18 +57,18 @@ def main(argv):
     started = time.time()
     for spec in specs:
         name = os.path.relpath(spec, ROOT)
-        # (loaded once to count its tests; each test then gets a Lua of its own, the spec's top level run again)
+        # (loaded once for its tests' names; each test then gets a Lua of its own, the spec's top level run again)
         try:
-            count = len(fresh(spec).globals().__tests)
+            tests = fresh(spec).globals().__tests
+            names = [tests[index].name for index in range(1, len(tests) + 1)]
         except Exception as problem:
             failed.append((name, "(loading the spec)", str(problem)))
             print(f"{name}: LOAD ERROR\n  {problem}")
             continue
-        for index in range(1, count + 1):
-            lua = fresh(spec)
-            test_name = lua.globals().__tests[index].name
+        for index, test_name in enumerate(names, 1):
             if only and only not in test_name.lower():
                 continue
+            lua = fresh(spec)
             good, message = lua.globals().__run(index)
             for key, n in (lua.globals().wow.missing or {}).items():
                 missing[key] = missing.get(key, 0) + n
