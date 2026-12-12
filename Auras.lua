@@ -15,7 +15,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --     place) or on its lower edge; its size chosen or the game's; the count in Serene's warm white;
 --   - the arrow that folds your buffs away (the game's) only under the mouse.
 -- Your own buffs and debuffs go to Serene's own frame instead (AuraFrame.lua) unless the game's is chosen; otherwise
--- this dresses only the others' (target, focus, nameplates).
+-- this dresses only the others' (target, focus, nameplates). The icons of Serene's own (AuraFrame.lua, UnitAuras.lua,
+-- PartyAuras.lua) take the same look from here.
 -- Each look is chosen on Serene's page ("Buffs") and applied at once.
 -- Nothing protected is touched (no frame moved, nothing written into the game's tables): all of it is safe in a fight,
 -- and it reads nothing the game keeps secret there (it passes the game's colours on without looking at them when it
