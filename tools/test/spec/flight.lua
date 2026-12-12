@@ -31,13 +31,14 @@ local function Tip(slot)
 end
 
 -- Flown: taken on the map, up a moment later, down after so many seconds.
+-- (the long middle a second a step: a flight's time is the clock's, not a count of frames)
 local function Fly(slot, seconds, between)
 	TakeTaxiNode(slot)
 	wow.advance(0.5)
 	wow.taxi = true
 	wow.advance(0.5)
 	if between then between() end
-	wow.advance(seconds - 0.5)
+	wow.advance(seconds - 0.5, 1)
 	wow.taxi = false
 	wow.advance(0.5)
 end
