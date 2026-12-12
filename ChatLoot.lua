@@ -312,7 +312,6 @@ local function OnLootEvent(frame, _, text, ...)
 	if roll then return ShowRoll(frame, roll) end
 	return false
 end
-ns.LootFilter = OnLootEvent -- (tests)
 
 -- Money, experience, reputation: one quiet line ---------------------------------------------------------------------
 
@@ -431,8 +430,6 @@ local function OnGainsEvent(frame, event, text)
 	g.entry = Refresh(frame, g.entry, GainsText(g))
 	return true
 end
-ns.GainsFilter = OnGainsEvent -- (tests)
-function ns.LootFighting(value) inFight = value end -- (tests)
 
 -- Under the mouse: who chose what.
 function ns.RollTooltip(owner, link)
