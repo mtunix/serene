@@ -73,7 +73,7 @@ Work on `dev`; merging it into `main` releases the TOC's `## Version` to CurseFo
 Run from the addon folder. Both tools need `lupa` and `luaparser`, kept outside the addon (WoW scans `AddOns/`):
 
 ```bash
-pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once, the versions CI uses
 
 python3 tools/check.py                    # parse errors, unknown globals, locals used early, accidental globals, dead code,
                                           # game calls without pcall

@@ -1,6 +1,6 @@
 """Serene's static check: every Lua file parses, every global it reads or writes is one we know, nothing is left unused.
 
-    pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+    pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once
     python3 tools/check.py                 # every .lua file in the addon; exit 1 on a problem
     python3 tools/check.py Auras.lua       # some files
     python3 tools/check.py --list          # each file's globals (to read by eye)
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.expanduser("~/.cache/serene-tools/py"))
 try:
     from luaparser import ast, astnodes
 except ImportError:
-    sys.exit("luaparser is missing: pip install --target ~/.cache/serene-tools/py lupa luaparser")
+    sys.exit("luaparser is missing: pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0")
 
 ALLOW = os.path.join(ROOT, "tools", "globals.txt")
 
