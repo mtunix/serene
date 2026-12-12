@@ -19,7 +19,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   - Serene's rhythm: in softly, away slowly (as the rest of Serene fades), and no shake on an interrupt.
 -- Settings (Serene's page, "Cast bar"; each at once, no reload): its height, its width (or Edit Mode's), the icon,
 -- the spell's name in the bar, under it (the glass grows to hold it) or none, the words' size, the time, the lag,
--- the ticks, the flash, the fade. Where it sits and its scale stay Edit Mode's.
+-- the ticks, the flash, the fade (and the shake with it). Where it sits and its scale stay Edit Mode's.
 -- Nothing protected is touched: all of it is safe in a fight.
 --   /serene castbar on|off    (a reload to switch)
 --   /serene castheight 4-24, /serene castwidth 0|80-400 (0: Edit Mode's)

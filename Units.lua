@@ -37,6 +37,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   /serene elite on|off       the game's dragon around an elite's or a rare's portrait
 --   /serene border line|none   line: the card in a hairline of the game's gold (one pixel, soft), the portrait in a
 --                hairline rim, the bars (flat) coming out of it; none: the glass capsule alone
+--   (Serene's page) partyText: a party card's number, "percent", "lost" or "none"; partyWidth: its bars' length
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local RING_EXTRA = 6  -- the hairline look: the portrait this much taller than the box (the box's corners behind it)
