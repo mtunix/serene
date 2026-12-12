@@ -142,4 +142,4 @@ The bar and the grip only take the mouse while they're visible (hover above 0.3)
 | `loot`, `gains` | ChatLoot | Loot and rolls folded; money, experience and reputation in one line |
 | `card` | ChatCard | The card over a player's name |
 
-`ns.ChatDebug` (part of `/serene debug`) prints the selected window's rect, Edit Mode's box and the widening. The other `ns.Chat*` and `ns.Loot*` names exported by these files are there for the tests.
+`ns.ChatDebug` (part of `/serene debug`) prints the selected window's rect, Edit Mode's box and the widening. Besides `ns.ChatFadeIn` and `ns.ChatBox` (ChatShell finds a window's Edit Mode box through it), the `ns.Chat*` and `ns.Loot*` names these files export (`ns.ChatStrip`, `ns.LootRead`...) are there for the tests.
