@@ -1063,7 +1063,12 @@ function IsInGroup() return false end
 function IsInRaid() return false end
 function IsInInstance() return false, "none" end
 function IsInGuild() return wow.guild ~= nil end
-function GetGuildInfo(unit) if unit == "player" and wow.guild then return wow.guild, "Member", 1 end end
+-- (yours from wow.guild; another player's from their unit's guild and guildRank)
+function GetGuildInfo(unit)
+	if unit == "player" then if wow.guild then return wow.guild, "Member", 1 end return end
+	local u = U(unit)
+	if u and u.guild then return u.guild, u.guildRank or "Member", 1 end
+end
 function GetNumGroupMembers() return 0 end
 function GetNumGuildMembers() return 0, 0 end
 function GetRealmName() return wow.player.realm end
