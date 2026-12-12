@@ -19,7 +19,6 @@ local Safe, Clean, IsSecret, Over = ns.Safe, ns.Clean, ns.IsSecret, ns.Over
 local INK = { 0.035, 0.04, 0.05 }
 local VEIL = 0.5            -- the backdrop's darkness
 local PAD_X = 6             -- room left of the words (above and below: half the line spacing, so backdrops meet)
-local TAIL = 0              -- (a soft end beyond the window's edge: none, the backdrop fills the window)
 local EDGE = 2              -- the coloured edge's width: a message naming you, a whisper, the line being written
 local TINT = 0.09           -- the gold tint over a message naming you
 local GOLD = { 1, 0.82, 0.35 }
@@ -572,13 +571,10 @@ local function Veil(line)
 	v = { alpha = -1 } -- (-1: never drawn, so the first opacity always applies)
 	v.solid = under:CreateTexture(nil, "BACKGROUND")
 	v.solid:SetColorTexture(INK[1], INK[2], INK[3], VEIL)
-	v.tail = under:CreateTexture(nil, "BACKGROUND")
-	v.tail:SetColorTexture(1, 1, 1, 1)
-	v.tail:SetWidth(math.max(1, TAIL))
 	v.tint = under:CreateTexture(nil, "BORDER")
 	v.edge = under:CreateTexture(nil, "ARTWORK")
 	v.edge:SetWidth(EDGE)
-	v.parts = { v.solid, v.tail, v.tint, v.edge }
+	v.parts = { v.solid, v.tint, v.edge }
 	for _, part in ipairs(v.parts) do part:Hide() end
 	veils[line] = v
 	return v
@@ -592,19 +588,6 @@ local function HideVeil(v)
 	v.alpha = 0
 end
 
--- A gradient's own colors carry its opacity (the game draws it whatever SetAlpha says).
-local function Tail(v, alpha)
-	local key = math.floor(alpha * 100 + 0.5)
-	if v.tailKey == key then return end
-	v.tailKey = key
-	local a = VEIL * key / 100
-	if v.tail.SetGradient and CreateColor then
-		v.tail:SetGradient("HORIZONTAL", CreateColor(INK[1], INK[2], INK[3], a), CreateColor(INK[1], INK[2], INK[3], 0))
-	else
-		v.tail:SetColorTexture(INK[1], INK[2], INK[3], a / 2)
-	end
-end
-
 -- (above and below: exactly half the spacing between lines, so two backdrops meet edge to edge and never
 -- overlap: an overlap of two veils reads as a dark line between messages)
 local function Place(v, line, width, spacing)
@@ -614,9 +597,6 @@ local function Place(v, line, width, spacing)
 		v.solid:ClearAllPoints()
 		v.solid:SetPoint("TOPLEFT", line, "TOPLEFT", -PAD_X, half)
 		v.solid:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", -PAD_X, -half)
-		v.tail:ClearAllPoints()
-		v.tail:SetPoint("TOPLEFT", v.solid, "TOPRIGHT")
-		v.tail:SetPoint("BOTTOMLEFT", v.solid, "BOTTOMRIGHT")
 		v.tint:ClearAllPoints()
 		v.tint:SetPoint("TOPLEFT", v.solid, "TOPLEFT")
 		v.tint:SetPoint("BOTTOMRIGHT", v.solid, "BOTTOMRIGHT")
@@ -722,11 +702,9 @@ local function DrawWindow(frame, elapsed)
 			if alpha ~= v.alpha then
 				v.alpha = alpha
 				v.solid:SetAlpha(alpha)
-				Tail(v, alpha)
 				v.tint:SetAlpha(alpha)
 				v.edge:SetAlpha(alpha)
 				v.solid:Show()
-				v.tail:SetShown(TAIL > 0)
 				v.tint:SetShown(mark == "named")
 				v.edge:SetShown(mark ~= nil)
 			end
