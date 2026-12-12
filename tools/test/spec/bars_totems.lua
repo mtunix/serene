@@ -87,7 +87,7 @@ function SetMultiCastSpell(slot, id)
 	wow.actions[slot] = { kind = "spell", id = id }
 end
 
-local ns = wow.load({ "Core.lua", "Actions.lua", "ActionBars.lua", "Ranks.lua", "Totems.lua" })
+local ns = wow.load({ "Core.lua", "Actions.lua", "Hints.lua", "ActionBars.lua", "Ranks.lua", "Totems.lua" })
 local A = ns.Actions
 local EARTH_SLOT = 132 + EARTH -- (MultiCastActionButton1: earth on the first page)
 
