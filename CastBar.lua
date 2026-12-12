@@ -433,20 +433,10 @@ end
 
 -- Dressing one of the game's cast bars ----------------------------------------------------------------------------
 
-local function Dress(bar)
-	if dressed[bar] or not IsRegion(bar) or not bar.SetStatusBarTexture or not bar.GetRegions then return end
-	local name = Clean(Safe(bar.GetName, bar))
-	local c = { bar = bar, others = {} }
-	c.icon = rawget(bar, "Icon") or (name and _G[name .. "Icon"])
-	c.text = rawget(bar, "Text") or (name and _G[name .. "Text"])
-	if not IsTexture(c.icon) then c.icon = nil end
-	if not IsFontString(c.text) then c.text = nil end
-	hidden = hidden or CreateFrame("Frame")
-	hidden:Hide()
-	c.fill = Safe(bar.GetStatusBarTexture, bar)
-	c.gameWidth = Clean(Safe(bar.GetWidth, bar)) -- (the game's own width, for when none is chosen)
+-- The game's art onto the hidden frame; the fill and the icon stay, the words stay: the name, and any other is a time.
+local function Tuck(c)
+	local bar = c.bar
 	c.away = {} -- (the art put away: counted for /serene debug)
-	-- (the art onto the hidden frame; the fill and the icon stay, the words stay: the name, and any other is a time)
 	for _, region in ipairs({ Safe(bar.GetRegions, bar) }) do
 		if IsTexture(region) then
 			if region ~= c.fill and region ~= c.icon then
@@ -469,6 +459,11 @@ local function Dress(bar)
 	for _, child in ipairs({ Safe(bar.GetChildren, bar) }) do
 		if child ~= selection then pcall(child.SetAlpha, child, 0) end
 	end
+end
+
+-- Serene's own: the glass, the spark, the time, the lag, the ticks and the flash.
+local function MakeParts(c)
+	local bar = c.bar
 	-- the glass
 	c.box = CreateFrame("Frame", nil, bar)
 	c.box:EnableMouse(false)
@@ -497,10 +492,13 @@ local function Dress(bar)
 	c.flash:SetColorTexture(1, 1, 1, 1)
 	c.flash:SetBlendMode("ADD")
 	c.flash:SetAlpha(0)
-	-- the game's fading parts of its fade animations (a short hold before them stays the game's)
+end
+
+-- The game's fading parts of its fade animations (a short hold before them stays the game's).
+local function FindFades(c)
 	c.fades = {}
 	for _, key in ipairs({ "FadeOutAnim", "HoldFadeOutAnim" }) do
-		local group = rawget(bar, key)
+		local group = rawget(c.bar, key)
 		if type(group) == "table" and group.GetAnimations then
 			for _, anim in ipairs({ Safe(group.GetAnimations, group) }) do
 				local to = anim.GetToAlpha and Clean(Safe(anim.GetToAlpha, anim))
@@ -509,8 +507,11 @@ local function Dress(bar)
 			end
 		end
 	end
-	dressed[bar] = c
+end
 
+-- After the game: its paint, its size and look, a cast's end and start.
+local function HookGame(c)
+	local bar = c.bar
 	-- (the game paints it anew for each cast, and on the fill directly too: Serene's colour again, right after)
 	hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b)
 		if holding then return end
@@ -536,18 +537,14 @@ local function Dress(bar)
 		if not holding then pcall(Layout, c) end
 	end
 	-- (the game's own width, kept: given back when no width is chosen)
-	hooksecurefunc(bar, "SetSize", function(_, w)
+	local function Resized(_, w)
 		if holding then return end
 		w = Clean(w)
 		if type(w) == "number" and w > 0 then c.gameWidth = w end
 		Again()
-	end)
-	hooksecurefunc(bar, "SetWidth", function(_, w)
-		if holding then return end
-		w = Clean(w)
-		if type(w) == "number" and w > 0 then c.gameWidth = w end
-		Again()
-	end)
+	end
+	hooksecurefunc(bar, "SetSize", Resized)
+	hooksecurefunc(bar, "SetWidth", Resized)
 	hooksecurefunc(bar, "SetHeight", Again)
 	if bar.SetLook then hooksecurefunc(bar, "SetLook", Again) end
 	for _, region in ipairs({ c.icon or false, c.text or false }) do
@@ -587,13 +584,32 @@ local function Dress(bar)
 			holding = false
 		end)
 	end
-	-- (no shake on an interrupt)
+	-- (no shake on an interrupt: part of Serene's rhythm, so only with castFade, as the fade's own timing)
 	local shake = rawget(bar, "InterruptShakeAnim")
 	if type(shake) == "table" and shake.Play then
 		hooksecurefunc(shake, "Play", function(self)
 			if active and ns.On("castFade") then pcall(self.Stop, self) end
 		end)
 	end
+end
+
+local function Dress(bar)
+	if dressed[bar] or not IsRegion(bar) or not bar.SetStatusBarTexture or not bar.GetRegions then return end
+	local name = Clean(Safe(bar.GetName, bar))
+	local c = { bar = bar, others = {} }
+	c.icon = rawget(bar, "Icon") or (name and _G[name .. "Icon"])
+	c.text = rawget(bar, "Text") or (name and _G[name .. "Text"])
+	if not IsTexture(c.icon) then c.icon = nil end
+	if not IsFontString(c.text) then c.text = nil end
+	hidden = hidden or CreateFrame("Frame")
+	hidden:Hide()
+	c.fill = Safe(bar.GetStatusBarTexture, bar)
+	c.gameWidth = Clean(Safe(bar.GetWidth, bar)) -- (the game's own width, for when none is chosen)
+	Tuck(c)
+	MakeParts(c)
+	FindFades(c)
+	dressed[bar] = c
+	HookGame(c)
 	Retime(c)
 	Paint(c)
 	pcall(Layout, c)
