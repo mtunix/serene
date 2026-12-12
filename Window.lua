@@ -4,6 +4,7 @@ local _, ns = ...
 -- Nothing shown by itself.
 --   ns.Window.Make(name, width, height) one of Serene's windows: glass, hidden until shown
 --   Glass(frame, alpha)                 dark glass over the frame, a soft gold rule along its top
+--   FootLine(win, pad, foot)            a faint line across the window, setting its foot (foot: its height) apart
 --   Text(parent, font, color)           a line of text
 --   Word(parent, text, onClick, tip)    a word to click: muted (gold when on), white under the mouse, a tooltip
 --   HideTooltip()                       the game's tooltip put away
@@ -53,6 +54,15 @@ function Window.Glass(frame, alpha)
 	rule:SetPoint("TOPRIGHT")
 	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
 	return ground, rule
+end
+
+function Window.FootLine(win, pad, foot)
+	local line = win:CreateTexture(nil, "BORDER")
+	line:SetHeight(1)
+	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", pad, foot - 2)
+	line:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -pad, foot - 2)
+	line:SetColorTexture(1, 1, 1, 0.06)
+	return line
 end
 
 function Window.Text(parent, font, color)

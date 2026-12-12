@@ -784,11 +784,7 @@ end
 
 -- The foot: a hairline, "send", what the mails hold, your money.
 local function MakeFoot()
-	local line = win:CreateTexture(nil, "BORDER")
-	line:SetHeight(1)
-	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
-	line:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, FOOT - 2)
-	line:SetColorTexture(1, 1, 1, 0.06)
+	Window.FootLine(win, PAD, FOOT)
 	win.send = Word(win, "send", function() Page(page == "send" and "inbox" or "send") end, function(tooltip)
 		tooltip:AddLine(page == "send" and "Back to the inbox" or "Send a mail", SOFT[1], SOFT[2], SOFT[3])
 	end)

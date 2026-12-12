@@ -899,11 +899,7 @@ end
 
 -- The foot: a hairline, buy and buyback, your money, the repair, the junk.
 local function MakeFoot()
-	local line = win:CreateTexture(nil, "BORDER")
-	line:SetHeight(1)
-	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
-	line:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, FOOT - 2)
-	line:SetColorTexture(1, 1, 1, 0.06)
+	Window.FootLine(win, PAD, FOOT)
 	win.buyTab = Word(win, "buy", function() ShowPage("buy") end)
 	win.buyTab:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD - 3, 9)
 	win.backTab = Word(win, "buyback", function() ShowPage("buyback") end, function(tooltip)
