@@ -845,7 +845,7 @@ end
 local ALERT_MARGIN = 8
 local alertGap = 0 -- how far above the container's corner the toast lands (the game stacks it over whatever else
                    -- the container holds); measured once the game has placed it, remembered for the next one
-local alertBusy = false
+local holding = false -- (Serene's own placing, not heard by its SetPoint hook)
 local alertTarget -- the toast's bottom wanted, in the container's units (nil: positions unreadable)
 local PlaceAlerts
 
@@ -875,7 +875,7 @@ PlaceAlerts = function()
 	local above = type(dock) == "table" and dock or chat
 	local top = Clean(Safe(above.GetTop, above))
 	local scale, own = Clean(Safe(above.GetEffectiveScale, above)), Clean(Safe(alerts.GetEffectiveScale, alerts))
-	alertBusy = true
+	holding = true
 	pcall(alerts.ClearAllPoints, alerts)
 	if type(top) == "number" and type(scale) == "number" and type(own) == "number" and own > 0 then
 		-- (the tabs' top in the container's own units, from the screen's bottom)
@@ -886,7 +886,7 @@ PlaceAlerts = function()
 		alertTarget = nil
 		pcall(alerts.SetPoint, alerts, "BOTTOMLEFT", above, "TOPLEFT", 0, ALERT_MARGIN)
 	end
-	alertBusy = false
+	holding = false
 	local toast = _G.BNToastFrame
 	if type(toast) == "table" and toast.SetClampedToScreen then pcall(toast.SetClampedToScreen, toast, true) end
 end
@@ -896,7 +896,7 @@ local function HearAlerts()
 	if type(alerts) ~= "table" or not alerts.SetPoint then return end
 	-- (the game, or another addon, placing it again: put back)
 	hooksecurefunc(alerts, "SetPoint", function()
-		if alertBusy then return end -- (Serene's own placing)
+		if holding then return end -- (Serene's own placing)
 		C_Timer.After(0, PlaceAlerts) -- (next frame: after the game has finished placing it)
 	end)
 	-- (placed again as each toast shows: the chat may have moved since)

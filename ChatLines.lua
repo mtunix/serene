@@ -515,7 +515,7 @@ end
 local fighting, replaying = false, false
 local held = {} -- window -> { { event, n, args... }, ... }
 
-local function Hold(frame, event, ...)
+local function Withhold(frame, event, ...)
 	if replaying or not fighting or not (ns.On("chat") and ns.On("calm")) or type(frame) ~= "table" then return false end
 	local list = held[frame] or {}
 	held[frame] = list
@@ -527,7 +527,7 @@ end
 -- The fight over: each window's waiting lines, through the game's own handling (its filters, its look).
 local function Replay()
 	if fighting then return end -- (a new fight began meanwhile: they wait for its end)
-	replaying = true -- (Hold lets them through)
+	replaying = true -- (Withhold lets them through)
 	for frame, list in pairs(held) do
 		local handler = frame.GetScript and frame:GetScript("OnEvent")
 		for _, each in ipairs(list) do
@@ -557,7 +557,7 @@ local function Init()
 	if not ns.On("chat") then return end
 	local add = _G.ChatFrame_AddMessageEventFilter or (_G.ChatFrameUtil and _G.ChatFrameUtil.AddMessageEventFilter)
 	if add then
-		pcall(add, "CHAT_MSG_CHANNEL", Hold)
+		pcall(add, "CHAT_MSG_CHANNEL", Withhold)
 		for _, event in ipairs(URL_EVENTS) do pcall(add, event, UrlFilter) end
 	end
 	if EventRegistry and EventRegistry.RegisterCallback then
