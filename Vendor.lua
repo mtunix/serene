@@ -27,7 +27,6 @@ local HEAD, FILTER, ROW, FOOT = 30, 26, 26, 36
 local FEWEST, MOST = 6, 14      -- rows the list shows (more: the mouse wheel)
 local ICON = 20
 local GLASS = 0.9
-local OFF_SCREEN = -10000       -- (the game's window this far left: open, out of sight)
 local HIGH_PRICE = rawget(_G, "MERCHANT_HIGH_PRICE_COST") or 1500000 -- (the game's line for an expensive purchase)
 local MAX_COSTS = 3             -- tokens and items a price may ask
 local SELL_DELAY = 0.15         -- seconds between two items sold, as the server expects
@@ -37,15 +36,13 @@ local function G(name) return rawget(_G, name) end
 
 local win, scroll, child, proxy
 local open = false      -- at a merchant
-local leaving = false   -- the window hidden by the visit's end (not by you: nothing to close)
-local kept              -- where the game's window stood before it went out of sight
-local clamped           -- (and whether it was kept on the screen: never while out of it)
 local page = "buy"      -- "buy" or "buyback"
 local query = ""
 local rows, entries = {}, {}
 local reasons = {}      -- this visit: "index:id" -> why you can't use it (words), or false
 local qualities = {}    -- itemID -> its colour code
 local Draw              -- (below)
+local stand             -- the game's window, out of sight while this one stands in for it (below: Window.lua)
 
 local Container = C_Container or {}
 local Instant = (C_Item and C_Item.GetItemInfoInstant) or G("GetItemInfoInstant")
@@ -1017,63 +1014,14 @@ local function MakeWindow()
 		if type(owner) == "table" and owner.sereneMerchantRow then split:Hide() end
 		search:ClearFocus()
 		if ns.PlaceBank then ns.PlaceBank() end -- (the bank beside this window: beside the bags again)
-		if not leaving and open then Safe(G("CloseMerchant")) end
+		if not stand.leaving and open then Safe(G("CloseMerchant")) end
 	end)
 	tinsert(UISpecialFrames, "SereneMerchant")
 end
 
--- The game's window, out of sight -----------------------------------------------------------------------------------
+-- A visit -----------------------------------------------------------------------------------------------------------
 
 local function Wanted() return ns.On("merchant") end
-
--- The game's window out of sight (still open: the game's clicks on the bags, its confirmations), or back.
-local function Aside(away)
-	local frame = G("MerchantFrame")
-	if not frame then return end
-	if away then
-		local _, _, _, x = frame:GetPoint(1)
-		-- (already aside: the points kept are still the game's, not overwritten with these; told by being far off to
-		-- the left, since the client reads the place back not quite at OFF_SCREEN)
-		if not (type(x) == "number" and x < OFF_SCREEN / 2) then
-			kept = {}
-			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
-		end
-		if frame.IsClampedToScreen and frame:IsClampedToScreen() then
-			clamped = true
-			frame:SetClampedToScreen(false)
-		end
-		frame:SetAlpha(0)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
-	elseif kept then
-		frame:SetAlpha(1)
-		frame:ClearAllPoints()
-		for _, point in ipairs(kept) do frame:SetPoint(point[1], point[2], point[3], point[4], point[5]) end
-		kept = nil
-		if clamped then frame:SetClampedToScreen(true) end
-		clamped = nil
-	end
-end
-
--- The game's window out of the game's panel layout while Serene's is used, or back in it. As one of the game's
--- panels it takes the left place, and the windows opened beside it (professions, the spellbook) make room for a
--- window nobody sees; without a place it just shows and hides. Changed only while it is closed (a window the layout
--- has placed keeps its place until it closes).
-local function Unlist()
-	local frame, set, windows = G("MerchantFrame"), G("SetUIPanelAttribute"), G("UIPanelWindows")
-	local listed = type(windows) == "table" and windows.MerchantFrame
-	if not (frame and set and listed) or frame:IsShown() then return end
-	local area = listed.area
-	if Wanted() then area = nil end
-	Safe(set, frame, "area", area)
-end
-
-local function HideWindow()
-	if not (win and win:IsShown()) then return end
-	leaving = true
-	win:Hide()
-	leaving = false
-end
 
 local function Visit(on)
 	open = on
@@ -1083,16 +1031,16 @@ local function Visit(on)
 		if win then win.search:SetText("") end
 		ScrollTop()
 		if Wanted() then
-			Aside(true)
+			stand.Aside(true)
 			-- (the game's window may come a moment after the event)
-			C_Timer.After(0, function() if open and Wanted() then Aside(true) end end)
+			C_Timer.After(0, function() if open and Wanted() then stand.Aside(true) end end)
 			if not win then MakeWindow() end
 			if win:IsShown() then Draw() else win:Show() end
 		end
 		-- (after the game's window has shown: its junk button tells whether he buys)
 		C_Timer.After(0, Arrive)
 	else
-		HideWindow()
+		stand.Close()
 	end
 end
 
@@ -1133,23 +1081,7 @@ local function Init()
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", OnEvent)
-	local frame = G("MerchantFrame")
-	if frame then
-		Unlist()
-		-- (out of sight before its first frame is drawn, and each time the game places its windows again)
-		frame:HookScript("OnShow", function() Aside(Wanted()) end)
-		if G("UpdateUIPanelPositions") then
-			hooksecurefunc("UpdateUIPanelPositions", function() if open and Wanted() then Aside(true) end end)
-		end
-		-- (the game's window put away by itself: the visit ends with it; looked at a frame later, so a hide and show
-		-- again at once is no end)
-		frame:HookScript("OnHide", function()
-			C_Timer.After(0, function()
-				if open and not frame:IsShown() then Visit(false) end
-				Unlist() -- (the setting switched during the visit)
-			end)
-		end)
-	end
+	stand.Follow()
 	-- (another addon's merchant window too: two windows)
 	if not ns.db.merchantNoted then
 		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or G("IsAddOnLoaded")
@@ -1157,23 +1089,6 @@ local function Init()
 			ns.Print("merchants: Wanderer has a merchant window of its own: switch one of them off.")
 		end
 		ns.db.merchantNoted = true
-	end
-end
-
--- (switched in the settings, even at a merchant: the window chosen now is the one shown)
-local function OnRefresh()
-	Unlist()
-	if not Wanted() then
-		Aside(false)
-		HideWindow()
-	elseif open then
-		Aside(true)
-		if not win then MakeWindow() end
-		if not win:IsShown() then win:Show() end
-	end
-	if win and win:IsShown() then
-		Place()
-		Draw()
 	end
 end
 
@@ -1199,4 +1114,8 @@ function ns.PlaceMerchant()
 	if win and win:IsShown() then Place() end
 end
 
-table.insert(ns.modules, { init = Init, refresh = OnRefresh })
+stand = ns.Window.Stand({ name = "MerchantFrame", setting = "merchant", Open = function() return open end,
+	Visit = Visit, Window = function() return win end, Make = MakeWindow, Place = Place, Draw = Draw })
+
+-- (switched in the settings, even at a merchant: the window chosen now is the one shown)
+table.insert(ns.modules, { init = Init, refresh = stand.Refresh })

@@ -12,6 +12,7 @@ Capture.lua
 Actions.lua
 Items.lua
 Inventory.lua
+Window.lua
 Tooltip.lua
 Chat.lua
 ChatLoot.lua

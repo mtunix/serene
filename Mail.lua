@@ -28,7 +28,6 @@ local HEAD, ROW, FOOT = 30, 34, 36
 local FEWEST, MOST = 6, 12      -- mails the list shows (more: the mouse wheel)
 local ICON, CELL, LOCK = 24, 30, 14
 local GLASS = 0.9
-local OFF_SCREEN = -10000       -- (the game's window this far left: open, out of sight)
 local TAKE_DELAY = 0.15         -- seconds between two takes, as the game's own "Open All" waits
 local ANSWER = 2                -- seconds a take waits for the server's answer at most
 local TRIES = 3                 -- a take the server keeps answering without change: left after this many
@@ -44,15 +43,13 @@ local Coins = Items.Coins
 
 local win, scroll, child, detail
 local open = false      -- at a mailbox
-local leaving = false   -- the window hidden by the visit's end (not by you: the mailbox stays)
 local page = "inbox"    -- the page shown: "inbox" or "send"
 local checked = false   -- the server has sent this visit's mail (until then an empty list says nothing)
-local kept              -- where the game's window stood before it went out of sight
-local clamped           -- (and whether it was kept on the screen: never while out of it)
 local unfolded          -- the mail unfolded: { key, at }
 local tallest = 0       -- the most mails seen this visit (the window keeps its height while they go)
 local rows = {}
 local Draw              -- (below)
+local stand             -- the game's window, out of sight while this one stands in for it (below: Window.lua)
 
 local function Money() return Clean(Safe(GetMoney)) or 0 end
 
@@ -326,55 +323,6 @@ end
 -- The game's window ------------------------------------------------------------------------------------------------------
 
 local function Wanted() return ns.On("mail") end
-
--- The game's window out of sight (still open: sending, its confirmations, the mailbox itself), or back.
-local function Aside(away)
-	local frame = G("MailFrame")
-	if not frame then return end
-	if away then
-		local _, _, _, x = frame:GetPoint(1)
-		-- (already aside: the points kept are still the game's, not overwritten with these; told by being far off to
-		-- the left, since the client reads the place back not quite at OFF_SCREEN)
-		if not (type(x) == "number" and x < OFF_SCREEN / 2) then
-			kept = {}
-			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
-		end
-		if frame.IsClampedToScreen and frame:IsClampedToScreen() then
-			clamped = true
-			frame:SetClampedToScreen(false)
-		end
-		frame:SetAlpha(0)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
-	elseif kept then
-		frame:SetAlpha(1)
-		frame:ClearAllPoints()
-		for _, point in ipairs(kept) do frame:SetPoint(point[1], point[2], point[3], point[4], point[5]) end
-		-- (it had no place of its own: where the game's left panel opens)
-		if not kept[1] then frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116) end
-		kept = nil
-		if clamped then frame:SetClampedToScreen(true) end
-		clamped = nil
-	end
-end
-
--- The game's window out of the game's panel layout while Serene's is used, or back in it (as Vendor.lua does with
--- the merchant's: a window nobody sees would keep the left place). Changed only while it is closed.
-local function Unlist()
-	local frame, set, windows = G("MailFrame"), G("SetUIPanelAttribute"), G("UIPanelWindows")
-	local listed = type(windows) == "table" and windows.MailFrame
-	if not (frame and set and listed) or frame:IsShown() then return end
-	local area = listed.area
-	if Wanted() then area = nil end
-	Safe(set, frame, "area", area)
-end
-
-local function HideWindow()
-	if not (win and win:IsShown()) then return end
-	leaving = true
-	win:Hide()
-	leaving = false
-end
 
 -- The send page or the inbox; the send page with a name and a subject to begin with (a reply's).
 local function Page(which, name, subject)
@@ -935,7 +883,7 @@ local function MakeWindow()
 		HideTooltip()
 		if ns.BagMenuHide then ns.BagMenuHide() end
 		if run then Stop() end
-		if not leaving and open then Safe(G("CloseMail")) end
+		if not stand.leaving and open then Safe(G("CloseMail")) end
 	end)
 	tinsert(UISpecialFrames, "SereneMail")
 end
@@ -949,12 +897,12 @@ local function Visit(on)
 		checked, unfolded, tallest = false, nil, 0
 		if win then Page("inbox") end
 		if Wanted() then
-			Aside(true)
+			stand.Aside(true)
 			-- (the game's window may come a moment after the event)
 			-- (and the bags, opened by the game with it, to stand beside)
 			C_Timer.After(0, function()
 				if not (open and Wanted()) then return end
-				Aside(true)
+				stand.Aside(true)
 				if win and win:IsShown() then Place() end
 			end)
 			if not win then MakeWindow() end
@@ -964,7 +912,7 @@ local function Visit(on)
 	else
 		if run then Stop() end
 		if win then Page("inbox") end
-		HideWindow()
+		stand.Close()
 	end
 end
 
@@ -1018,45 +966,7 @@ local function Init()
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", OnEvent)
-	local frame = G("MailFrame")
-	if frame then
-		Unlist()
-		-- (out of sight before its first frame is drawn, and each time the game places its windows again)
-		frame:HookScript("OnShow", function()
-			if not open then return Visit(true) end
-			Aside(Wanted())
-		end)
-		if G("UpdateUIPanelPositions") then
-			hooksecurefunc("UpdateUIPanelPositions", function()
-				if open and Wanted() then Aside(true) end
-			end)
-		end
-		-- (the game's window put away by itself: the visit ends with it; looked at a frame later, so a hide and show
-		-- again at once is no end)
-		frame:HookScript("OnHide", function()
-			C_Timer.After(0, function()
-				if open and not frame:IsShown() then Visit(false) end
-				Unlist() -- (the setting switched during the visit)
-			end)
-		end)
-	end
-end
-
--- (switched in the settings, even at a mailbox: the window chosen now is the one shown)
-local function OnRefresh()
-	Unlist()
-	if not Wanted() then
-		Aside(false)
-		HideWindow()
-	elseif open then
-		Aside(true)
-		if not win then MakeWindow() end
-		if not win:IsShown() then win:Show() end
-	end
-	if win and win:IsShown() then
-		Place()
-		Draw()
-	end
+	stand.Follow()
 end
 
 ns.MailInbox, ns.MailLocked, ns.MailCollect = Inbox, Locked, Collect -- (tests)
@@ -1076,9 +986,14 @@ function ns.MailDebug()
 	ns.Print(("mail: %s; %d of %d mails read (%d shown by the client), the server %s; the game's window %s%s; "
 		.. "locks: %d mails, %d senders, %d kinds; %s"):format(open and "at a mailbox" or "no mailbox open", #list,
 		total, shown, checked and "has answered" or "not yet", frame and (frame:IsShown() and "shown" or "hidden")
-		or "missing", kept and ", aside" or "", #locks.mails, senders, kinds,
+		or "missing", stand.IsAside() and ", aside" or "", #locks.mails, senders, kinds,
 		run and ("collecting (" .. run.mode .. ")") or "not collecting"))
 	if ns.MailSend then ns.Print("mail: " .. page .. " page; " .. ns.MailSend.Debug()) end
 end
 
-table.insert(ns.modules, { init = Init, refresh = OnRefresh })
+stand = ns.Window.Stand({ name = "MailFrame", setting = "mail", home = true, opens = true,
+	Open = function() return open end, Visit = Visit, Window = function() return win end, Make = MakeWindow,
+	Place = Place, Draw = Draw })
+
+-- (switched in the settings, even at a mailbox: the window chosen now is the one shown)
+table.insert(ns.modules, { init = Init, refresh = stand.Refresh })
