@@ -1,5 +1,5 @@
 local _, ns = ...
-local Safe, Clean = ns.Safe, ns.Clean
+local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 
 -- The party's and the raid's auras, drawn by Serene: round icons like the target's (UnitAuras.lua), on the game's aura
 -- containers, so the game fills them in a fight too, where nothing of a member's auras may be read.
@@ -558,16 +558,6 @@ end
 -- (the client draws them itself, out of reach of any addon: only the game's raid-frame options for buffs and debuffs
 -- take them away. Off while Serene's are on, what they were kept and given back when Serene's go; changed out of a
 -- fight only)
-local function GetVar(name)
-	if C_CVar and C_CVar.GetCVar then return Clean(Safe(C_CVar.GetCVar, name)) end
-	return Clean(Safe(GetCVar, name))
-end
-
-local function SetVar(name, value)
-	if C_CVar and C_CVar.SetCVar then return Safe(C_CVar.SetCVar, name, value) end
-	return Safe(SetCVar, name, value)
-end
-
 local function GameIcons()
 	if InCombatLockdown() then
 		iconsLater = true

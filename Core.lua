@@ -371,6 +371,18 @@ function ns.Clean(value)
 	return value
 end
 
+-- One of the game's settings (a CVar), read or written through whichever call this client has. Read, nil when this
+-- client hasn't it.
+function ns.GetVar(name)
+	local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+	return ns.Clean(ns.Safe(get, name))
+end
+
+function ns.SetVar(name, value)
+	local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+	return ns.Safe(set, name, value)
+end
+
 -- One of the game's regions (a texture, a text...), and of which kind: for parts found by searching a frame's keys.
 -- (a secret one is never looked into: in a fight the game hands some over to hooks secret, and indexing one inside
 -- the game's own code gets Serene blocked)
