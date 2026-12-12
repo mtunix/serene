@@ -44,10 +44,9 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local GOLD = { 1, 0.82, 0.35 }
 -- (the game's options that draw its own icons on the tiles)
 local GAME_ICONS = { "raidFramesDisplayBuffs", "raidFramesDisplayDebuffs" }
--- How many of each kind a lane shows (on a tile, as many as fit, up to these); "other" alone when you can remove
--- nothing (then all debuffs are others).
-local MOST_TILE = { removable = 3, other = 2, mine = 3, alone = 5 }
-local MOST_CARD = { removable = 3, other = 2, mine = 3, alone = 5 }
+-- How many of each kind a lane shows, on a tile and a card alike (on a tile, as many as fit, up to these); "other"
+-- alone when you can remove nothing (then all debuffs are others).
+local MOST = { removable = 3, other = 2, mine = 3, alone = 5 }
 
 local SORT_BY = _G.AuraContainerSortMethod and _G.AuraContainerSortMethod.Expiration or nil
 local SORT_WAY = _G.AuraContainerSortDirection and _G.AuraContainerSortDirection.Normal or nil
@@ -197,7 +196,7 @@ local function Wrap() return ns.On("partyAuraWrap") end
 -- debuff, then more of those you can remove, then more of the others, as many as fit. A card's lanes are beyond its glass: no limit but
 -- the counts. With nothing you can remove, the others take the whole row. With the second row, twice the count.
 local function Plan(frame, h)
-	local tile, most = h.tile, h.tile and MOST_TILE or MOST_CARD
+	local tile, most = h.tile, MOST
 	local sizes = tile and SizesFor(frame) or { removable = CARD_BIG, other = CARD_SMALL, mine = CARD_SMALL }
 	local gap = tile and GAP or CARD_GAP
 	local big, small, heals = Element(sizes.removable, true), Element(sizes.other, true), Element(sizes.mine, false)
@@ -276,7 +275,7 @@ end
 -- show). Unknown: as many as it may show.
 local function Heals(h)
 	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-	local most = h.most or MOST_TILE.mine
+	local most = h.most or MOST.mine
 	if not (get and h.unit) then return most end
 	local count = 0
 	for index = 1, 40 do
