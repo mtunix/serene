@@ -127,7 +127,7 @@ holding = true; region:SetAlpha(0); holding = false
 -- and in the hook: if holding then return end
 ```
 
-Every new `Set*` call on a hooked region needs the same wrapping, or the hook can recurse or keep re-laying out the frame. The small helpers that do the wrapping are CastBar's `Place`, `Size`, `Font` and `Paint`, Units' `Hold` and `GiveBack`, MenuBar's `Away`, and the setters in Auras.lua such as its `Font`. They all set the flag back to false rather than restoring the previous value, so they can't be nested.
+The flag is called `holding` in every file that has one (CastBar, Units, Party, Auras, BarCooldowns, Tooltip, MenuBar, Tracker, Toasts, Chat, and `ns.Silence` in Core); only ActionBars' key texts each keep their own, `busy`. Every new `Set*` call on a hooked region needs the same wrapping, or the hook can recurse or keep re-laying out the frame. The small helpers that do the wrapping are CastBar's and Units' `Place` and `Size`, CastBar's `Font` and `Paint`, Units' and Party's `Hold`, Units' `GiveBack`, MenuBar's `Away`, and the setters in Auras.lua (`Font`, `Tint`, `Flatten`, `SwipeColor`). They all set the flag back to false rather than restoring the previous value, so they can't be nested.
 
 ### Hooks, never replacements
 
