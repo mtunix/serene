@@ -6,72 +6,12 @@ local ADDON, ns = ...
 -- It should still feel like WoW, but Serene leads: WoW is in the accents, never at full weight. The game's own frames
 -- are kept and restyled, never replaced by something generic; its character comes through quietly: a hairline of
 -- its gold (1 pixel, soft) framing Serene's glass the way its old frames framed everything, its round portraits,
--- its gold for what matters. Its ornate borders and rings at their own thickness are too loud (tried on the unit
--- frames: "too much WoW, too little Serene"); its glossy gradients too (bars are flat). Serene's own parts carry
--- the rest: dark glass, flat colour, quiet text, fading away when not needed, space around things, parts flowing
--- into each other rather than boxes side by side. The shared pieces for it are below (ns.LINE, ns.Pixel,
--- ns.Hairline).
+-- its gold for what matters. Its ornate borders and rings at their own thickness are too loud, and so are its glossy
+-- gradients (bars are flat): too much WoW, too little Serene. Serene's own parts carry the rest: dark glass, flat
+-- colour, quiet text, fading away when not needed, space around things, parts flowing into each other rather than
+-- boxes side by side. The shared pieces for it are below (ns.LINE, ns.Pixel, ns.Hairline).
 --
---   Chat.lua     the chat in glass: a soft dark backdrop behind each message only, fading with it; no window, no
---                buttons until the mouse comes; the game's own lines ("[1. General] [Name]: text").
---   Minimap.lua  the compass: the minimap in a thin ring with degree ticks and N/E/S/W, the zone, where you
---                stand and the time under it; its buttons under the mouse. Under the mouse, or always outside
---                cities and towns.
---   Fade.lua     the interface away when you don't need it: action bars, your portrait, the minimap, buffs, the
---                menu, bags and experience; back on hover, in a fight, with a target, while casting...
---   TopBar.lua   the top bar: zone, experience, money, bags, gear, latency, the time... in one glass band.
---   Tracker.lua  the quest tracker (the game's and Questie's) hidden, a key to bring it back.
---   Bags.lua     bags and bank in glass: quiet sections, one cell per item, remembered (alts too), counts in
---                item tooltips; the game's own item buttons, its bag windows kept out of sight.
---   Vendor.lua   the merchant in glass: his goods in one list (search, usable only, how many you have), buyback;
---                at every merchant the junk sold and everything repaired. The game's window kept out of sight.
---   Mail.lua     the mailbox in glass: every mail in one list, the money in them summed, collecting (money only, all
---                but the locked, all), locks on a mail, a sender or a kind. The game's window kept out of sight.
---   Flight.lua   a flight's time: a band under the top bar with the time left (or at the cast bar), the time in the
---                flight map's tooltips; learned as you fly, classic's times until then (FlightTimes.lua).
---   ActionBars.lua  the action bars made calm: the game's own buttons and frames, the key small and quiet in a
---                corner (soft red out of range), macro names and the bars' art away, empty slots see-through.
---   Ready.lua    readiness: an action button as present as it is ready; on cooldown, short of mana, unusable or
---                out of range it steps back to a faint shade, and comes back the moment it can be pressed.
---   BarCooldowns.lua  the buttons' cooldowns in their look (a sweep, a gold line, the round icon's ring), their
---                numbers, and one global cooldown line under Action Bar 1 instead of it on every button.
---   BarKeys.lua  keys that teach: bright while you still click the button, away once you press its key.
---   BarPages.lua Action Bar 1's icons coming in softly when its page or form changes; the page's number.
---   Ranks.lua    a spell's new rank onto the bars (by itself, or a mark and a button).
---   Reagents.lua reagents running low: the count in amber, a word at merchants who sell them.
---   BarPing.lua  a long cooldown coming back: one soft ring of gold out from its button (seen on faded bars too).
---   BarSets.lua  your bars kept: what leaves them by itself (a talent reset) put back, named sets put on.
---   BarSupplies.lua  supply buttons: macros holding the best food, water, potions, bandage you carry.
---   BarUse.lua   how you use your bars: unused buttons pointed out (keep, fade, clear), easier keys suggested.
---   MenuBar.lua  the micro menu and the bags as words: a second band of glass right under
---                the top bar, shown with it under the mouse; the open one gold. The game's buttons do the opening.
---   Swing.lua    the game's swing timer made calm: its frames (one for each hand) and place kept, their art
---                away, drawn again as a thin line of glass for each weapon (and Auto Shot) filling to the next
---                swing, the weapon's icon at its start.
---   Units.lua    the unit frames made calm: the game's own frames (you, pet, target, focus), their ornate art away,
---                flat bars on glass coloured by class or by how a creature feels about you, portraits round or away.
---   CastBar.lua  your cast bar made calm: the game's own bar, its art away, a slim line on glass coloured by what
---                it is, the spell's icon at its start, its name and time quiet in it, your lag at its end, a
---                channel's ticks, a soft flash as it ends, in and out in Serene's rhythm.
---   Auras.lua    buffs and debuffs made calm: the game's own aura buttons (yours, your target's and focus's), the
---                icons round, a hairline ring around each (gold for a buff, a quieter shade of the game's colour for a
---                debuff's kind), the time left small and muted under it.
---   AuraFrame.lua  Serene's own frame for your buffs and debuffs, built on the game's aura containers (filled by the
---                game, in a fight too): short buffs full size, the long and steady in a small row, each icon
---                darkening with the time, missing class buffs as faint rings, debuffs you can remove in colour,
---                world buffs on a shelf.
---   UnitAuras.lua  the target's and focus's auras drawn by Serene, round, above the card (the game draws its own in
---                frames addons can't reach); the game's shown again whenever the auras can't be read.
---   Regen.lua    the five-second rule: a line of gold growing under your mana bar after mana is spent, until
---                full regeneration starts again.
---   Experience.lua  experience gained: the game's bar back for a moment, the part just earned lit in gold.
---   Toasts.lua   the game's toasts made calm: recipes learned and achievements earned on a slim card of glass, the
---                icon round at its end;
---                where the toasts appear, placed by dragging a sample (/serene toasts move).
---   Tooltip.lua  tooltips in glass: no frame, a soft fade, quiet colours, how-to lines on Shift; in a fight
---                the world's and the action bars' wait for Shift.
---   Setup.lua    the setup: on the first login a few pages and three presets (all of Serene, always in view, a
---                light touch); after an update, only what is new, with its switches.
+-- What each file shows: docs/README.md's table of files, and each file's own header.
 -- /serene for the switches.
 
 ns.DEFAULTS = {
