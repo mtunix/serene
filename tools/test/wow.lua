@@ -154,6 +154,7 @@ end }
 -- Frames ---------------------------------------------------------------------------------------------------------------
 
 local frames = {}  -- every widget made, in order
+local ticking = {} -- the frames with an OnUpdate script or hook, in the order they were made (wow.advance)
 local eventFrames = {} -- frame -> { event = true }
 local allEvents = setmetatable({}, { __mode = "k" }) -- frame -> true (RegisterAllEvents)
 wow.frames = frames
@@ -393,14 +394,35 @@ function Widget:SetClampedToScreen(v) S(self).clamped = v end
 function Widget:IsUserPlaced() return false end
 
 -- scripts and events
+-- (a frame joins ticking when it gets an OnUpdate and leaves when it has none: wow.advance runs only those)
+local function Tick(frame)
+	local s = S(frame)
+	local wanted = (s.scripts.OnUpdate or s.hooks.OnUpdate) and true or false
+	local at
+	for index, f in ipairs(ticking) do
+		if f == frame then at = index break end
+	end
+	if wanted and not at then
+		local index = #ticking + 1
+		while index > 1 and S(ticking[index - 1]).serial > s.serial do index = index - 1 end
+		table.insert(ticking, index, frame)
+	elseif at and not wanted then
+		table.remove(ticking, at)
+	end
+end
 -- (a new script drops the hooks on the old one, as in the game)
-function Widget:SetScript(name, fn) S(self).scripts[name] = fn S(self).hooks[name] = nil end
+function Widget:SetScript(name, fn)
+	S(self).scripts[name] = fn
+	S(self).hooks[name] = nil
+	if name == "OnUpdate" then Tick(self) end
+end
 function Widget:GetScript(name) return S(self).scripts[name] end
 function Widget:HasScript(name) return true end
 function Widget:HookScript(name, fn)
 	local hooks = S(self).hooks
 	hooks[name] = hooks[name] or {}
 	table.insert(hooks[name], fn)
+	if name == "OnUpdate" then Tick(self) end
 end
 function Widget:_Fire(name, ...)
 	local s = S(self)
@@ -766,7 +788,8 @@ function wow.fire(event, ...)
 end
 
 local timers = {}
--- Move time on: timers due run, then every visible frame's OnUpdate (in steps of at most `step` seconds).
+-- Move time on: timers due run, then every visible frame's OnUpdate, in the order the frames were made (in steps of
+-- at most `step` seconds).
 function wow.advance(seconds, step)
 	step = step or 0.1
 	local left = seconds
@@ -793,9 +816,16 @@ function wow.advance(seconds, step)
 			wow.call("timer", t.fn, t.handle)
 		end
 		for index = #timers, 1, -1 do if timers[index].cancelled then table.remove(timers, index) end end
-		for _, f in ipairs(frames) do
-			local s = S(f)
-			if (s.scripts.OnUpdate or s.hooks.OnUpdate) and f:IsVisible() then f:_Fire("OnUpdate", dt) end
+		-- (an OnUpdate may give another frame one, or take its own away: each time the next frame made after the
+		-- last one run, so a frame given one further on runs in this step too, as it would in the list of all frames)
+		local index, last = 1, 0
+		while true do
+			while index > 1 and S(ticking[index - 1]).serial > last do index = index - 1 end
+			while ticking[index] and S(ticking[index]).serial <= last do index = index + 1 end
+			local f = ticking[index]
+			if not f then break end
+			last = S(f).serial
+			if f:IsVisible() then f:_Fire("OnUpdate", dt) end
 		end
 	until left <= 1e-9
 end
