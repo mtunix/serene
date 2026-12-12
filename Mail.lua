@@ -747,18 +747,8 @@ local function Place()
 	end
 end
 
-local function MakeWindow()
-	win = CreateFrame("Frame", "SereneMail", UIParent)
-	win:SetFrameStrata("MEDIUM")
-	win:SetToplevel(true)
-	win:SetClampedToScreen(true)
-	win:EnableMouse(true)
-	win:SetSize(WIDTH, 300)
-	win:Hide()
-
-	Window.Glass(win)
-
-	-- the header: "Mail"; the ways of collecting; a quiet cross
+-- The header: "Mail"; the ways of collecting; a quiet cross.
+local function MakeHead()
 	win.close = Word(win, "×", function() win:Hide() end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -7)
 	win.title = Text(win, "GameFontNormal")
@@ -780,16 +770,20 @@ local function MakeWindow()
 	win.stop = Word(win, "stop", function() Stop() end)
 	win.stop.on = true
 	win.stop:Paint()
+end
 
-	-- the list
+-- The list, and its words when it is empty or more mails wait.
+local function MakeList()
 	scroll, child = Window.Scroll(win, WIDTH - 12, ROW)
 	scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -HEAD)
 	scroll:SetPoint("TOPRIGHT", win, "TOPRIGHT", -6, -HEAD)
 	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.empty:SetPoint("TOP", scroll, "TOP", 0, -24)
 	win.more = Text(child, "GameFontHighlightSmall", MUTED_RGB)
+end
 
-	-- the foot: a hairline, "send", what the mails hold, your money
+-- The foot: a hairline, "send", what the mails hold, your money.
+local function MakeFoot()
 	local line = win:CreateTexture(nil, "BORDER")
 	line:SetHeight(1)
 	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
@@ -804,6 +798,14 @@ local function MakeWindow()
 	win.held = Text(win, "GameFontHighlightSmall", SOFT)
 	win.held:SetPoint("RIGHT", win.cash, "LEFT", -12, 0)
 	win.held:SetJustifyH("RIGHT")
+end
+
+local function MakeWindow()
+	win = Window.Make("SereneMail", WIDTH, 300)
+	MakeHead()
+	MakeList()
+	MakeFoot()
+	-- the send page, where the list is (MailSend.lua)
 	if ns.MailSend then win.sendPage = ns.MailSend.Make(win) end
 
 	win:SetScript("OnShow", function() Place() Draw() end)
