@@ -80,7 +80,7 @@ Chat.lua calls `ns.LinesPolish(frame)` for each window it dresses. That adds an 
 
 `ns.ChatFadeIn(words)` gives the fade-in for a new line over `FADE_IN` (0.3 s); Chat.lua's driver asks it.
 
-With `calm` on, `Hold` (a filter on `CHAT_MSG_CHANNEL`) keeps public channel lines back during a fight, at most `HELD_MOST` (80) per window. The module's events frame tracks the fight, and 0.5 s after it ends `Replay` plays the held lines through each window's own `OnEvent`, so they go through the game's filters and look exactly as they would have.
+With `calm` on, `Withhold` (a filter on `CHAT_MSG_CHANNEL`) keeps public channel lines back during a fight, at most `HELD_MOST` (80) per window. The module's events frame tracks the fight, and 0.5 s after it ends `Replay` plays the held lines through each window's own `OnEvent`, so they go through the game's filters and look exactly as they would have.
 
 Copying works three ways. Alt+click copies one line into `CopyBox`; Shift+Alt+click, the copy icon (`CopyButton`) or `/serene copy` opens the window's whole history in a sheet (`CopyHistory`). `Plain` strips a line's colour codes and links for copying. Web addresses in player chat become `|Haddon:Serene:url:...|h` links (`Linkify`, applied by `UrlFilter`); a click on one opens the copy box. Clicks are heard both from `EventRegistry`'s "SetItemRef" callback and a `SetItemRef` hook, and `OnLink` de-duplicates them.
 

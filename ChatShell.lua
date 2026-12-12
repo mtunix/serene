@@ -28,7 +28,7 @@ local ICONS = { ChatFrameMenuButton = "IconMenu", ChatFrameChannelButton = "Icon
 
 local function Round(value) return math.floor((value or 0) + 0.5) end
 
-local function Words(texture, bright)
+local function Tint(texture, bright)
 	local c = bright and chat.GOLD or chat.TAB_WORDS
 	texture:SetVertexColor(c[1], c[2], c[3], bright and 1 or 0.65)
 end
@@ -42,10 +42,10 @@ local function Reskin(button, file)
 		icon:SetTexture(MEDIA .. file)
 		icon:SetSize(ICON, ICON)
 		icon:SetPoint("CENTER")
-		Words(icon, false)
+		Tint(icon, false)
 		button.sereneIcon = icon
-		button:HookScript("OnEnter", function() Words(icon, true) end)
-		button:HookScript("OnLeave", function() Words(icon, false) end)
+		button:HookScript("OnEnter", function() Tint(icon, true) end)
+		button:HookScript("OnLeave", function() Tint(icon, false) end)
 	end
 	-- (done again on every dress: the game may give its textures back)
 	for _, region in ipairs({ button:GetRegions() }) do
@@ -289,10 +289,10 @@ local function Init()
 	grip.icon = grip:CreateTexture(nil, "ARTWORK")
 	grip.icon:SetAllPoints()
 	grip.icon:SetTexture(MEDIA .. "Grip")
-	Words(grip.icon, false)
+	Tint(grip.icon, false)
 	grip:EnableMouse(false)
-	grip:SetScript("OnEnter", function() Words(grip.icon, true) end)
-	grip:SetScript("OnLeave", function() Words(grip.icon, false) end)
+	grip:SetScript("OnEnter", function() Tint(grip.icon, true) end)
+	grip:SetScript("OnLeave", function() Tint(grip.icon, false) end)
 	grip:SetScript("OnMouseDown", function(_, button)
 		local frame = chat.Selected()
 		if button ~= "LeftButton" or not frame or frame.isLocked then return end
