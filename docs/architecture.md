@@ -73,15 +73,17 @@ Saved data must never reuse a setting's key: `barUse` is BarUse's on/off switch,
 
 ## Shared helpers in Core.lua
 
-The palette is a few colours used everywhere: `ns.SOFT` (warm white for text), `ns.MUTED` (grey for quiet detail), `ns.GOLD_TEXT` (the game's gold), `ns.INK` (the dark glass) and `ns.LINE` (soft gold for hairlines). The `_RGB` variants are the same colours as number triples.
+The palette is a few colours used everywhere: `ns.SOFT` (warm white for text), `ns.MUTED` (grey for quiet detail), `ns.GOLD_TEXT` (the game's gold), `ns.INK` (the dark glass) and `ns.LINE` (soft gold for hairlines). `ns.SOFT_RGB` and `ns.MUTED_RGB` are the first two as number triples. `ns.GOLD_RGB` is not `GOLD_TEXT`'s triple but the hairlines' softer gold at full strength, for gold fills, words and rules; `ns.LINE` is the same gold at alpha 0.45. `ns.ClassHex(class)` gives a class's colour as a text colour code (an addon's `CUSTOM_CLASS_COLORS` first, warm white for an unknown class).
 
-`ns.Pixel(region)` returns the size of one physical screen pixel in the region's own units, so a line drawn with it stays one pixel thick at any UI scale. `ns.Hairline(frame, color, layer)` uses it to draw a 1px border just inside a frame; call `:Fit()` on the result again when the scale changes. `ns.Band(frame, dark, rule, fade)` draws the bands' glass (the top bar, the menu's words, a flight): dark across the middle, fading out at both ends, a gold rule along the bottom, returned as its three parts; `ns.Gradient` fills a texture with a colour fading across it.
+`ns.Pixel(region)` returns the size of one physical screen pixel in the region's own units, so a line drawn with it stays one pixel thick at any UI scale. `ns.Hairline(frame, color, layer)` uses it to draw a 1px border just inside a frame; call `:Fit()` on the result again when the scale changes. `ns.Band(frame, dark, rule, fade)` draws the bands' glass (the top bar, the menu's words, a flight): dark across the middle, fading out at both ends, a gold rule along the bottom, returned as its three parts; `ns.Gradient` fills a texture with a colour fading across it. A gradient carries its opacity in its own colours and ignores `SetAlpha`, so fading one means calling `ns.Gradient` again with new alphas ([forever-client.md](forever-client.md#textures)).
 
 The rest are for reading the game safely:
 
 | Helper | What it does |
 |---|---|
 | `ns.Safe(fn, ...)` | Calls `fn` in `pcall`, returns its results or nil |
+| `ns.G(name)` | One of the game's globals by name, or nil where this client hasn't it; a name looked up this way needn't be in `tools/globals.txt` |
+| `ns.GetVar(name)`, `ns.SetVar(name, value)` | Reads (clean, or nil) and writes a CVar through `C_CVar` or the old globals, whichever this client has |
 | `ns.Clean(v)` | `v`, or nil if it is a secret value |
 | `ns.IsSecret` | `issecretvalue`, or a stand-in that always says false |
 | `ns.Over(frame, ...)` | `IsMouseOver` that can't error and is false for hidden frames |
@@ -90,6 +92,7 @@ The rest are for reading the game safely:
 | `ns.IsRegion(v)`, `ns.IsTexture(v)`, `ns.IsFontString(v)` | Whether a value found among a frame's keys is a region, a texture, a text |
 | `ns.Me()`, `ns.Who()` | The realm and your name with its surname; the two as `"Realm-Name"`, the key of the per-character stores |
 | `ns.Silence(frame)` | Makes one of the game's frames unseen and too small to catch the mouse, again whenever the game resets it (see below) |
+| `ns.Print(text)` | A line in chat, headed "Serene" |
 
 `/serene` on its own opens the settings panel, `/serene help` lists the switches, and `/serene debug` calls every module's `*Debug` function. The debug words are listed in [workflow.md](workflow.md).
 
