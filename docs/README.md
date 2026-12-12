@@ -112,9 +112,9 @@ Modules initialise in TOC order, which is the order of this table.
 | `Setup.lua` | Shows the setup on the first login (presets and a few pages) and what's new after an update. |
 | `Bindings.xml` | Declares the key bindings for Peek, the tracker and names. |
 | `Media/` | Holds Serene's textures; the scripts that make them are in `tools/media/`. |
-| `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals and dead code. |
+| `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals, dead code and game calls that may not exist outside `pcall` (the names always there are in `tools/globals.txt`). |
 | `tools/test/` | Runs the addon's logic outside the game against a stub of the client ([workflow.md](workflow.md)). |
-| `.github/workflows/check.yml` | Runs the check and the tests on GitHub for every push to `main` and every pull request. |
+| `.github/workflows/check.yml` | Runs the check and the tests on GitHub for every push to `main` and `dev`, every tag and every pull request, then packs the addon for CurseForge: an alpha for `dev`, a release when `main` gets a new TOC version ([workflow.md](workflow.md#branches-and-releases)). |
 
 ## Writing these docs
 
