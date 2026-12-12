@@ -1298,5 +1298,3 @@ end
 table.insert(ns.modules, { init = Init, refresh = Refresh })
 
 ns.TooltipState = state -- (tests)
-ns.TooltipHushed = Hushed -- (tests)
-ns.TooltipCuts = cuts -- (tests)
