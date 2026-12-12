@@ -21,6 +21,7 @@ local RED = { 0.95, 0.42, 0.38 }
 local HEIGHT, FADE, PAD, SIZE = 22, 36, 7, 11 -- the band's height, each fading end, a word's side room, the font
 local DARK, RULE = 0.7, 0.4
 local EVERY = 0.25 -- seconds between two looks at the buttons' states
+local LAYOUT_EVERY = 1 -- seconds between two looks at whether the game's buttons or the top bar moved
 
 -- The words for the game's buttons (false: left out: the shop, and Help, which the game menu has too). A button
 -- not named here gets its own name, spaced ("WorldMapMicroButton" -> "World Map").
@@ -58,7 +59,7 @@ end
 
 -- The game's buttons out of sight ---------------------------------------------------------------------------------------
 
-local holding = false
+local holding = false -- (Serene's own calls, not heard by its hooks)
 local function Away(frame)
 	if type(frame) ~= "table" or not frame.SetAlpha then return end
 	holding = true
@@ -267,6 +268,19 @@ local function Corner()
 	if width and height then return width / 2, height end
 end
 
+-- What the band would be laid out for now (the game's shown buttons, where they are). (Layout keeps it as laidFor,
+-- and the band is laid out again once they differ: one way of saying it, so the two never drift apart.)
+local function Wanted(buttons)
+	local keys = {}
+	for _, button in ipairs(buttons or GameButtons()) do
+		local label = Label(button)
+		if label and Safe(button.IsShown, button) then keys[#keys + 1] = label end
+	end
+	keys[#keys + 1] = "Bags"
+	local right, bottom = Corner()
+	return table.concat(keys, ",") .. ("@%d:%d"):format(right or 0, bottom or 0)
+end
+
 local function Layout()
 	if InCombatLockdown() then
 		waiting = true
@@ -287,7 +301,6 @@ local function Layout()
 	end
 	list[#list + 1] = { label = "Bags", game = _G.MainMenuBarBackpackButton, bags = true }
 	local x = FADE - PAD
-	local keys = {}
 	for index, entry in ipairs(list) do
 		local word = words[index] or MakeWord(index)
 		word.label, word.game, word.bags = entry.label, entry.game, entry.bags
@@ -311,7 +324,6 @@ local function Layout()
 		word:SetPoint("LEFT", band, "LEFT", x, 0)
 		word:Show()
 		x = x + width + PAD * 2
-		keys[#keys + 1] = entry.label
 		Paint(word)
 	end
 	for index = #list + 1, #words do
@@ -329,19 +341,7 @@ local function Layout()
 	band.rule:SetHeight(ns.Pixel(band))
 	band.ruleLeft:SetHeight(ns.Pixel(band))
 	band.ruleRight:SetHeight(ns.Pixel(band))
-	laidFor = table.concat(keys, ",") .. ("@%d:%d"):format(right or 0, bottom or 0)
-end
-
--- What the band would be laid out for now (the game's shown buttons, where they are).
-local function Wanted()
-	local keys = {}
-	for _, button in ipairs(GameButtons()) do
-		local label = Label(button)
-		if label and Safe(button.IsShown, button) then keys[#keys + 1] = label end
-	end
-	keys[#keys + 1] = "Bags"
-	local right, bottom = Corner()
-	return table.concat(keys, ",") .. ("@%d:%d"):format(right or 0, bottom or 0)
+	laidFor = Wanted(gameButtons)
 end
 
 local function MakeBand()
@@ -390,7 +390,7 @@ local function Init()
 		for _, word in ipairs(words) do
 			if word:IsShown() then pcall(Paint, word) end
 		end
-		if sinceLayout >= 1 and not InCombatLockdown() then
+		if sinceLayout >= LAYOUT_EVERY and not InCombatLockdown() then
 			sinceLayout = 0
 			if Wanted() ~= laidFor then pcall(Layout) end
 		end
