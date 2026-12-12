@@ -1,7 +1,7 @@
 -- TopBar.lua's money: your gold kept per character (SereneDB.gold[realm][name]), and the gold word's tooltip: yours,
 -- what you earned or spent this session, your other characters on this realm (richest first) and all of it together.
 -- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart. The zone,
--- where you stand and the time, the compass's own, with the compass off.
+-- where you stand and the time, the compass's own, with the compass off. The queues you are in.
 -- (The coins themselves, Items.Coins: spec/tooltip.lua.)
 
 dofile(wow.root .. "/tools/test/spec/lib/items.lua")
@@ -97,6 +97,37 @@ test("the zone, where you stand and the time: told with the compass off too (Min
 	eq(Word("zone").text:GetText(), "Goldshire")
 	ok(Word("coords").text:GetText():find("40.0  60.0", 1, true), "where you stand")
 	ok(Word("clock").text:GetText():find("12:30", 1, true), "the game's clock")
+	clean()
+end)
+
+-- The queue ------------------------------------------------------------------------------------------------------------
+
+test("the queue: the group finder's, a battleground's and a listing's, the one ready first", function()
+	LE_LFG_CATEGORY_LFD = 1
+	GetLFGMode = function(category) if category == 1 then return "queued" end end
+	GetLFGQueueStats = function()
+		return true, nil, nil, nil, nil, nil, nil, nil, nil, nil, "Deadmines", 300, nil, nil, nil, nil, GetTime() - 90
+	end
+	GetMaxBattlefieldID = function() return 1 end
+	GetBattlefieldStatus = function() return "confirm", "Warsong Gulch" end
+	C_LFGList.GetApplications = function() return { 7 } end
+	C_LFGList.GetApplicationInfo = function() return 7, "applied" end
+	Login()
+	ok(Word("queue").text:GetText():find("ready", 1, true), "the battleground ready, first")
+	ok(Word("queue").text:GetText():find("+2", 1, true), "two more")
+	local lines = Tip("queue")
+	ok(Line(lines, "Warsong Gulch"), "the battleground")
+	ok((Line(lines, "Deadmines") or ""):find("1:30", 1, true), "the dungeon, waited a minute and a half")
+	ok((Line(lines, "Group finder") or ""):find("applied", 1, true), "the group applied to")
+	ok(ns.TopNeeded(false), "in a queue: the band stays")
+	clean()
+end)
+
+test("in a battleground already: no queue of the eye's", function()
+	GetMaxBattlefieldID = function() return 1 end
+	GetBattlefieldStatus = function() return "active", "Warsong Gulch" end
+	Login()
+	eq(Word("queue"):IsShown(), false)
 	clean()
 end)
 
