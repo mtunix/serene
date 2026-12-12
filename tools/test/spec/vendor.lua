@@ -52,41 +52,33 @@ local function Said(pattern)
 	end
 end
 
-test("FindJunk: greys worth something, in bag order, and their worth", function()
-	Junk()
-	Login()
-	local found, worth = ns.MerchantFindJunk()
-	eq(found, { { bag = 0, slot = 1, id = 4865 }, { bag = 0, slot = 3, id = 4757 }, { bag = 1, slot = 2, id = 5373 } })
-	eq(worth, 3 * 5 + 3 + 2)
-end)
-
-test("FindJunk: not a grey that sells for nothing, a quest's grey, a locked one", function()
+test("at a merchant: never a grey that sells for nothing, a quest's grey, a locked one", function()
 	wow.bags[0] = { size = 8, [1] = { id = 2934, count = 2 }, [2] = { id = 745, quest = true },
 		[3] = { id = 4865, locked = true } }
 	Login()
-	local found, worth = ns.MerchantFindJunk()
-	eq(found, {})
-	eq(worth, 0)
+	Visit()
+	eq(Sold(), {})
+	no(Said("sold"), "nothing said")
+	clean()
 end)
 
-test("FindJunk: exactly the bags' Junk section (pins count both ways)", function()
+test("at a merchant: exactly the bags' Junk section sold (pins count both ways)", function()
 	Junk()
 	Login()
 	ns.db.bagPins = { [4865] = "Other", [159] = "Junk", [2589] = "Junk" }
-	local found = ns.MerchantFindJunk()
-	local ids = {}
-	for _, item in ipairs(found) do ids[#ids + 1] = item.id end
-	eq(ids, { 2589, 4757, 5373 }, "the pinned grey kept, the cloth pinned to Junk sold")
+	local shown = {}
 	for _, bag in ipairs(ns.Items.Bags()) do
 		for slot = 1, ns.Items.NumSlots(bag) do
 			local e = ns.Items.Slot(bag, slot)
 			if e and not e.noValue and not e.locked and ns.Items.IsJunk(e) and ns.Items.SellPrice(e.link) > 0 then
-				local listed = false
-				for _, item in ipairs(found) do if item.bag == bag and item.slot == slot then listed = true end end
-				ok(listed, "junk at " .. bag .. ":" .. slot .. " is sold")
+				shown[#shown + 1] = bag .. ":" .. slot
 			end
 		end
 	end
+	Visit()
+	eq(Sold(), { "0:2", "0:3", "1:2" }, "the pinned grey kept, the cloth pinned to Junk sold")
+	eq(Sold(), shown, "what the bags show under Junk, and only that")
+	clean()
 end)
 
 test("at a merchant: the junk sold one by one, then a line says for how much", function()

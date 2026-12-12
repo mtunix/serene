@@ -48,4 +48,4 @@ The name field is made from the game's `AutoCompleteEditBoxTemplate` and gets th
 
 ## Debugging
 
-`/serene debug` prints whether a mailbox is open, how many mails were read of how many, whether the server has answered, the game's window shown and aside, the locks and a run under way, then the page shown and the send page's state: how many items are attached, the postage, and what keeps the mail from going. `ns.MailInbox`, `ns.MailLocked` and `ns.MailCollect` exist for `tools/test/spec/mail.lua`.
+`/serene debug` prints whether a mailbox is open, how many mails were read of how many, whether the server has answered, the game's window shown and aside, the locks and a run under way, then the page shown and the send page's state: how many items are attached, the postage, and what keeps the mail from going. `ns.MailInbox` and `ns.MailLocked` exist for `tools/test/spec/mail.lua`.
