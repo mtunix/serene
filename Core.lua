@@ -264,6 +264,7 @@ function ns.Hairline(frame, color, layer)
 end
 
 -- A texture filled with a colour fading across it, left to right (one alpha where the gradient can't be drawn).
+-- (A gradient's own colours carry its opacity: the game draws it whatever SetAlpha says, so a fade calls this again.)
 function ns.Gradient(texture, color, fromAlpha, toAlpha)
 	if texture.SetGradient and CreateColor then
 		texture:SetColorTexture(1, 1, 1, 1)

@@ -79,6 +79,8 @@ Passing `"TRILINEAR"` as the filter argument to `SetTexture` on Serene's TGA fil
 
 There is no anti-aliasing setting for textures either. Small round shapes are smoothed with soft-edged textures (`Media/AuraDisc.tga` and the other discs), baked near the size they are shown, with `SetSnapToPixelGrid(false)` and `SetTexelSnappingBias(0)` on the region. [workflow.md](workflow.md) describes the scripts that make them. Changed textures are only loaded when the game restarts.
 
+A gradient (`SetGradient`) carries its opacity in its own colours: the game draws it at their alphas whatever the texture's `SetAlpha` says. To fade one, set the gradient again with the new alphas (`ns.Gradient`).
+
 ## Finding out what the client does
 
 Since nothing documents this client completely, these are the ways to find out:
