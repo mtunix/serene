@@ -10,14 +10,8 @@ local _, ns = ...
 -- The game's own square icons are put out of sight. Under the mouse the game's tooltip.
 --   (on Serene's page: Buffs, "Target and focus"; a reload to switch)
 
-local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local DISC = MEDIA .. "AuraDisc" -- (one soft-edged circle: the icon's mask, its ring, its edge, its swirl)
-local FLAT = "Interface\\Buttons\\WHITE8X8"
-local DIM = 0.55                 -- how dark the elapsed part turns
-local GOLD = { 1, 0.82, 0.35 }
-local SOFT, LINE = ns.SOFT_RGB, ns.LINE
-local EDGE = { 0, 0, 0, 0.85 }
-local TRIM = 0.08                -- the icon's baked-in edge trimmed away, on each side
+local RING = { 1, 0.82, 0.35, ns.LINE[4] or 0.8 } -- a buff's ring: the game's gold, soft
+local COUNT_AT = { 3, -2 }       -- the count from the icon's lower right
 local SMALL, LARGE = 18, 23      -- others' auras, and your own debuffs
 local GAP = 4
 local PER_ROW = 8                -- (about as wide as the card)
@@ -27,6 +21,7 @@ local MOST_DEBUFFS, MOST_BUFFS = 16, 32 -- (as many as the game shows)
 local UNITS = { target = "TargetFrame", focus = "FocusFrame" }
 local NAMES = { target = "SereneTargetAuras", focus = "SereneFocusAuras" }
 
+local AuraIcon = ns.AuraIcon     -- (each icon's parts and its look, as your own buffs': Auras.lua)
 local active = false
 local problem                    -- why a part couldn't be made (then the game's icons stay for that unit)
 local containers = {}            -- unit -> Serene's container
@@ -37,7 +32,6 @@ local SORT_BY = _G.AuraContainerSortMethod and _G.AuraContainerSortMethod.Expira
 local SORT_WAY = _G.AuraContainerSortDirection and _G.AuraContainerSortDirection.Normal or nil
 local FLOW = AnchorUtil and AnchorUtil.FlowDirection
 local AXIS = AnchorUtil and AnchorUtil.FlowLayoutAxis
-local DISPEL_STYLE = Enum.CustomAuraButtonDispelTypeTextureStyle
 
 -- The groups: what each shows (the game's filters), in order.
 --   (the game's own debuff filter includes nameplate-only debuffs: so does Serene's)
@@ -83,72 +77,17 @@ end
 
 -- Each icon --------------------------------------------------------------------------------------------------------------
 
--- An icon laid out for the look chosen (when made, and again when the look changes, out of a fight). An icon of the
--- party's or the raid's frames carries its own size and whether it is a debuff (PartyAuras.lua).
+-- An icon laid out for the look chosen (when made, and again when the look changes, out of a fight): Auras.lua's
+-- look for Serene's own icons. An icon of the party's or the raid's frames carries its own size and whether it is a
+-- debuff (PartyAuras.lua).
 local function Dress(button, p)
 	local look = Style()
 	local size, width = Measure(p.kind, look)
 	if p.size then size, width = p.size, RingOf(p.harmful, look) end
-	local px = ns.Pixel(button)
-	local ring = width * px
-	button:SetSize(size + 2 * ring, size + 2 * ring)
-	local shape = look.round and DISC or FLAT
-	-- the picture, round (or square), inside the ring
-	p.icon:ClearAllPoints()
-	p.icon:SetPoint("TOPLEFT", button, "TOPLEFT", ring, -ring)
-	p.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -ring, ring)
-	p.icon:SetTexCoord(TRIM, 1 - TRIM, TRIM, 1 - TRIM)
-	if look.round and not p.masked then
-		p.masked = pcall(p.icon.AddMaskTexture, p.icon, p.mask)
-	elseif not look.round and p.masked then
-		pcall(p.icon.RemoveMaskTexture, p.icon, p.mask)
-		p.masked = false
-	end
-	-- the ring (a disc behind the picture: what shows of it around), the dark edge beyond
-	p.ring:SetTexture(shape)
-	p.ring:SetAllPoints(button)
-	p.ring:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], LINE[4] or 0.8)
-	p.ring:SetShown(width > 0)
-	p.edge:SetTexture(shape)
-	p.edge:ClearAllPoints()
-	p.edge:SetPoint("TOPLEFT", button, "TOPLEFT", -px, px)
-	p.edge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", px, -px)
-	p.edge:SetVertexColor(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
-	p.edge:SetShown(look.edge ~= false)
-	-- a debuff's ring in its kind's colour
 	local harmful = p.harmful
 	if harmful == nil then harmful = Harmful(p.kind) end
-	if harmful and DISPEL_STYLE and button.AddDispelTypeTexture then
-		pcall(button.ClearDispelTypeTextures, button)
-		if width > 0 then
-			pcall(button.AddDispelTypeTexture, button, p.ring, { style = DISPEL_STYLE.PreserveAsset,
-				showWhenHarmful = true, showWhenHelpful = false, showWithoutDispelType = true,
-				customDispelColorMap = KindColors(look) })
-		end
-	end
-	-- the swirl: over picture and ring, the part of the time gone darkened
-	p.swirl:ClearAllPoints()
-	p.swirl:SetAllPoints(button)
-	pcall(p.swirl.SetSwipeTexture, p.swirl, shape)
-	pcall(p.swirl.SetUseCircularEdge, p.swirl, look.round)
-	pcall(p.swirl.SetSwipeColor, p.swirl, 0, 0, 0, DIM)
-	pcall(p.swirl.SetReverse, p.swirl, true)
-	pcall(p.swirl.SetDrawEdge, p.swirl, false)
-	pcall(p.swirl.SetDrawBling, p.swirl, false)
-	pcall(p.swirl.SetHideCountdownNumbers, p.swirl, true)
-	if look.dim ~= false then
-		pcall(button.SetDurationCooldown, button, p.swirl)
-		pcall(p.swirl.SetDrawSwipe, p.swirl, true)
-	else
-		pcall(button.ClearDurationCooldown, button)
-		pcall(p.swirl.SetDrawSwipe, p.swirl, false)
-	end
-	-- the count above all that
-	p.words:SetAllPoints(button)
-	p.words:SetFrameLevel(p.swirl:GetFrameLevel() + 2)
-	p.count:ClearAllPoints()
-	p.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -2)
-	p.count:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+	AuraIcon.Dress(button, p, look, size, width, { ring = RING, harmful = harmful, byKind = true,
+		colors = KindColors, dim = true, count = COUNT_AT })
 end
 
 -- An icon the container just made: Serene's parts on it, handed to the game. (size, harmful: for others' containers)
@@ -156,19 +95,7 @@ local function Maker(kind, size, harmful)
 	return function(button)
 		local p = { kind = kind, size = size, harmful = harmful }
 		made[button] = p
-		p.edge = button:CreateTexture(nil, "BACKGROUND", nil, -2)
-		p.ring = button:CreateTexture(nil, "BACKGROUND", nil, -1)
-		p.icon = button:CreateTexture(nil, "ARTWORK")
-		p.mask = button:CreateMaskTexture()
-		if not pcall(p.mask.SetTexture, p.mask, DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") then
-			p.mask:SetTexture(DISC)
-		end
-		p.mask:SetAllPoints(p.icon)
-		p.swirl = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
-		p.words = CreateFrame("Frame", nil, button)
-		p.count = p.words:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-		pcall(button.SetIcon, button, p.icon)
-		pcall(button.SetApplicationCount, button, p.count)
+		AuraIcon.Make(button, p)
 		pcall(button.SetTooltipAnchorPoint, button, "ANCHOR_BOTTOMRIGHT")
 		local ok, why = pcall(Dress, button, p)
 		if not ok then problem = problem or ("an icon: " .. tostring(why)) end

@@ -110,6 +110,7 @@ local DURATION_SHRINK = 1  -- the time left this much smaller than the game's
 local DURATION_LEAST = 8
 ns.AURA_FONT_AUTO = 6      -- (the time's size at or below this: the game's, a little smaller)
 local ON_EDGE = 1          -- the time on the icon: this far above its lower edge
+local DISPEL_STYLE = Enum.CustomAuraButtonDispelTypeTextureStyle -- (Serene's own icons: a debuff's ring by its kind)
 -- A debuff's kind, in a quieter shade (the game's own are full and bright).
 local DEBUFF = { 0.82, 0.34, 0.3 }
 local KINDS = {
@@ -1028,6 +1029,97 @@ local function Refresh()
 	for _, a in pairs(dressed) do pcall(Style, a, look) end
 	Request()
 end
+
+-- Serene's own icons on the game's aura containers --------------------------------------------------------------
+-- (AuraFrame.lua's, UnitAuras.lua's, and through UnitAuras the party's and the raid's: one look for all of them)
+
+-- An icon a container just made: Serene's parts on it (the dark edge, the ring, the picture and its mask, the swirl,
+-- the count over them), the picture and the count handed to the game, which fills them from then on.
+local function MakeIcon(button, p)
+	p.edge = button:CreateTexture(nil, "BACKGROUND", nil, -2)
+	p.ring = button:CreateTexture(nil, "BACKGROUND", nil, -1)
+	p.icon = button:CreateTexture(nil, "ARTWORK")
+	p.mask = button:CreateMaskTexture()
+	if not pcall(p.mask.SetTexture, p.mask, DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") then
+		p.mask:SetTexture(DISC)
+	end
+	p.mask:SetAllPoints(p.icon)
+	p.swirl = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+	p.words = CreateFrame("Frame", nil, button)
+	p.count = p.words:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	pcall(button.SetIcon, button, p.icon)
+	pcall(button.SetApplicationCount, button, p.count)
+	return p
+end
+
+-- Such an icon laid out for the look: its picture size large, inside a ring width pixels thick. how:
+--   ring     the ring's colour { r, g, b, a }
+--   harmful  a debuff: the game may colour its ring by its kind (the kind may be secret)
+--   byKind   and it does (when harmful): with the colours colors(look) gives
+--   dim      the swirl darkens the part of the time gone (with the look's auraDim)
+--   count    the count's offset from the icon's lower right { x, y }
+local function DressIcon(button, p, look, size, width, how)
+	local px = ns.Pixel(button)
+	local ring = width * px
+	button:SetSize(size + 2 * ring, size + 2 * ring)
+	local shape = look.round and DISC or FLAT
+	-- the picture, round (or square), inside the ring
+	p.icon:ClearAllPoints()
+	p.icon:SetPoint("TOPLEFT", button, "TOPLEFT", ring, -ring)
+	p.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -ring, ring)
+	p.icon:SetTexCoord(TRIM, 1 - TRIM, TRIM, 1 - TRIM)
+	if look.round and not p.masked then
+		p.masked = pcall(p.icon.AddMaskTexture, p.icon, p.mask)
+	elseif not look.round and p.masked then
+		pcall(p.icon.RemoveMaskTexture, p.icon, p.mask)
+		p.masked = false
+	end
+	-- the ring (a disc behind the picture: what shows of it around), the dark edge beyond
+	p.ring:SetTexture(shape)
+	p.ring:SetAllPoints(button)
+	p.ring:SetVertexColor(how.ring[1], how.ring[2], how.ring[3], how.ring[4])
+	p.ring:SetShown(width > 0)
+	p.edge:SetTexture(shape)
+	p.edge:ClearAllPoints()
+	p.edge:SetPoint("TOPLEFT", button, "TOPLEFT", -px, px)
+	p.edge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", px, -px)
+	p.edge:SetVertexColor(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
+	p.edge:SetShown(look.edge ~= false)
+	-- a debuff's ring in its kind's colour (the game's to set)
+	if how.harmful and DISPEL_STYLE and button.AddDispelTypeTexture then
+		pcall(button.ClearDispelTypeTextures, button)
+		if width > 0 and how.byKind then
+			pcall(button.AddDispelTypeTexture, button, p.ring, { style = DISPEL_STYLE.PreserveAsset,
+				showWhenHarmful = true, showWhenHelpful = false, showWithoutDispelType = true,
+				customDispelColorMap = how.colors(look) })
+		end
+	end
+	-- the swirl: over picture and ring, the part of the time gone darkened
+	p.swirl:ClearAllPoints()
+	p.swirl:SetAllPoints(button)
+	pcall(p.swirl.SetSwipeTexture, p.swirl, shape)
+	pcall(p.swirl.SetUseCircularEdge, p.swirl, look.round)
+	pcall(p.swirl.SetSwipeColor, p.swirl, 0, 0, 0, DIM)
+	pcall(p.swirl.SetReverse, p.swirl, true)
+	pcall(p.swirl.SetDrawEdge, p.swirl, false)
+	pcall(p.swirl.SetDrawBling, p.swirl, false)
+	pcall(p.swirl.SetHideCountdownNumbers, p.swirl, true)
+	if look.dim ~= false and how.dim then
+		pcall(button.SetDurationCooldown, button, p.swirl)
+		pcall(p.swirl.SetDrawSwipe, p.swirl, true)
+	else
+		pcall(button.ClearDurationCooldown, button)
+		pcall(p.swirl.SetDrawSwipe, p.swirl, false)
+	end
+	-- the words above all that
+	p.words:SetAllPoints(button)
+	p.words:SetFrameLevel(p.swirl:GetFrameLevel() + 2)
+	p.count:ClearAllPoints()
+	p.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", how.count[1], how.count[2])
+	p.count:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+end
+
+ns.AuraIcon = { Make = MakeIcon, Dress = DressIcon }
 
 -- Shared with Serene's own buff frame (AuraFrame.lua): the look chosen, the colours.
 function ns.SereneAuraFrame()

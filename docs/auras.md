@@ -69,7 +69,7 @@ The time text is shrunk and muted. Serene can't read the remaining time, but the
 
 ### Exports
 
-Auras.lua also provides what the other two files build on: `ns.AuraStyle` (`Look`, `KINDS`, `Quieter`...), `ns.SereneAuraFrame()` (whether AuraFrame takes over the player's auras), `ns.AuraContainers(frame)` (the game's aura holders under a frame) and `ns.AURA_FONT_AUTO`. `/serene debug mouse`, which describes the frames under the mouse and dresses one that looks like an aura, lives here as well.
+Auras.lua also provides what the other files build on: `ns.AuraStyle` (`Look`, `KINDS`, `Quieter`...), `ns.AuraIcon` (`Make` and `Dress`: the parts and the look of an icon on Serene's own containers, the same for AuraFrame, UnitAuras and PartyAuras; each file passes its ring's colour, whether a debuff's ring takes its kind's colour, whether the swirl darkens and where the count sits), `ns.SereneAuraFrame()` (whether AuraFrame takes over the player's auras), `ns.AuraContainers(frame)` (the game's aura holders under a frame) and `ns.AURA_FONT_AUTO`. `/serene debug mouse`, which describes the frames under the mouse and dresses one that looks like an aura, lives here as well.
 
 ## AuraFrame.lua: your buffs and debuffs
 
@@ -118,7 +118,7 @@ What you can remove comes from `DISPELS`, a hand-kept table of each class's clea
 
 ### Icons
 
-The game calls each group's `initializeFrame`, which is `Maker(kind)`. It builds the parts of one icon (edge, ring, picture, mask, swirl, count and time text), keeps them in the weak table `made[button]`, and hands the picture and count to the game with `SetIcon` and `SetApplicationCount`. `Dress` then sizes everything from `Measure(kind)` and hands over the swirl and the time text with `SetDurationCooldown` and `SetDurationText`. `Apply` runs `Dress` again on every made button when a setting changes.
+The game calls each group's `initializeFrame`, which is `Maker(kind)`. It keeps one icon's parts in the weak table `made[button]`: Auras.lua's `ns.AuraIcon.Make` builds the edge, ring, picture, mask, swirl and count and hands the picture and count to the game with `SetIcon` and `SetApplicationCount`; AuraFrame adds the time text and `SetCancelAuraButtons`. `Dress` then sizes everything from `Measure(kind)` through `ns.AuraIcon.Dress`, which hands over the swirl with `SetDurationCooldown` (and a debuff's ring with `AddDispelTypeTexture`), and hands over the time text with `SetDurationText`. `Apply` runs `Dress` again on every made button when a setting changes.
 
 | Kind | Size | Differences |
 |---|---|---|
