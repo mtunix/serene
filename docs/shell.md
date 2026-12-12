@@ -62,6 +62,8 @@ The settings slider goes up to 900 seconds; the slash command (`/serene idle 30-
 
 Fade asks `ns.TopNeeded` whether to show it, which depends on `topShow`: `always`, `calm` (away in fights) or `hover` (the default: under the mouse, or while an item has something to warn about, such as full bags, gear at 20% or less, or being in a queue, or while a flight's band hangs under it ([flight.md](flight.md#a-flight))). The queue warning matters because the compass's queue eye fades away with the minimap. The `top` setting switches the band live.
 
+`ns.TopDebug` prints the band's place, opacity and whether the mouse is over it, asks you to put the mouse over the band, and prints the same 3 seconds later with Fade's view of the top group (`ns.FadeTopDebug`).
+
 ## MenuBar.lua
 
 MenuBar replaces the game's micro menu with a band of words on the same glass as the top bar, just under it: Character, Spells, Talents, Quests and so on, plus "Bags" with the number of free slots. A word is gold with a line under it while its window is open, and gets a small gold dot when its button would flash. The game's micro buttons aren't restyled directly, partly because on this client a micro button's highlight texture is its icon.
