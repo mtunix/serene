@@ -96,7 +96,7 @@ local function NamesMenu(owner)
 	local rows, seen = {}, {}
 	local _, me = ns.Me()
 	local mine = {}
-	local realm = ns.Inventory and ns.Inventory.Realm() or {}
+	local realm = ns.Inventory and ns.Inventory.Characters() or {}
 	for name, character in pairs(realm) do
 		if type(name) == "string" and name ~= me then mine[#mine + 1] = { name = name, class = character.class } end
 	end
