@@ -1,5 +1,5 @@
 local _, ns = ...
-local Safe, Clean = ns.Safe, ns.Clean
+local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 
 -- The top bar: what Titan Panel told you, in Serene's glass.
 -- * One dark band at the top of the screen, fading at both ends, a fine gold rule under it; only as wide as what it
@@ -60,16 +60,6 @@ end
 local function Shown(key)
 	local list = ns.db.topItems
 	return type(list) == "table" and list[key] and true or false
-end
-
-local function GetVar(name)
-	if C_CVar and C_CVar.GetCVar then return Clean(Safe(C_CVar.GetCVar, name)) end
-	return Clean(Safe(GetCVar, name))
-end
-
-local function SetVar(name, value)
-	if C_CVar and C_CVar.SetCVar then return Safe(C_CVar.SetCVar, name, value) end
-	return Safe(SetCVar, name, value)
 end
 
 -- Money ------------------------------------------------------------------------------------------------------------

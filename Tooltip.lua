@@ -308,26 +308,16 @@ end
 
 -- Item comparison only with Shift: the game's setting turned off once, given back when this is switched off (turned
 -- on again in the game's options meanwhile, it stays on).
-local function GetSetting(name)
-	local get = (C_CVar and C_CVar.GetCVar) or _G.GetCVar
-	return get and Clean(Safe(get, name))
-end
-
-local function SetSetting(name, value)
-	local set = (C_CVar and C_CVar.SetCVar) or _G.SetCVar
-	if set then Safe(set, name, value) end
-end
-
 local function Compare(on)
 	local db = ns.db
 	if on and not db.tipCompareDone then
-		if GetSetting("alwaysCompareItems") == "1" then
+		if ns.GetVar("alwaysCompareItems") == "1" then
 			db.tipCompare = "1"
-			SetSetting("alwaysCompareItems", "0")
+			ns.SetVar("alwaysCompareItems", "0")
 		end
 		db.tipCompareDone = true
 	elseif not on and db.tipCompareDone then
-		if db.tipCompare then SetSetting("alwaysCompareItems", db.tipCompare) end
+		if db.tipCompare then ns.SetVar("alwaysCompareItems", db.tipCompare) end
 		db.tipCompare, db.tipCompareDone = nil, nil
 	end
 end

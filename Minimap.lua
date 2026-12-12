@@ -432,7 +432,7 @@ local function Layout()
 	if type(width) ~= "number" or width <= 0 then width = laidWidth or 140 end
 	local square = ns.db.edge == "square"
 	local facing = 0
-	if Clean(Safe(GetCVar, "rotateMinimap")) == "1" then
+	if ns.GetVar("rotateMinimap") == "1" then
 		facing = Clean(Safe(GetPlayerFacing)) or 0
 	end
 	facing = math.floor(facing * 200 + 0.5) / 200 -- (in 1/200 radian, under a third of a degree: no work for nothing)
