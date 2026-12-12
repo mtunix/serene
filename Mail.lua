@@ -891,7 +891,7 @@ local function Init()
 	stand.Follow()
 end
 
-ns.MailInbox, ns.MailLocked, ns.MailCollect = Inbox, Locked, Collect -- (tests)
+ns.MailInbox, ns.MailLocked = Inbox, Locked -- (tests)
 
 -- (the window's measures and words, for the send page: MailSend.lua)
 ns.mail = { G = G, PAD = PAD, WIDTH = WIDTH, HEAD = HEAD, FOOT = FOOT }

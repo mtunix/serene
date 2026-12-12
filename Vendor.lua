@@ -1015,8 +1015,6 @@ local function Init()
 	end
 end
 
-ns.MerchantFindJunk = FindJunk -- (tests)
-
 -- (/serene debug: the ammo you shoot and where it was found, what it goes in, your quivers, and what "fill" would do)
 function ns.VendorDebug()
 	local id, from = AmmoInUse()
