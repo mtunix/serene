@@ -16,7 +16,7 @@ local Safe, Clean, IsSecret, Over = ns.Safe, ns.Clean, ns.IsSecret, ns.Over
 --   channels waiting in a fight, copying): ChatLines.lua. Loot, rolls, money and experience: ChatLoot.lua.
 -- The game's chat engine is left whole (windows, tabs, links, filters, history): only its look changes.
 
-local INK = { 0.035, 0.04, 0.05 }
+local INK = ns.INK
 local VEIL = 0.5            -- the backdrop's darkness
 local PAD_X = 6             -- room left of the words (above and below: half the line spacing, so backdrops meet)
 local EDGE = 2              -- the coloured edge's width: a message naming you, a whisper, the line being written
