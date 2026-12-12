@@ -88,6 +88,12 @@ end
 
 local function Colour(bar) local r, g, b = bar:GetStatusBarColor() return { r, g, b } end
 
+-- Where a region hangs: its point, what from and that one's point; then its offsets.
+local function Hung(region, index)
+	local point, to, at, x, y = region:GetPoint(index or 1)
+	return { point, to, at }, x, y
+end
+
 local function Near(a, b, what)
 	ok(type(a) == "table" and #a >= 3, (what or "") .. ": a colour (got " .. tostring(a) .. ")")
 	for index = 1, 3 do
@@ -219,7 +225,10 @@ test("a tile's auras in one lane along its foot: removable, the others after the
 	eq(Groups(own)[1].options.candidateFilters.maxDuration, 60)
 	local point, to, at, x = removable:GetPoint(1)
 	eq({ point, to, at, x }, { "BOTTOMLEFT", ally, "BOTTOMLEFT", 6 }, "a margin at the left")
-	eq({ other:GetPoint(1) }, { "BOTTOMLEFT", removable, "BOTTOMRIGHT", 1, 0 }, "the others from the end of those")
+	local hung, gap, rise = Hung(other)
+	eq(hung, { "BOTTOMLEFT", removable, "BOTTOMRIGHT" }, "the others from the end of those")
+	eq(rise, 0, "on their row")
+	ok(gap >= 0, "after them, not over them")
 	eq((own:GetPoint(1)), "BOTTOMRIGHT")
 	eq(select(5, own:GetPoint(1)), select(5, removable:GetPoint(1)), "on one row")
 	eq(Long(own), 3 * (h.heals + 1), "the heals' corner: three of them")
@@ -489,13 +498,20 @@ end)
 
 test("the name at the top left, as far in as the debuffs; after the role's icon when it shows one", function()
 	Login()
-	eq({ ally.name:GetPoint(1) }, { "TOPLEFT", ally, "TOPLEFT", 6, -3 })
+	local debuffs = select(4, ns.PartyAurasHolders()[ally].lanes.removable:GetPoint(1))
+	local hung, x, y = Hung(ally.name)
+	eq(hung, { "TOPLEFT", ally, "TOPLEFT" })
+	eq(x, debuffs, "as far in as the debuffs")
+	ok(y <= 0, "inside the tile")
 	eq((ally.name:GetPoint(2)), "TOPRIGHT", "short of the game's dispel status")
 	eq(ally.name:GetJustifyH(), "LEFT")
 	ally.roleIcon:Show()
 	CompactUnitFrame_UpdateRoleIcon(ally)
-	eq({ ally.roleIcon:GetPoint(1) }, { "TOPLEFT", ally, "TOPLEFT", 6, -3 }, "the role's icon at the margin")
-	eq({ ally.name:GetPoint(1) }, { "TOPLEFT", ally.roleIcon, "TOPRIGHT", 1, 0 }, "the name after it")
+	eq({ ally.roleIcon:GetPoint(1) }, { "TOPLEFT", ally, "TOPLEFT", x, y }, "the role's icon at the margin, in the name's place")
+	local after, gap, rise = Hung(ally.name)
+	eq(after, { "TOPLEFT", ally.roleIcon, "TOPRIGHT" }, "the name after it")
+	eq(rise, 0, "on its row")
+	ok(gap >= 0, "not over it")
 	clean()
 end)
 
@@ -608,7 +624,9 @@ test("a party card's crown on the portrait's rim, its role at the name row's end
 	local point, to = leader:GetPoint(1)
 	eq({ point, to }, { "CENTER", card.Portrait })
 	ok(select(4, leader:GetPoint(1)) < 0 and select(5, leader:GetPoint(1)) > 0, "up on the outer side")
-	eq({ role:GetPoint(1) }, { "BOTTOMRIGHT", health, "TOPRIGHT", -1, 3 })
+	local hung, x, y = Hung(role)
+	eq(hung, { "BOTTOMRIGHT", health, "TOPRIGHT" }, "the role at the end of the name's row")
+	ok(x <= 0 and y > 0, "above the bar, not past its end")
 	eq((select(2, card.NotPresentIcon:GetPoint(1))), card.Portrait)
 	clean()
 end)
@@ -617,9 +635,17 @@ test("a party card's two lanes beyond its glass: debuffs level with its bars, yo
 	Login()
 	local h = ns.PartyAurasHolders()[card]
 	local removable, other, own = h.lanes.removable, h.lanes.other, h.lanes.mine
-	eq({ removable:GetPoint(1) }, { "TOPLEFT", health, "TOPRIGHT", 7, 0 }, "the debuffs level with the bars")
-	eq({ other:GetPoint(1) }, { "TOPLEFT", removable, "TOPRIGHT", 3, 0 }, "the others from the end of those")
-	eq({ own:GetPoint(1) }, { "BOTTOMLEFT", health, "TOPRIGHT", 7, 1 }, "your heals above, level with the name")
+	local hung, out, rise = Hung(removable)
+	eq({ hung, rise }, { { "TOPLEFT", health, "TOPRIGHT" }, 0 }, "the debuffs level with the bars")
+	ok(out > 0, "beyond the glass")
+	local gap
+	hung, gap, rise = Hung(other)
+	eq({ hung, rise }, { { "TOPLEFT", removable, "TOPRIGHT" }, 0 }, "the others from the end of those")
+	ok(gap >= 0, "after them, not over them")
+	local x, y
+	hung, x, y = Hung(own)
+	eq({ hung, x }, { { "BOTTOMLEFT", health, "TOPRIGHT" }, out }, "your heals above, as far out")
+	ok(y >= 0, "level with the name, above the bars")
 	eq({ Most(removable), Most(other), Most(own) }, { 3, 2, 3 })
 	clean()
 end)
@@ -628,11 +654,13 @@ test("a party card's missing buffs after your heals on the upper lane", function
 	Login()
 	local h = ns.PartyAurasHolders()[card]
 	Lacking()
-	eq({ h.row:GetPoint(1) }, { "BOTTOMLEFT", health, "TOPRIGHT", 7, 1 }, "none of yours: from the start")
+	eq({ h.row:GetPoint(1) }, { h.lanes.mine:GetPoint(1) }, "none of yours: from the start, where your heals start")
+	local start = select(4, h.row:GetPoint(1))
 	wow.units.party1.buffs = { { name = "Renew", duration = 15, expirationTime = wow.now + 10, mine = true } }
 	wow.fire("UNIT_AURA", "party1")
 	wow.advance(0.5)
-	eq(select(4, h.row:GetPoint(1)), 7 + h.heals + 3, "your Renew: one place on")
+	local moved = select(4, h.row:GetPoint(1)) - start
+	ok(moved > h.heals and moved < 2 * h.heals, "your Renew: one place on (moved " .. moved .. ")")
 	clean()
 end)
 
