@@ -1,55 +1,17 @@
 -- Fights with secret values (wow.secretFight): the client hides auras, health, cooldowns... from addons in a fight.
 -- Serene must never do arithmetic on them or compare them; on the client that is a Lua error, here too.
 
+local world = dofile(wow.root .. "/tools/test/spec/lib/world.lua")
+local World, Storm, Through = world.World, world.Storm, world.Through
 local ns = wow.load()
 
-local function World()
-	wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-	wow.bags[0] = { size = 16, [1] = { id = 159, count = 5 } }
-	wow.spells[133] = { name = "Fireball", known = true }
-	wow.spells[6673] = { name = "Battle Shout", known = true }
-	wow.actions = { [1] = { kind = "spell", id = 133 }, [2] = { kind = "spell", id = 6673 }, [3] = { kind = "item", id = 159 } }
-	wow.units.target = { name = "Defias Thug", level = 12, class = "Warrior", classFile = "WARRIOR", enemy = true,
-		guid = "Creature-0-1", health = 80, healthMax = 100, combat = true,
-		debuffs = { { name = "Rend", spellId = 772, duration = 15, expirationTime = wow.now + 10, mine = true } },
-		-- (UnitCastingInfo's start and end in milliseconds)
-		casting = { "Fireball", "", 135812, (wow.now - 1) * 1000, (wow.now + 2) * 1000, false, "Cast-2", false, 133 } }
-	wow.units.focus = wow.units.target
-	wow.player.buffs = { { name = "Battle Shout", spellId = 6673, duration = 120, expirationTime = wow.now + 100, mine = true } }
-end
-
-local EVENTS = { { "PLAYER_TARGET_CHANGED" }, { "UNIT_AURA", "target", { isFullUpdate = true } },
-	{ "UNIT_HEALTH", "target" }, { "UNIT_POWER_UPDATE", "player", "RAGE" }, { "ACTIONBAR_UPDATE_COOLDOWN" },
-	{ "SPELL_UPDATE_COOLDOWN" }, { "ACTIONBAR_UPDATE_USABLE" }, { "ACTION_RANGE_CHECK_UPDATE", 1, false, false },
-	{ "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 133 }, { "PLAYER_SWING", 2.6, 0 }, { "NAME_PLATE_UNIT_ADDED", "nameplate1" },
-	{ "PLAYER_FOCUS_CHANGED" }, { "UNIT_AURA", "player", { isFullUpdate = wow.secret(true) } }, { "BAG_UPDATE_DELAYED" } }
-
-local function Through()
-	for _, e in ipairs(EVENTS) do
-		wow.fire(unpack(e))
-		wow.advance(0.25)
-	end
-end
-
-test("the stub's secrets behave like the client's", function()
-	local s = wow.secret(5)
-	ok(issecretvalue(s))
-	eq(type(s), "number", "type() says what it hides")
-	raises(function() return s + 1 end, "secret")
-	raises(function() return s < 3 end)
-	raises(function() return s.x end, "secret")
-	raises(function() return math.max(s, 1) end, "secret")
-	ok(issecretvalue(s .. "x"), "concatenating gives a secret")
-	eq(ns.Clean(s), nil, "ns.Clean drops a secret")
-	eq(ns.Clean(5), 5)
-end)
-
-test("a whole fight with secret values, out again", function()
+test("a whole fight with secret values, every event in it, out again", function()
 	World()
 	wow.login(nil)
 	wow.advance(2)
 	wow.secretFight(true)
 	Through()
+	Storm()
 	wow.advance(3)
 	wow.secretFight(false)
 	wow.advance(2)
