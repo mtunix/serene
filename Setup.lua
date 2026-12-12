@@ -10,7 +10,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local GOLD = ns.GOLD_RGB
-local TEXT = { 0.92, 0.91, 0.88 }
+local TEXT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local INK = ns.INK
 local PAD = 28

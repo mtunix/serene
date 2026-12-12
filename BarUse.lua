@@ -22,7 +22,7 @@ local ROWS = 10
 local REDRAW_AFTER = 0.6      -- seconds after a click before the review is drawn again
 local INK = ns.INK
 local GOLD = ns.GOLD_RGB
-local TEXT = { 0.92, 0.91, 0.88 }
+local TEXT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 
