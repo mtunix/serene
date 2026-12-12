@@ -209,13 +209,17 @@ end
 
 -- Putting away, kept away ------------------------------------------------------------------------------------------
 -- The game shows its art again (a vehicle, an elite, a flash in a fight): it goes again at once.
+-- (Hold, PutAway, HookFill, Paint, HookBar and Movable have twins in Party.lua, kept apart: each reads its own
+-- file's holding, hooked and active)
 
+-- (twin: Party.lua's Hold)
 local function Hold(region)
 	holding = true
 	pcall(region.SetAlpha, region, 0)
 	holding = false
 end
 
+-- (twin: Party.lua's PutAway)
 local function PutAway(region)
 	if not IsRegion(region) then return end
 	away[region] = true
@@ -306,6 +310,7 @@ local PartyWidth, PlaceParty, Number, Edge -- (below: the party's cards)
 
 -- The fill itself: the game also sets its art on the fill directly, not through the bar (the target's, on every new
 -- target: its atlas back, gradient and all, while Serene's colour, unchanged, is never painted again). Serene's again.
+-- (twin: Party.lua's HookFill, without SetColorTexture: the game isn't known to call it on a tile's fill)
 local function HookFill(bar)
 	local fill = Safe(bar.GetStatusBarTexture, bar)
 	if type(fill) ~= "table" or hooked[fill] then return end
@@ -320,6 +325,7 @@ local function HookFill(bar)
 	end
 end
 
+-- (twin: Party.lua's Paint, without Unmask: the portrait frames' art masks their fill; a tile's isn't known to)
 Paint = function(bar)
 	local color = bar.sereneColor
 	if not color then return end
@@ -331,6 +337,7 @@ Paint = function(bar)
 	HookFill(bar) -- (the fill may be a new one)
 end
 
+-- (twin: Party.lua's HookBar)
 local function HookBar(bar)
 	if hooked[bar] then return end
 	hooked[bar] = true
@@ -504,6 +511,7 @@ end
 
 -- A part the game protects (the target's target's bars, hanging from its secure frame) can't be moved in a fight:
 -- left where it is, and the card laid out again once the fight is over (`blocked`, read at the end of Layout).
+-- (twin: Party.lua's Movable, which only answers)
 local blocked = false
 local function Movable(region)
 	if not InCombatLockdown() or not Clean(Safe(region.IsProtected, region)) then return true end
