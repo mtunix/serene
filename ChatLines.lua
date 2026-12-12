@@ -23,7 +23,7 @@ local BLANK = "Interface\\AddOns\\Serene\\Media\\Blank"
 local GROUP_TIME = 120     -- seconds within which one speaker's lines are a group
 local FADE_IN = 0.3        -- seconds a new line takes to fade in
 local HELD_MOST = 80       -- channel lines kept per window during a fight
-local INK = { 0.035, 0.04, 0.05 }
+local INK = ns.INK
 local GOLD = { 1, 0.82, 0.35 }
 
 local function Newest(frame, index)
