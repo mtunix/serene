@@ -49,10 +49,11 @@ The specs:
 | Spec | What it covers |
 |---|---|
 | `smoke.lua` | The whole addon: login, every module's refresh, every switch and setting, the debug commands, the mouse over every Serene frame, a long list of game events |
-| `secrets.lua` | Fights with secret values, the long list of events among them, in several looks and settings |
+| `secrets.lua` | Fights with secret values, the long list of events among them, in several looks and settings; what can't be read in them dims no button, lights no hint and makes no buff missing, yours or a party member's |
 | `settings.lua` | Settings agree across files: what files read is declared, every default and every `ns.STATE` key is used, no setting doubles as saved state, the panel, the setup and `/serene` touch real settings, the migrations and the dropping of old keys |
 | `chat*.lua`, `items.lua`, `bags.lua`, `vendor.lua`, `mail.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, the merchant and full stacks (Stacks.lua), the mailbox (reading, collecting, locks, one mail by hand, the send page), and the tooltips |
 | `actions*.lua`, `bars_*.lua`, `fade.lua`, `modes.lua`, `hints.lua` | The action button model, the bar modules, fading, rest mode, hints |
+| `bars_cooldowns.lua` | A button's cooldown in each look (the game's sweep, the line, the ring) and by `barCooldown`, painted back after the game, the pet's sweep, the numbers by `barCooldownText` (the last seconds sampled by the game), the global cooldown left off the buttons and its line under Action Bar 1, a new look waiting for a fight's end, secret durations handed on |
 | `flight.lua` | Flight times on the map's tooltips (classic's, summed by hops, flown), the band on a flight (under the top bar, sliding with the menu's words, the top bar kept through rest mode; or at the cast bar), learning a route, a client without ids, a loading screen on the way, the switch |
 | `swing.lua`, `aura_frame.lua` | The swing timer's lines through swings and speed changes; Serene's buff frame: its groups and filters, short buffs learned, the missing buffs' place beside the top row |
 | `party.lua` | The raid-style tiles as Party.lua dresses them (art away, colours, the hairline for your target and for aggro, the bars inside it, a tile made in a fight waiting for its end), their auras (groups, filters, place, following a new member, clicks through, the game's icons away), a party member's card, and secret fights |
