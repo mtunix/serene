@@ -6,6 +6,7 @@ local _, ns = ...
 --   your group, your guild's roster and your friends list (live, with the zone);
 --   players you have seen: targeted, under the mouse, on a nameplate (remembered with the time);
 --   the chat itself (the speaker's class and race), and /who answers (shift-click a name to ask).
+-- Only with the chat in glass (Chat.lua). /serene card on|off.
 
 local Safe, Clean = ns.Safe, ns.Clean
 
