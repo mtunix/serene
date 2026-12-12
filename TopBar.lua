@@ -17,7 +17,6 @@ local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 -- /serene top on|off
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK = ns.INK
 local GOLD = { 1, 0.82, 0.35 }
 local SOFT = ns.SOFT_RGB
 local HEIGHT, FADE, PAD, GAP = 20, 36, 6, 9 -- the band's height, each fading end, a word's side room, to the dot
@@ -816,14 +815,7 @@ local function MakeMenu()
 	menu:SetClampedToScreen(true)
 	menu:EnableMouse(true)
 	menu:Hide()
-	local ground = menu:CreateTexture(nil, "BACKGROUND")
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], 0.92)
-	local rule = menu:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	ns.Window.Glass(menu, 0.92)
 	menu.rows = {}
 	for index, key in ipairs(ORDER) do
 		local row = MenuRow(index, NAMES[key], function()
