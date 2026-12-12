@@ -1840,7 +1840,6 @@ for index = 1, NUM_CHAT_WINDOWS do
 end
 DEFAULT_CHAT_FRAME = ChatFrame1
 SELECTED_CHAT_FRAME = ChatFrame1
-function ChatFrame1:_FireMessage(event, ...) end
 
 Minimap = CreateFrame("Minimap", "Minimap", UIParent)
 Minimap:SetSize(140, 140)
