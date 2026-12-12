@@ -169,12 +169,15 @@ Blizzard's UI source for this build, other addons that run on this client, and t
 `Media/*.tga` are 32-bit uncompressed TGAs with alpha: one colour throughout, the shape in the alpha. The scripts in `tools/media/` make them, in plain Python with no packages, sharing the file format in `tga.py`:
 
 - `softdisc.py`: a white disc with a smoothly feathered edge, `AuraDisc`; `--size=` and `--feather=` bake one for another size, as for `WornDisc`: `--size=64 --feather=4.5`, about a screen pixel of feather at 14px.
+- `discs.py`: the other discs and rings: `Disc`, `BadgeDisc`, `BadgeRim`, `DiscSoft`, `RoundMask` and `Ring`.
 - `panelmasks.py`: `HoleMask` (an opaque square with a round hole, used by Minimap's addon panel and by Units) and `DiscMask` (which together with it draws the panel's one-pixel arc).
 - `badgesky.py`: the calendar badge's rim, sky, sun and moon (`CalendarRim`, `BadgeSky`, `IconSun`, `IconMoon`).
 - `copyicon.py` and `lockicon.py`: the copy icon and the lock (`IconCopy`, `IconLock`).
 - `roundglow.py`: the profile of `Glow.tga` turned into the round `GlowRound.tga`.
 
-The other textures have no script. `panelmasks.py` and `badgesky.py` write into `Media/`, or a folder given as the argument; the others take the output path, e.g. `python3 tools/media/softdisc.py Media/Out.tga`.
+The other textures have no script. `discs.py`, `panelmasks.py` and `badgesky.py` write into `Media/`, or a folder given as the argument; the others take the output path, e.g. `python3 tools/media/softdisc.py Media/Out.tga`.
+
+Some shapes are drawn several times over and shrunk with Pillow's Lanczos filter, which leaves a faint ripple just outside the edge. `draw.py` draws them the way Pillow does, step for step, so they come out the same to the byte without Pillow installed.
 
 To check a change to a script, make its textures into a scratch folder and compare them with `Media/`: `python3 tools/media/compare.py /tmp/media` says which are identical and fails on any texel off by more than 2. Restart the game after changing a texture: `/reload` doesn't load changed textures.
 
