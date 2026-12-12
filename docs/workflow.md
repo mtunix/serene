@@ -50,8 +50,8 @@ The specs:
 |---|---|
 | `smoke.lua` | The whole addon: login, every module's refresh, every switch and setting, the debug commands, the mouse over every Serene frame, a long list of game events |
 | `secrets.lua` | Fights with secret values, the long list of events among them, in several looks and settings; what can't be read in them dims no button, lights no hint and makes no buff missing, yours or a party member's |
-| `settings.lua` | Settings agree across files: what files read is declared, every default and every `ns.STATE` key is used, no setting doubles as saved state, the panel, the setup and `/serene` touch real settings, the migrations and the dropping of old keys |
-| `chat*.lua`, `items.lua`, `bags.lua`, `vendor.lua`, `mail.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, the merchant and full stacks (Stacks.lua), the mailbox (reading, collecting, locks, one mail by hand, the send page), and the tooltips |
+| `settings.lua` | Settings agree across files: what files read is declared, every default and every `ns.STATE` key is used, no setting doubles as saved state, the panel, the setup and `/serene` touch real settings, `ns.RELOAD` agreeing with the comments and the switches' notes, a renamed setting carried over and the dropping of old keys |
+| `chat*.lua`, `items.lua`, `bags*.lua`, `vendor.lua`, `mail.lua`, `tooltip.lua` | The logic of chat and loot lines, item sections, the bags with their rows of slots and tabs, make room and the menu, opening containers (BagOpen.lua), the merchant and full stacks (Stacks.lua), the mailbox (reading, collecting, locks, one mail by hand, the send page), and the tooltips |
 | `actions*.lua`, `bars_*.lua`, `fade.lua`, `modes.lua`, `hints.lua` | The action button model, the bar modules, fading, rest mode, hints |
 | `chat_card.lua` | The card over a player's name in the chat, hovered as the game tells the window: the speaker from the line's GUID, players remembered from chat, target, mouse, plates and /who (a /who line too), the level's age, your group (zone, offline, an unreadable connection not offline), guild roster and friends, `card` and `chat` off (nothing listened to), secret senders |
 | `bars_cooldowns.lua` | A button's cooldown in each look (the game's sweep, the line, the ring) and by `barCooldown`, painted back after the game, the pet's sweep, the numbers by `barCooldownText` (the last seconds sampled by the game), the global cooldown left off the buttons and its line under Action Bar 1, a new look waiting for a fight's end, secret durations handed on |
@@ -66,7 +66,9 @@ The specs:
 | `party.lua` | The raid-style tiles as Party.lua dresses them (art away, colours, the hairline for your target and for aggro, the bars inside it, a tile made in a fight waiting for its end), their auras (groups, filters, place, following a new member, clicks through, the game's icons away), a party member's card, and secret fights |
 | `cast_bar.lua`, `units.lua` | Your cast bar's look, colours, sizes and words, its time, lag and ticks, its flash and fade, with its numbers secret; a target card as Units dresses it: its colours, art away, portrait side and fill direction, PvP crest, mirrored heal prediction, the target of target held until a fight ends, its cast bar in its row and the overheal mark |
 | `setup.lua` | The setup: when it opens (first login, an update, never again once seen), the presets, the reload at its end, and its lists agreeing with the panel and the TOC |
-| `top_bar.lua` | The money kept per character and the gold tooltip; the room in your bags on the band and on the menu band |
+| `top_bar.lua` | The money kept per character and the gold tooltip; the room in your bags on the band and on the menu band; the queues; zone, coordinates and clock with the compass off |
+| `minimap.lua` | The compass's round buttons and the game's pieces on its ring: the mail, the calendar with its day and night, the game's day-and-night dial put away |
+| `characters.lua` | Who you are for what Serene keeps per character (`ns.Me`, `ns.Who`): the first name and the surname, and what was kept under the first name alone taken over once |
 | `client_rules.lua` | Rules of this client checked in the source, such as no `"TRILINEAR"` texture filter |
 | `stub.lua` | The stub's own rules, where a spec could trip over them, and its secrets behaving as the client's |
 | `captured.lua` | Chat lines and tooltips recorded from the real client (below), and `Capture.lua` itself |
@@ -93,7 +95,7 @@ If you change a large file with a script, check that each search string occurs e
 
 `/serene capture on` (Capture.lua) records the game's own chat sentences (loot, rolls, money, experience, reputation, system messages) and the lines of item tooltips into `SereneDB.capture`, until `/serene capture off`. What players write is never stored: for player chat it keeps only the shape of the message, the channel and flags, and whether it contained a link or a web address. To turn a capture into test data, play for a while, `/reload` so the game writes the SavedVariables file, then run `python3 tools/test/import_saved.py`. That writes `tools/test/fixtures/`: your saved settings, and the captured lines and tooltips. `run.py captured` replays them; without a capture those tests are skipped. The fixtures are not committed, because they contain character names.
 
-`settings.lua` also logs in with `saved_settings.lua`, so the migrations and every module run against a real `SereneDB` rather than only the defaults.
+`settings.lua` also logs in with `saved_settings.lua`, so the loading and every module run against a real `SereneDB` rather than only the defaults.
 
 ## Testing in game
 
@@ -103,7 +105,7 @@ Most problems on this client only appear in a fight, because of secret values an
 
 ## Debug commands
 
-`/serene debug` prints one or more lines from each module. Each module defines its own `ns.XDebug` function, and Core's slash handler calls them all.
+`/serene debug` prints one or more lines from each module, in the order below. Each module defines its own `ns.XDebug` function, and Core's `Debugs` names them all; the larger dumps further down are in its `Dumps`.
 
 | Module | What it prints |
 |---|---|
@@ -125,6 +127,9 @@ Most problems on this client only appear in a fight, because of secret values an
 | Totems | on and your class, the totem bar shown, its page and elements, each totem button's slot and what it holds, whether each element's totem and its time can be read, the game's calls found |
 | Experience | bar found, last mode, last fade |
 | Swing | frames found and how, the CVar, attack state, speeds |
+| Vendor | the ammo slot's item, the ammo taken as yours and where from, its family and stack, your quivers and pouches (bag, free slots, family), and what "fill quiver" would buy or why not |
+| Mail | whether a mailbox is open, the mails read of all of them, whether the server has answered, the game's window and whether it is aside, the locks, collecting under way; the page shown, what is attached, the postage and what keeps a mail from going |
+| Flight | on or off, the last map's destinations read by id or by name, the ids the client gives now, routes learned, the flight under way; each destination's route and time |
 | Units | per frame: art, badges, emblems, portrait, side |
 | CastBar | bars dressed and the game's fades found on each; your lag, measured or the game's |
 | Auras | buttons dressed (yours, target/focus, plates); the nameplates up and how many of them are forbidden (out of addons' reach) |
@@ -132,9 +137,6 @@ Most problems on this client only appear in a fight, because of secret values an
 | UnitAuras | target/focus containers made, or why not |
 | Party | tiles dressed and how many show power, groups restyled, tiles waiting for a fight to end |
 | PartyAuras | tiles and cards with Serene's auras, the game's aura holders put away, the game's raid-frame icon CVars, the missing buffs shown, the lanes' sizes on one tile and one card (an empty one should be 0 wide), what you can remove, or why not |
-| Flight | on or off, the last map's destinations read by id or by name, the ids the client gives now, routes learned, the flight under way; each destination's route and time |
-| Mail | whether a mailbox is open, the mails read of all of them, whether the server has answered, the game's window and whether it is aside, the locks, collecting under way; the page shown, what is attached, the postage and what keeps a mail from going |
-| Vendor | the ammo slot's item, the ammo taken as yours and where from, its family and stack, your quivers and pouches (bag, free slots, family), and what "fill quiver" would buy or why not |
 | Bags | shown state, protected buttons, each bank tab with its size and the bag it holds |
 | MenuBar | micro buttons with their labels and state |
 | TopBar | geometry, alpha, mouse-over now and after 3 s, Fade's view of it |
