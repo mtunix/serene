@@ -18,7 +18,7 @@ Most files start by copying the helpers they use into locals, e.g. `local Safe, 
 table.insert(ns.modules, { init = Init, refresh = Refresh })
 ```
 
-`Actions.lua`, `Items.lua` and `Window.lua` are the exception: they are libraries that other files call, with nothing to set up, so they don't register. Nor do `BagMenu.lua`, `BagSlots.lua`, `BagRoom.lua`, `BagOpen.lua`, `MailSend.lua` and `UnitHeals.lua`, which Bags, Mail and Units drive, nor `FlightTimes.lua`, Flight's data.
+`Actions.lua`, `Items.lua`, `Window.lua` and `Layouts.lua` are the exception: they are libraries that other files call, with nothing to set up, so they don't register. Nor do `BagMenu.lua`, `BagSlots.lua`, `BagRoom.lua`, `BagOpen.lua`, `MailSend.lua` and `UnitHeals.lua`, which Bags, Mail and Units drive, nor `FlightTimes.lua`, Flight's data.
 
 On `ADDON_LOADED`, Core notes whether `SereneDB` existed at all (`ns.fresh` is true on the account's first login, for the setup), lets go of every saved key that is neither a setting nor in `ns.STATE` (below), fills `SereneDB` from `ns.DEFAULTS` (the `Fill` function recurses into nested tables and never overwrites a value the player already has), and sets `ns.db = SereneDB`. Before it lets go, a setting saved under an old name has its value carried to its new one (`RENAMED` maps old key to new: `vendor` → `buyStacks`), so the player's choice survives the rename. After filling, a word setting saved with a word that isn't one of its choices (`auraTime`, `unitBorder`) goes back to its default.
 
@@ -61,6 +61,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `flightNow` | Flight | the flight under way, taken up again after a `/reload` on it |
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
+| `layoutsBy` | Layouts | per character (`ns.Who`): the template of Serene's layout, the player's own layout to go back to, and where they had the top bar and the buffs |
 | `setupSeen` | Setup | the newest version whose news has been shown |
 | `partyGameIcons` | PartyAuras | the game's raid-frame icon options, given back when Serene's party auras go |
 | `namesSaved`, `namesKeyGiven`, `tipCompare`, `tipCompareDone`, `merchantNoted`, `bagsNoted` | Names, Tooltip, Vendor, Bags | one-time flags and values to give back |
@@ -285,7 +286,8 @@ The other exports:
 | `ns.RELOAD` | Core | Settings, Setup (the settings that take a reload) |
 | `ns.SettingsRows`, `ns.SettingsKit`, `ns.SettingsApply` | Settings | Setup (`SettingsKit`: the panel's controls and its `Label`) |
 | `ns.OpenSettings` | Settings | Core (`/serene` on its own) |
-| `ns.OpenSetup` | Setup | Core (`/serene setup`, `/serene news`), Settings |
+| `ns.OpenSetup` | Setup | Core (`/serene setup`, `/serene news`, `/serene layout`), Settings |
+| `ns.LAYOUTS`, `ns.LayoutReady`, `ns.LayoutNow`, `ns.LayoutPick`, `ns.LayoutBack`, `ns.LayoutChanged` | Layouts | Setup (the layouts' cards; a reload owed) |
 
 Core's `/serene` also calls a few functions no other file uses (`ns.CopyHistory`, `ns.BarSetList`, `ns.BarSetDelete`, `ns.BarSetsRestore`, `ns.Capture`, `ns.PingTest`), and each module's `ns.XDebug` and the larger dumps ([workflow.md](workflow.md#debug-commands)), which it looks up by name in `Debugs` and `Dumps`.
 

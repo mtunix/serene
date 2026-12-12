@@ -395,6 +395,7 @@ local PAGES = {
 		Actions(right, "Serene's own few pages", {
 			{ "Set up again", function() if ns.OpenSetup then ns.OpenSetup("setup") end end },
 			{ "What's new", function() if ns.OpenSetup then ns.OpenSetup("news") end end },
+			{ "Layouts", function() if ns.OpenSetup then ns.OpenSetup("layout") end end },
 		})
 	end },
 

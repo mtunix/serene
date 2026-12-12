@@ -62,5 +62,6 @@ BagSlots.lua
 BagRoom.lua
 BagOpen.lua
 Modes.lua
+Layouts.lua
 Settings.lua
 Setup.lua

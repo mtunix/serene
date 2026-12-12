@@ -66,6 +66,7 @@ The specs:
 | `party.lua` | The raid-style tiles as Party.lua dresses them (art away, colours, the hairline for your target and for aggro, the bars inside it, a tile made in a fight waiting for its end), their auras (groups, filters, place, following a new member, clicks through, the game's icons away), a party member's card, and secret fights |
 | `cast_bar.lua`, `units.lua` | Your cast bar's look, colours, sizes and words, its time, lag and ticks, its flash and fade, with its numbers secret; a target card as Units dresses it: its colours, art away, portrait side and fill direction, PvP crest, mirrored heal prediction, the target of target held until a fight ends, its cast bar in its row and the overheal mark |
 | `setup.lua` | The setup: when it opens (first login, an update, never again once seen), the presets, the reload at its end, and its lists agreeing with the panel and the TOC |
+| `layouts.lua` | Edit Mode imitated as the game drives it (this client's enum names): every template placing what exists, a layout made on a copy of the player's own as the character's and put in place, another replacing it on their own again, the way back with the top bar and buffs, refused in a fight, with Edit Mode open or with the layouts full, a setting's value from another of the game's lists by its name, the chat narrowing on a narrow screen, the setup's cards, no page without Edit Mode |
 | `top_bar.lua` | The money kept per character and the gold tooltip; the room in your bags on the band and on the menu band; the queues; zone, coordinates and clock with the compass off |
 | `minimap.lua` | The compass's round buttons and the game's pieces on its ring: the mail, the calendar with its day and night, the game's day-and-night dial put away |
 | `characters.lua` | Who you are for what Serene keeps per character (`ns.Me`, `ns.Who`): the first name and the surname, and what was kept under the first name alone taken over once |
@@ -141,6 +142,7 @@ Most problems on this client only appear in a fight, because of secret values an
 | MenuBar | micro buttons with their labels and state |
 | TopBar | geometry, alpha, mouse-over now and after 3 s, Fade's view of it |
 | Toasts | anchor, alert systems found, and per toast its parts, icon, masks and any game art still showing |
+| Layouts | the screen's size in units, the Edit Mode layout in use, Serene's template and the layout to go back to, what the last one couldn't place or narrowed |
 
 Some words after `debug` produce larger dumps:
 

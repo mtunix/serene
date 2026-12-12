@@ -20,7 +20,7 @@ After that, read the page for the area you're working on:
 | [bags-merchant.md](bags-merchant.md) | Items, Inventory, Window, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Stacks |
 | [mail.md](mail.md) | Mail, MailSend |
 | [flight.md](flight.md) | Flight, FlightTimes |
-| [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
+| [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Layouts, Settings, Setup |
 
 ## The look
 
@@ -108,8 +108,9 @@ Modules initialise in TOC order, which is the order of this table.
 | `BagRoom.lua` | Offers "make room": the cheapest stack in your bags, to delete. |
 | `BagOpen.lua` | Opens every container of a kind, or every one in your bags, one after another. |
 | `Modes.lua` | Puts the interface into rest mode when you're idle or away. |
+| `Layouts.lua` | Arranges the screen through Edit Mode: three templates, each made into a layout of the character's own, and the way back to the player's own. |
 | `Settings.lua` | Builds the settings panel: Serene's own controls on eight pages. |
-| `Setup.lua` | Shows the setup on the first login (presets and a few pages) and what's new after an update. |
+| `Setup.lua` | Shows the setup on the first login (presets, layouts and a few pages) and what's new after an update. |
 | `Bindings.xml` | Declares the key bindings for Peek, the tracker and names. |
 | `Media/` | Holds Serene's textures; the scripts that make them are in `tools/media/`. |
 | `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals, dead code and game calls that may not exist outside `pcall` (the names always there are in `tools/globals.txt`). |

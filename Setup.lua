@@ -2,11 +2,13 @@ local _, ns = ...
 local Safe, Clean = ns.Safe, ns.Clean
 
 -- Serene's setup: a small window of glass in the middle of the screen. On the account's first login it walks through
--- Serene in a few pages: a welcome, how much of Serene (three presets: all of it, always in view, a light touch), then
--- fading, the compass and top bar, the bars and frames, the chat and tooltips, bags and merchants, each already set
--- by the preset; at the end a reload when something chosen needs one. After an update that brings something new, only what's new: its
+-- Serene in a few pages: a welcome, how much of Serene (three presets: all of it, always in view, a light touch), where
+-- things are (Layouts.lua's arrangements of the screen, or your own), then fading, the compass and top bar, the bars
+-- and frames, the chat and tooltips, bags and merchants, each already set by the preset; at the end a reload when
+-- something chosen needs one. After an update that brings something new, only what's new: its
 -- settings, each with its switch. The rows are the settings panel's own and apply at once, as there.
--- /serene setup and /serene news open it again (and two buttons on the panel's General page).
+-- /serene setup and /serene news open it again, /serene layout at where things are (and buttons on the panel's
+-- General page).
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local GOLD = ns.GOLD_RGB
@@ -130,6 +132,8 @@ local PAGES = {
 		end },
 	{ key = "preset", title = "How much Serene",
 		text = "Start from one of these. The next pages are already set by it; change what you like there." },
+	{ key = "layout", title = "Where things are",
+		text = "An arrangement of the screen, put in place at once as an Edit Mode layout of this character's called Serene. Edit Mode moves anything further; your own layout is a card away." },
 	{ key = "fade", title = "Fading",
 		text = "What you don't need goes away, and comes back under the mouse, in a fight, with a target or while casting.",
 		build = function(c)
@@ -192,7 +196,7 @@ local function NeedsReload()
 	for key in pairs(ns.RELOAD) do
 		if ns.db[key] ~= atLogin[key] then return true end
 	end
-	return false
+	return ns.LayoutChanged and ns.LayoutChanged() or false -- (an Edit Mode layout settles with a reload)
 end
 
 -- The window ------------------------------------------------------------------------------------------------------
@@ -257,10 +261,10 @@ local function Page(title, text)
 	return p
 end
 
--- The presets as three cards one under the other, as wide as the rows; the one the settings match now in gold.
+-- Cards one under the other, as wide as the rows: the presets, the layouts; the one in place now in gold.
 local function PaintCards()
 	for _, card in ipairs(cards) do
-		local on = Matches(card.preset)
+		local on = card.IsOn()
 		local line = on and ns.LINE or { TEXT[1], TEXT[2], TEXT[3], card.over and 0.3 or 0.12 }
 		for _, side in ipairs({ "top", "bottom", "left", "right" }) do
 			card.lines[side]:SetColorTexture(line[1], line[2], line[3], line[4])
@@ -275,23 +279,43 @@ local function PaintCards()
 	end
 end
 
-local function Pick(preset)
-	for key in pairs(touched) do ns.db[key] = Wanted(preset, key) end
-	Hints()
-	if ns.SettingsApply then ns.SettingsApply() end
-	PaintCards()
+local function PresetCards()
+	local list = {}
+	for _, preset in ipairs(PRESETS) do
+		list[#list + 1] = { preset = preset, name = preset.name, text = preset.text,
+			IsOn = function() return Matches(preset) end,
+			Choose = function()
+				for key in pairs(touched) do ns.db[key] = Wanted(preset, key) end
+				Hints()
+			end }
+	end
+	return list
 end
 
-local function Cards(body)
+-- Your own layout first, then Layouts.lua's.
+local function LayoutCards()
+	local function Now() return ns.LayoutNow and ns.LayoutNow() end
+	local list = { { layout = "own", name = "Your own", text = "Your own Edit Mode layout, as it was before Serene's.",
+		IsOn = function() return Now() == "own" end, Choose = function() ns.LayoutBack() end } }
+	for _, template in ipairs(ns.LAYOUTS or {}) do
+		list[#list + 1] = { layout = template.key, name = template.name, text = template.text,
+			IsOn = function() return Now() == template.key end,
+			Choose = function() ns.LayoutPick(template.key) end }
+	end
+	return list
+end
+
+-- (each of list: name, text, IsOn and Choose; and the preset or layout it stands for, as the card's own)
+local function Cards(body, list)
 	local y = -4
-	for _, preset in ipairs(PRESETS) do
+	for _, each in ipairs(list) do
 		local card = CreateFrame("Button", nil, body)
-		card.preset = preset
+		card.preset, card.layout, card.IsOn = each.preset, each.layout, each.IsOn
 		card.ground = card:CreateTexture(nil, "BACKGROUND")
 		card.ground:SetAllPoints()
-		card.name = Label(card, preset.name, "GameFontNormal")
+		card.name = Label(card, each.name, "GameFontNormal")
 		card.name:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
-		card.text = Label(card, preset.text, "GameFontHighlightSmall", MUTED)
+		card.text = Label(card, each.text, "GameFontHighlightSmall", MUTED)
 		card.text:SetWidth(ROWS - 24)
 		card.text:SetJustifyV("TOP")
 		card.text:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -5)
@@ -302,7 +326,11 @@ local function Cards(body)
 		card:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 		card.lines = ns.Hairline(card)
 		y = y - height - CARD_GAP
-		card:SetScript("OnClick", function() Pick(preset) end)
+		card:SetScript("OnClick", function()
+			each.Choose()
+			if ns.SettingsApply then ns.SettingsApply() end
+			PaintCards()
+		end)
 		card:SetScript("OnEnter", function(self) self.over = true PaintCards() end)
 		card:SetScript("OnLeave", function(self) self.over = false PaintCards() end)
 		cards[#cards + 1] = card
@@ -313,14 +341,19 @@ end
 local function BuildSetup()
 	setupPages = {}
 	for _, def in ipairs(PAGES) do
-		local p = Page(def.title, def.text)
-		p.def = def
-		if def.key == "preset" then
-			p.height = Cards(p.body)
-		elseif def.build then
-			p.height = ns.SettingsRows(p.body, ROWS, def.build)
+		-- (where things are only on a client with Edit Mode's layouts)
+		if def.key ~= "layout" or (ns.LayoutReady and ns.LayoutReady()) then
+			local p = Page(def.title, def.text)
+			p.def = def
+			if def.key == "preset" then
+				p.height = Cards(p.body, PresetCards())
+			elseif def.key == "layout" then
+				p.height = Cards(p.body, LayoutCards())
+			elseif def.build then
+				p.height = ns.SettingsRows(p.body, ROWS, def.build)
+			end
+			setupPages[#setupPages + 1] = p
 		end
-		setupPages[#setupPages + 1] = p
 	end
 	for i = 1, #setupPages do
 		local dot = window:CreateTexture(nil, "ARTWORK")
@@ -455,7 +488,7 @@ local function Window()
 	end)
 end
 
--- (mode: "setup", its pages from the first; "news", what's new)
+-- (mode: "setup", its pages from the first; "news", what's new; "layout", the setup at where things are)
 function ns.OpenSetup(which)
 	if not (ns.db and ns.SettingsRows and Toggle) then return end
 	Window()
@@ -467,7 +500,10 @@ function ns.OpenSetup(which)
 	else
 		mode, index = "setup", 1
 		if not setupPages then BuildSetup() end
-		Show(setupPages[1])
+		for i, p in ipairs(setupPages) do
+			if which == "layout" and p.def.key == "layout" then index = i end
+		end
+		Show(setupPages[index])
 	end
 	window:Show()
 end

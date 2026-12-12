@@ -80,7 +80,11 @@ Serene is made for the Forever client only.
 
 On your first login a short setup asks how much Serene you want: all of it, its look with nothing fading, or a light
 touch that only calms the chat, the tooltips and the map. Each page after that is already set by your choice, so
-you can step through it or skip to the end. `/serene setup` opens it again, and `/serene` opens the settings.
+you can step through it or skip to the end. One page arranges the screen: the classic corners; the compass at the
+bottom in the middle with the action bars either side of it, your frames above it as a band, as a mirror, or around
+your party for healing; or everything low and level along the bottom. Each is an Edit Mode layout of its own, and
+your own layout is one click away (`/serene layout`). `/serene setup` opens it again, and
+`/serene` opens the settings.
 
 ![The setup window](docs/screenshots/setup.jpg)
 

@@ -180,6 +180,7 @@ ns.STATE = {
 	topPos = true, gold = true,                       -- TopBar.lua (gold: money per character)
 	settingsPage = true,                              -- the settings panel's page last open
 	setupSeen = true,                                 -- the newest version whose news the setup showed (Setup.lua)
+	layoutsBy = true,                                 -- per character: Serene's layout in use, the one to go back to (Layouts.lua)
 	supplies = true,                                  -- BarSupplies.lua
 	ranks = true,                                     -- Ranks.lua
 	keyLearn = true,                                  -- BarKeys.lua
@@ -702,7 +703,7 @@ local function Debugs()
 		ns.KeysDebug, ns.RanksDebug, ns.ReagentsDebug, ns.PingDebug, ns.BarSetsDebug, ns.SuppliesDebug, ns.BarUseDebug,
 		ns.BagOpenDebug, ns.TotemsDebug, ns.XPDebug, ns.SwingDebug, ns.VendorDebug, ns.MailDebug, ns.FlightDebug,
 		ns.UnitsDebug, ns.CastDebug, ns.AurasDebug, ns.AuraFrameDebug, ns.UnitAurasDebug, ns.PartyDebug,
-		ns.PartyAurasDebug, ns.BagsDebug, ns.MenuDebug, ns.TopDebug, ns.ToastsDebug }
+		ns.PartyAurasDebug, ns.BagsDebug, ns.MenuDebug, ns.TopDebug, ns.ToastsDebug, ns.LayoutsDebug }
 end
 
 local function OnOff(value) return value and "|cff80ff80on|r" or "|cffff8080off|r" end
@@ -740,6 +741,7 @@ local function Help()
 	ns.Print(("/serene top always|calm|hover  -  the top bar always, away in fights, or under the mouse only (%s)"):format(ns.db.topShow))
 	ns.Print("/serene setup  -  the setup again: how much of Serene, fading, bars, chat, bags")
 	ns.Print("/serene news  -  what the latest version brought, with its switches")
+	ns.Print("/serene layout  -  where things are: Serene's arrangements of the screen, or your own Edit Mode layout")
 	ns.Print("/serene names  -  hide or show the names over heads (key: ` by default)")
 	ns.Print("/serene copy  -  the chat's whole history to copy from (or Shift+Alt+click the chat)")
 	ns.Print(("/serene border line|none  -  the unit frames in a hairline of gold, or glass only (%s)"):format(ns.db.unitBorder))
@@ -769,7 +771,7 @@ SlashCmdList.SERENE = function(msg)
 		return ns.OpenSettings()
 	elseif a == "help" then
 		return Help()
-	elseif (a == "setup" or a == "news") and ns.OpenSetup then
+	elseif (a == "setup" or a == "news" or a == "layout") and ns.OpenSetup then
 		return ns.OpenSetup(a)
 	elseif a == "copy" and ns.CopyHistory then
 		return ns.CopyHistory()
