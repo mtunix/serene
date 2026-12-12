@@ -1182,7 +1182,8 @@ local function Refresh()
 	end
 end
 
-local function Init()
+-- The styled tooltips dressed as they show, their rim gone with what they showed.
+local function HookStyled()
 	for _, name in ipairs(STYLED) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.HookScript then
@@ -1197,12 +1198,15 @@ local function Init()
 			tooltip:HookScript("OnHide", function(self) Rim(self, false) end)
 		end
 	end
+end
 
+-- The cut: kept as a tooltip shows, is placed or gets a late line, cleared as it is cleared or hidden.
+local function HookCuts()
 	for _, name in ipairs(CUT) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.HookScript then
 			cuttable[tooltip] = true
-			-- (GameTooltip's own Show hook is below, with its fade)
+			-- (GameTooltip's own Show hook is in HookFade, with its fade)
 			if tooltip ~= tip then hooksecurefunc(tooltip, "Show", function(self) Pass(self, true) end) end
 			if Safe(tooltip.HasScript, tooltip, "OnTooltipCleared") then tooltip:HookScript("OnTooltipCleared", Uncut) end
 			tooltip:HookScript("OnHide", Uncut)
@@ -1221,12 +1225,18 @@ local function Init()
 			hooksecurefunc(tooltip, "SetPoint", function(self) Pass(self, true) end)
 		end
 	end
+end
 
+-- The comparisons set apart whenever the game places them edge to edge.
+local function HookCompare()
 	for _, name in ipairs(COMPARE) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.SetPoint then hooksecurefunc(tooltip, "SetPoint", Apart) end
 	end
+end
 
+-- GameTooltip's fade: a new owner decides how it comes in, its Show starts the driver, its going is noted.
+local function HookFade()
 	hooksecurefunc(tip, "SetOwner", function(_, owner)
 		Uncut(tip)
 		Rim(tip, false)
@@ -1243,10 +1253,10 @@ local function Init()
 		if state.owner ~= nil and not state.fading then state.goneAt = GetTime() end
 		state.owner, state.redo, state.pending, state.fading = nil, nil, false, false
 	end)
+end
 
-	HookSellRow()
-
-	-- (the words: once the game has written them)
+-- (the words: once the game has written them)
+local function HookData()
 	local processor = _G.TooltipDataProcessor
 	if processor and processor.AddTooltipPostCall then
 		pcall(processor.AddTooltipPostCall, processor.AllTypes or "ALL", function(tooltip, data)
@@ -1261,7 +1271,10 @@ local function Init()
 			end
 		end
 	end
+end
 
+-- The fight, and Shift bringing back the how-to lines.
+local function Watch()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "MODIFIER_STATE_CHANGED" }) do
 		pcall(events.RegisterEvent, events, event)
@@ -1276,6 +1289,16 @@ local function Init()
 		end
 	end)
 	fighting = InCombatLockdown() and true or false -- (a reload in a fight: no REGEN_DISABLED comes)
+end
+
+local function Init()
+	HookStyled()
+	HookCuts()
+	HookCompare()
+	HookFade()
+	HookSellRow()
+	HookData()
+	Watch()
 	Refresh()
 end
 
