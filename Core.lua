@@ -669,7 +669,51 @@ local KEYS = { bagcounts = "bagCounts", junk = "sellJunk", repair = "autoRepair"
 	keys = "barKeys", macros = "barNames", empty = "barEmpty", ready = "barReady", xpgain = "xpGain", toasts = "toast", shots = "swingRanged", portraits = "unitPortraits", elite = "unitElite", regen = "manaRegen", castbar = "castBar", menu = "menuBar", auraunits = "auraUnits", partyauras = "partyAuras", partyghosts = "partyGhosts" } -- (a switch's word -> its setting, where they differ)
 local GROUP_ORDER = { "bars", "unit", "minimap", "buffs", "menu", "party" }
 
+-- /serene <word> <number>: { setting, lowest, highest }, what the help says (the value now in it) and what is said
+-- after a change. `step` rounds to it; `off` is the value below the lowest, said as `offSaid`.
+local NUMBERS = {
+	rest = { "rest", 0, 100, help = "how visible a faded part stays (%d%%)", said = "a faded part stays at %d%%" },
+	lines = { "lineTime", 5, 600, help = "seconds a chat message stays (%d)", said = "chat messages stay %d seconds" },
+	idle = { "idleAfter", 30, 1800, help = "seconds idle before rest mode (%d)", said = "rest mode after %d seconds idle" },
+	swingsize = { "swingSize", 50, 300, step = 10, -- (in tens, as the slider)
+		help = "the swing timer's lines and icons, in percent (%d%%)", said = "swing timer: %d%%" },
+	castheight = { "castHeight", 4, 24, help = "your cast bar's height (%d)", said = "cast bar: %d high" },
+	castwidth = { "castWidth", 80, 400, off = 0, help = "your cast bar's width, 0: Edit Mode's (%d)",
+		said = "cast bar: %d wide", offSaid = "cast bar: as wide as Edit Mode makes it" },
+	columns = { "bagColumns", 6, 16, help = "cells in a row in the bags and bank (%d)", said = "bags: %d cells in a row" },
+}
+
+-- /serene debug <word>: one module's larger dump, by the name of its function (given the word after it).
+local DEBUG = { menu = "MenuDebug", totems = "TotemsDebug", mouse = "AuraMouseDump", auras = "AuraProbe",
+	glow = "BarsGlowDump", units = "UnitsDump" }
+
+-- /serene debug: every module's lines, in this order.
+local DEBUG_ALL = { "FadeDebug", "MinimapDebug", "ChatDebug", "HintDebug", "BarsDebug", "ReadyDebug", "CooldownsDebug",
+	"KeysDebug", "RanksDebug", "ReagentsDebug", "PingDebug", "BarSetsDebug", "SuppliesDebug", "BarUseDebug",
+	"BagOpenDebug", "TotemsDebug", "XPDebug", "SwingDebug", "VendorDebug", "MailDebug", "FlightDebug", "UnitsDebug",
+	"CastDebug", "AurasDebug", "AuraFrameDebug", "UnitAurasDebug", "PartyDebug", "PartyAurasDebug", "BagsDebug",
+	"MenuDebug", "TopDebug", "ToastsDebug" }
+
 local function OnOff(value) return value and "|cff80ff80on|r" or "|cffff8080off|r" end
+
+local function NumberHelp(word)
+	local number = NUMBERS[word]
+	local low = number.off and (number.off .. "|" .. number[2]) or number[2]
+	ns.Print(("/serene %s %s-%d  -  " .. number.help):format(word, low, number[3], ns.db[number[1]]))
+end
+
+local function SetNumber(word, typed)
+	local number = NUMBERS[word]
+	local key, low, high = number[1], number[2], number[3]
+	local value = number.step and math.floor(typed / number.step + 0.5) * number.step or math.floor(typed)
+	if number.off and value < low then
+		value = number.off
+	else
+		value = math.max(low, math.min(high, value))
+	end
+	ns.db[key] = value
+	ns.Print(value == number.off and number.offSaid or number.said:format(value))
+end
 
 local function Help()
 	for _, key in ipairs(ORDER) do
@@ -678,9 +722,9 @@ local function Help()
 	for _, key in ipairs(GROUP_ORDER) do
 		ns.Print(("/serene fade %s on|off  -  fade the %s (%s)"):format(key, GROUPS[key], OnOff(ns.db.groups[key])))
 	end
-	ns.Print(("/serene rest 0-100  -  how visible a faded part stays (%d%%)"):format(ns.db.rest))
-	ns.Print(("/serene lines 5-600  -  seconds a chat message stays (%d)"):format(ns.db.lineTime))
-	ns.Print(("/serene idle 30-1800  -  seconds idle before rest mode (%d)"):format(ns.db.idleAfter))
+	NumberHelp("rest")
+	NumberHelp("lines")
+	NumberHelp("idle")
 	ns.Print(("/serene compass hover|world  -  the compass only under the mouse, or always out in the world (%s)"):format(ns.db.compass))
 	ns.Print(("/serene top always|calm|hover  -  the top bar always, away in fights, or under the mouse only (%s)"):format(ns.db.topShow))
 	ns.Print("/serene setup  -  the setup again: how much of Serene, fading, bars, chat, bags")
@@ -695,13 +739,13 @@ local function Help()
 	ns.Print("/serene review  -  unused buttons and easier keys")
 	ns.Print("/serene capture on|off|clear  -  keep real chat lines and item tooltips for Serene's tests (tools/test)")
 	ns.Print("/serene ping  -  a sample of the ready ping on Action Bar 1")
-	ns.Print(("/serene swingsize 50-300  -  the swing timer's lines and icons, in percent (%d%%)"):format(ns.db.swingSize))
+	NumberHelp("swingsize")
 	ns.Print("/serene toasts move|reset|test  -  drag where the toasts appear, or back to the game's place; a sample toast")
 	ns.Print("/serene aurasmove  -  drag your buffs and debuffs where you want them (again to finish)")
 	ns.Print(("/serene auratime outline|plate|none  -  the buffs' time left outlined, on a pill of glass, or not shown (%s)"):format(ns.db.auraTime))
-	ns.Print(("/serene castheight 4-24  -  your cast bar's height (%d)"):format(ns.db.castHeight))
-	ns.Print(("/serene castwidth 0|80-400  -  your cast bar's width, 0: Edit Mode's (%d)"):format(ns.db.castWidth))
-	ns.Print(("/serene columns 6-16  -  cells in a row in the bags and bank (%d)"):format(ns.db.bagColumns))
+	NumberHelp("castheight")
+	NumberHelp("castwidth")
+	NumberHelp("columns")
 end
 
 SLASH_SERENE1 = "/serene"
@@ -729,19 +773,17 @@ SlashCmdList.SERENE = function(msg)
 	elseif a == "fade" and GROUPS[b] and (c == "on" or c == "off") then
 		ns.db.groups[b] = c == "on"
 		ns.Print("fade the " .. GROUPS[b] .. ": " .. OnOff(ns.db.groups[b]))
-	elseif a == "rest" and tonumber(b) then
-		ns.db.rest = math.max(0, math.min(100, math.floor(tonumber(b))))
-		ns.Print(("a faded part stays at %d%%"):format(ns.db.rest))
-	elseif a == "debug" and b == "menu" and ns.MenuDebug then
-		return ns.MenuDebug()
-	elseif a == "debug" and b == "totems" and ns.TotemsDebug then
-		return ns.TotemsDebug()
-	elseif a == "debug" and b == "mouse" and ns.AuraMouseDump then
-		return ns.AuraMouseDump()
+	elseif NUMBERS[a] and tonumber(b) then
+		SetNumber(a, tonumber(b))
 	elseif a == "debug" and b == "taint" then
 		return ns.TaintProbe(c and strtrim(msg or ""):match("^%S+%s+%S+%s+(%S+)") or nil) -- (a frame's name as typed)
-	elseif a == "debug" and b == "auras" and ns.AuraProbe then
-		return ns.AuraProbe()
+	elseif a == "debug" and DEBUG[b] and ns[DEBUG[b]] then
+		return ns[DEBUG[b]](c)
+	elseif a == "debug" then
+		for _, name in ipairs(DEBUG_ALL) do
+			if ns[name] then ns[name]() end
+		end
+		return
 	elseif a == "sets" then
 		if b == "save" and c then return ns.BarSetSave(c) end
 		if b == "load" and c then return ns.BarSetLoad(c) end
@@ -756,44 +798,6 @@ SlashCmdList.SERENE = function(msg)
 		return ns.BarReview()
 	elseif a == "ping" and ns.PingTest then
 		return ns.PingTest()
-	elseif a == "debug" and b == "glow" and ns.BarsGlowDump then
-		return ns.BarsGlowDump()
-	elseif a == "debug" and b == "units" and ns.UnitsDump then
-		return ns.UnitsDump(c)
-	elseif a == "debug" then
-		if ns.FadeDebug then ns.FadeDebug() end
-		if ns.MinimapDebug then ns.MinimapDebug() end
-		if ns.ChatDebug then ns.ChatDebug() end
-		if ns.HintDebug then ns.HintDebug() end
-		if ns.BarsDebug then ns.BarsDebug() end
-		if ns.ReadyDebug then ns.ReadyDebug() end
-		if ns.CooldownsDebug then ns.CooldownsDebug() end
-		if ns.KeysDebug then ns.KeysDebug() end
-		if ns.RanksDebug then ns.RanksDebug() end
-		if ns.ReagentsDebug then ns.ReagentsDebug() end
-		if ns.PingDebug then ns.PingDebug() end
-		if ns.BarSetsDebug then ns.BarSetsDebug() end
-		if ns.SuppliesDebug then ns.SuppliesDebug() end
-		if ns.BarUseDebug then ns.BarUseDebug() end
-		if ns.BagOpenDebug then ns.BagOpenDebug() end
-		if ns.TotemsDebug then ns.TotemsDebug() end
-		if ns.XPDebug then ns.XPDebug() end
-		if ns.SwingDebug then ns.SwingDebug() end
-		if ns.VendorDebug then ns.VendorDebug() end
-		if ns.MailDebug then ns.MailDebug() end
-		if ns.FlightDebug then ns.FlightDebug() end
-		if ns.UnitsDebug then ns.UnitsDebug() end
-		if ns.CastDebug then ns.CastDebug() end
-		if ns.AurasDebug then ns.AurasDebug() end
-		if ns.AuraFrameDebug then ns.AuraFrameDebug() end
-		if ns.UnitAurasDebug then ns.UnitAurasDebug() end
-		if ns.PartyDebug then ns.PartyDebug() end
-		if ns.PartyAurasDebug then ns.PartyAurasDebug() end
-		if ns.BagsDebug then ns.BagsDebug() end
-		if ns.MenuDebug then ns.MenuDebug() end
-		if ns.TopDebug then ns.TopDebug() end
-		if ns.ToastsDebug then ns.ToastsDebug() end
-		return
 	elseif a == "compass" and (b == "hover" or b == "world") then
 		ns.db.compass = b
 		ns.Print(b == "hover" and "the compass: only under the mouse"
@@ -808,35 +812,15 @@ SlashCmdList.SERENE = function(msg)
 		ns.db.edge = b
 		if ns.MinimapEdge then ns.MinimapEdge() end
 		ns.Print("minimap edge: " .. b)
-	elseif a == "idle" and tonumber(b) then
-		ns.db.idleAfter = math.max(30, math.min(1800, math.floor(tonumber(b))))
-		ns.Print(("rest mode after %d seconds idle"):format(ns.db.idleAfter))
 	elseif a == "barstyle" and (b == "classic" or b == "glass" or b == "round") then
 		ns.db.barStyle = b
 		ns.db.barStyleSame = true -- (the word is every bar's look)
 		ns.Print("action bars: " .. b .. (InCombatLockdown() and " (after the fight)" or ""))
-	elseif a == "swingsize" and tonumber(b) then
-		ns.db.swingSize = math.max(50, math.min(300, math.floor(tonumber(b) / 10 + 0.5) * 10)) -- (in tens, as the slider)
-		ns.Print(("swing timer: %d%%"):format(ns.db.swingSize))
 	elseif a == "aurasmove" and ns.AuraMove then
 		return ns.AuraMove()
 	elseif a == "auratime" and (b == "outline" or b == "plate" or b == "none") then
 		ns.db.auraTime = b
 		ns.Print("buffs' time left: " .. (b == "plate" and "on a pill of glass" or b == "none" and "not shown" or "outlined"))
-	elseif a == "castheight" and tonumber(b) then
-		ns.db.castHeight = math.max(4, math.min(24, math.floor(tonumber(b))))
-		ns.Print(("cast bar: %d high"):format(ns.db.castHeight))
-	elseif a == "castwidth" and tonumber(b) then
-		local width = math.floor(tonumber(b))
-		ns.db.castWidth = width < 80 and 0 or math.min(400, width)
-		ns.Print(ns.db.castWidth == 0 and "cast bar: as wide as Edit Mode makes it"
-			or ("cast bar: %d wide"):format(ns.db.castWidth))
-	elseif a == "columns" and tonumber(b) then
-		ns.db.bagColumns = math.max(6, math.min(16, math.floor(tonumber(b))))
-		ns.Print(("bags: %d cells in a row"):format(ns.db.bagColumns))
-	elseif a == "lines" and tonumber(b) then
-		ns.db.lineTime = math.max(5, math.min(600, math.floor(tonumber(b))))
-		ns.Print(("chat messages stay %d seconds"):format(ns.db.lineTime))
 	else
 		return Help()
 	end
