@@ -28,12 +28,6 @@ local WARN = "|cffffd100"
 local BAD = "|cffff6a5a"
 local RESTED = "|cff8fb8ff"
 
-local ZONE_COLORS = {
-	sanctuary = { 0.55, 0.85, 1 }, friendly = { 0.55, 0.92, 0.55 }, hostile = { 1, 0.5, 0.45 },
-	contested = { 1, 0.78, 0.4 }, arena = { 1, 0.5, 0.45 }, combat = { 1, 0.5, 0.45 },
-}
-local DEFAULT_ZONE = { 1, 0.92, 0.75 }
-
 -- The words, in their order on the bar.
 local ORDER = { "queue", "zone", "coords", "xp", "gold", "bags", "repair", "loot", "perf", "volume", "clock" }
 local NAMES = {
@@ -195,32 +189,11 @@ local function QualityColor(quality)
 end
 
 -- Clock --------------------------------------------------------------------------------------------------------------
-
-local function Clock()
-	if GameTime_GetTime then
-		local text = Clean(Safe(GameTime_GetTime, true))
-		if type(text) == "string" and text ~= "" then return text end
-	end
-	return date("%H:%M")
-end
+-- (the time, where you stand and the zone's colour are the compass's own: Minimap.lua's, as it says them too)
 
 local function Invites()
 	local count = C_Calendar and Clean(Safe(C_Calendar.GetNumPendingInvites))
 	return type(count) == "number" and count or 0
-end
-
--- Coordinates --------------------------------------------------------------------------------------------------------
-
-local function Coordinates()
-	local map = C_Map and Clean(Safe(C_Map.GetBestMapForUnit, "player"))
-	if not map then return nil end
-	local position = Safe(C_Map.GetPlayerMapPosition, map, "player")
-	if type(position) ~= "table" or not position.GetXY then return nil end
-	local x, y = Safe(position.GetXY, position)
-	x, y = Clean(x), Clean(y)
-	-- (0, 0: no position here, as in an instance)
-	if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
-	return x * 100, y * 100
 end
 
 -- The queue ----------------------------------------------------------------------------------------------------------
@@ -358,8 +331,7 @@ local DEF = {}
 DEF.zone = {
 	text = function()
 		local zone = Clean(Safe(GetMinimapZoneText)) or Clean(Safe(GetZoneText)) or ""
-		local c = ZONE_COLORS[Clean(Safe(GetZonePVPInfo)) or ""] or DEFAULT_ZONE
-		return zone, c
+		return zone, ns.ZoneColor()
 	end,
 	tip = function(tip)
 		tip:AddLine(Clean(Safe(GetZoneText)) or "", GOLD[1], GOLD[2], GOLD[3])
@@ -379,12 +351,12 @@ DEF.zone = {
 
 DEF.coords = {
 	text = function()
-		local x, y = Coordinates()
+		local x, y = ns.Coordinates()
 		if not x then return nil end
 		return ns.MUTED .. ("%.1f  %.1f"):format(x, y) .. "|r"
 	end,
 	tip = function(tip)
-		local x, y = Coordinates()
+		local x, y = ns.Coordinates()
 		tip:SetText(NAMES.coords)
 		if x then tip:AddLine(ns.SOFT .. ("%.1f, %.1f"):format(x, y) .. "|r") end
 		Hint(tip, "Click: world map")
@@ -629,7 +601,7 @@ DEF.volume = {
 DEF.clock = {
 	text = function()
 		local mark = Invites() > 0 and (WARN .. "• |r") or ""
-		return mark .. Clock()
+		return mark .. ns.Clock()
 	end,
 	tip = function(tip)
 		tip:SetText(date("%A, %d %B"))

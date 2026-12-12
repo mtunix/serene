@@ -1,6 +1,7 @@
 -- TopBar.lua's money: your gold kept per character (SereneDB.gold[realm][name]), and the gold word's tooltip: yours,
 -- what you earned or spent this session, your other characters on this realm (richest first) and all of it together.
--- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart.
+-- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart. The zone,
+-- where you stand and the time, the compass's own, with the compass off.
 -- (The coins themselves, Items.Coins: spec/tooltip.lua.)
 
 dofile(wow.root .. "/tools/test/spec/lib/items.lua")
@@ -86,6 +87,16 @@ test("this session: what you earned, or what you spent", function()
 	wow.fire("PLAYER_MONEY")
 	local spent = Line(Tip(), "Spent this session")
 	ok(spent and spent:find(ns.Items.Coins(10000), 1, true), "spent 1g (got " .. tostring(spent) .. ")")
+	clean()
+end)
+
+-- The zone, where you stand, the time ------------------------------------------------------------------------------------
+
+test("the zone, where you stand and the time: told with the compass off too (Minimap.lua's)", function()
+	Login({ minimap = false })
+	eq(Word("zone").text:GetText(), "Goldshire")
+	ok(Word("coords").text:GetText():find("40.0  60.0", 1, true), "where you stand")
+	ok(Word("clock").text:GetText():find("12:30", 1, true), "the game's clock")
 	clean()
 end)
 
