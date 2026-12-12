@@ -17,7 +17,7 @@ local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 -- /serene top on|off
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local HEIGHT, FADE, PAD, GAP = 20, 36, 6, 9 -- the band's height, each fading end, a word's side room, to the dot
 local SIZE = 11

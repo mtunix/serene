@@ -49,7 +49,7 @@ local CHANNELING = { 0.42, 0.68, 0.44 }
 local LOCKED = { 0.58, 0.58, 0.6 }
 local FAILED = { 0.78, 0.33, 0.3 } -- (Units.lua's hostile red)
 local BAR_TYPES = { standard = CASTING, channel = CHANNELING, uninterruptable = LOCKED, interrupted = FAILED,
-	empowered = { 1, 0.82, 0.35 } }
+	empowered = ns.GOLD_RGB }
 local LANDED = { 1, 0.95, 0.82 } -- the flash of a spell that lands (the interrupted one's: FAILED)
 local FLASH_PEAK, FLASH_TIME = 0.45, 0.45
 local FAILED_PEAK, FAILED_TIME = 0.5, 0.7

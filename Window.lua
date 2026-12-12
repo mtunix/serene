@@ -22,7 +22,7 @@ ns.Window = Window
 
 local Safe, Clean = ns.Safe, ns.Clean
 local INK, MUTED_RGB = ns.INK, ns.MUTED_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local GLASS = 0.9
 local OFF_SCREEN = -10000 -- (the game's window this far left: open, out of sight)
 

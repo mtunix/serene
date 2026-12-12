@@ -22,7 +22,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- icon, square or round, and leave out the parts drawn as a square frame round the button.
 -- Glows: a proc or a hint breathes gently; a class buff running out (Hints.lua) a fainter, still glow.
 
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local RANGE = { 0.95, 0.42, 0.38 } -- out of range: a soft red, not the game's alarm

@@ -9,7 +9,7 @@ local _, ns = ...
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 
 local MENU_ROW, MENU_WIDTH = 20, 180
 local menu

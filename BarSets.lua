@@ -18,7 +18,7 @@ local SLOTS = ns.Actions.SLOTS
 local WIPE_AT = 3          -- this many gone at once, not by your hand: "left your bars"
 local SETTLE = 1           -- seconds after the last change before the bars are looked at
 local UNDO = "undo"        -- the set saved before one is put on
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT, MUTED = ns.SOFT_RGB, ns.MUTED_RGB
 local LISTED = 12          -- the actions named in the button's tooltip (and how many more)
 

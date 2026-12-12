@@ -30,7 +30,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SIZE, GAP, PAD = 34, 4, 12      -- a cell, the room between cells, the room inside the glass
 local HEAD, SECTION, SECTION_GAP = 30, 18, 8
 local FOOT = 50

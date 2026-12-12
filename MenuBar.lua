@@ -14,7 +14,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   /serene debug menu
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local RED = { 0.95, 0.42, 0.38 }

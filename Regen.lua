@@ -17,7 +17,7 @@ local FADE_IN, FADE_OUT = 0.15, 0.6
 local TRAIL = 0.55      -- the line's opacity behind its glow
 local TIP = 14           -- the bright end of the line, fading back into it
 local BRIGHT = { 1, 0.93, 0.7 }
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local TICK_AHEAD, TICK_PASSED = 0.35, 0.9 -- (a second's notch, still to come and gone by)
 local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
 

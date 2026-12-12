@@ -13,7 +13,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- * A /reload on a flight keeps it: the band comes back with the time left, and the flight is still learned.
 
 local SOFT, MUTED, GOLD_TEXT = ns.SOFT_RGB, ns.MUTED, ns.GOLD_TEXT
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local HEIGHT, FADE, PAD, SIZE = 20, 36, 6, 11 -- the top bar's band: its height, each fading end, room, the words
 local DARK, RULE = 0.62, 0.4                  -- the glass, the rule under it
 local GOAL, GOAL_ALPHA = 4, 0.8              -- the mark where the flight ends: its height, how bright

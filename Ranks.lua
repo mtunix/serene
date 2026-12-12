@@ -12,7 +12,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   (Settings > Action bars > Ranks and reagents)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local MARK_SIZE = 6
 

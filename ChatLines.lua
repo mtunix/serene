@@ -24,7 +24,7 @@ local GROUP_TIME = 120     -- seconds within which one speaker's lines are a gro
 local FADE_IN = 0.3        -- seconds a new line takes to fade in
 local HELD_MOST = 80       -- channel lines kept per window during a fight
 local INK = ns.INK
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 
 local function Newest(frame, index)
 	local buffer = frame.historyBuffer
