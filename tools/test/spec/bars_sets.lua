@@ -2,6 +2,7 @@
 -- spell unlearnt: a button to put them back, the unlearnt ones as you learn them again. Named sets saved and put on.
 
 dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "BarSets.lua" })
 
 local WHO = "Testrealm-Tester"
@@ -9,7 +10,6 @@ for id, name in pairs({ [133] = "Fireball", [116] = "Frostbolt", [2136] = "Fire 
 	[11366] = "Pyroblast" }) do
 	wow.spells[id] = { name = name, known = true }
 end
-wow.items[159] = { name = "Refreshing Spring Water", stack = 20 }
 wow.macroList = { [1] = "Burst" }
 wow.put(1, "spell", 133)
 wow.put(2, "spell", 116)
