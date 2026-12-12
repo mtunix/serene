@@ -29,9 +29,15 @@ IsUsableAction = function(slot) return wow.actions[slot] ~= nil, false end
 
 local WHO = "Testrealm-Tester"
 
+-- The buttons glowing in full, once Hints has looked again (your buffs changed: it looks within half a second).
 local function Lit()
+	wow.fire("UNIT_AURA", "player")
+	wow.advance(0.6)
 	local set = {}
-	for _, button in ipairs(ns.HintLook()) do set[button:GetName()] = true end
+	for _, button in ipairs(ns.Actions.Buttons()) do
+		local glow = ns.HintGlow(button)
+		if glow and glow:IsShown() and not ns.HintSoon(button) then set[button:GetName()] = true end
+	end
 	return set
 end
 
