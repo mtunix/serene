@@ -204,31 +204,31 @@ local function KeyText(button)
 	Empty(button)
 	if hooked[key] then return end
 	hooked[key] = true
-	local busy = false
+	local holding = false -- (Serene's own calls on this key, not heard by its hooks)
 	hooksecurefunc(key, "SetText", function(self, text)
-		if busy then return end
+		if holding then return end
 		local short = Short(text)
 		if short ~= text then
-			busy = true
+			holding = true
 			pcall(self.SetText, self, short)
-			busy = false
+			holding = false
 		end
 	end)
 	-- (the game turns the key red when out of range, and back: Serene's own red, Serene's own grey)
 	hooksecurefunc(key, "SetVertexColor", function(self, r, g, b)
-		if busy then return end
+		if holding then return end
 		r, g, b = Clean(r), Clean(g), Clean(b)
 		if type(r) ~= "number" or type(g) ~= "number" then return end
 		local far = r > 0.8 and g < 0.3 -- (the game's red for out of range, not its grey or white)
 		if not rangeHooked then SetFar(button, far) end
 		local color = far and RANGE or (ns.KeyLook and ns.KeyLook(button) == "bright" and SOFT) or MUTED
-		busy = true
+		holding = true
 		pcall(self.SetVertexColor, self, color[1], color[2], color[3])
-		busy = false
+		holding = false
 	end)
-	busy = true
+	holding = true
 	pcall(key.SetVertexColor, key, MUTED[1], MUTED[2], MUTED[3])
-	busy = false
+	holding = false
 	-- (the text already there, set again so the hook above shortens it)
 	pcall(key.SetText, key, (Safe(key.GetText, key)))
 end
