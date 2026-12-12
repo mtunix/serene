@@ -328,6 +328,10 @@ function ns.Clean(value)
 	return value
 end
 
+-- One of the game's globals, looked up by name: nil when this client hasn't it (and a name looked up this way needn't
+-- be listed for the static check).
+function ns.G(name) return rawget(_G, name) end
+
 -- One of the game's settings (a CVar), read or written through whichever call this client has. Read, nil when this
 -- client hasn't it.
 function ns.GetVar(name)

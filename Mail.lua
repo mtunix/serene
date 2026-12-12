@@ -35,7 +35,7 @@ local NEAR = 600                -- seconds two reads of one mail's expiry may di
 local ATTACHMENTS = rawget(_G, "ATTACHMENTS_MAX_RECEIVE") or 16
 local COIN = "Interface\\Icons\\INV_Misc_Coin_01"
 
-local function G(name) return rawget(_G, name) end
+local G = ns.G
 
 local Window = ns.Window -- (what Serene's windows share: Window.lua)
 local Text, Word, HideTooltip = Window.Text, Window.Word, Window.HideTooltip
@@ -894,7 +894,7 @@ end
 ns.MailInbox, ns.MailLocked = Inbox, Locked -- (tests)
 
 -- (the window's measures and words, for the send page: MailSend.lua)
-ns.mail = { G = G, PAD = PAD, WIDTH = WIDTH, HEAD = HEAD, FOOT = FOOT }
+ns.mail = { PAD = PAD, WIDTH = WIDTH, HEAD = HEAD, FOOT = FOOT }
 
 -- (/serene debug: the mailbox, the game's window, the locks, collecting)
 function ns.MailDebug()
