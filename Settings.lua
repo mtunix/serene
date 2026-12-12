@@ -50,7 +50,7 @@ end
 
 local function Label(parent, text, font, color)
 	local label = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
-	label:SetText(text)
+	label:SetText(text or "")
 	if color then label:SetTextColor(color[1], color[2], color[3]) end
 	label:SetJustifyH("LEFT")
 	return label
@@ -348,7 +348,8 @@ function ns.SettingsRows(frame, width, build)
 	page = was
 	return -column.y
 end
-ns.SettingsKit = { Header = Header, Toggle = Toggle, Choice = Choice, Slider = Slider, Note = Note, Seconds = Seconds }
+ns.SettingsKit = { Header = Header, Toggle = Toggle, Choice = Choice, Slider = Slider, Note = Note, Seconds = Seconds,
+	Label = Label }
 
 -- Every row of the panel's and the setup's shown as its setting now is (after the setup set several at once).
 function ns.SettingsApply() Apply() end

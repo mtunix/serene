@@ -132,7 +132,7 @@ The setup is a window of glass in the middle of the screen (`SereneSetup`, Escap
 
 Either way `setupSeen` is set to the newest version in `NEWS` at login, so neither opens again by itself. `/serene setup` and `/serene news`, and the two buttons under Setup on the panel's General page, open them again; with nothing new since, the news page shows the latest version's.
 
-The pages' rows are the settings panel's own controls, built through `ns.SettingsRows(frame, width, build)` with the builders from `ns.SettingsKit`, so they look the same, apply at once and keep the panel's rows in step (`ns.SettingsApply`). `spec/settings.lua` holds Setup.lua's rows to the same rules as the panel's.
+The pages' rows are the settings panel's own controls, built through `ns.SettingsRows(frame, width, build)` with the builders from `ns.SettingsKit` (its `Label` makes the setup's own words too), so they look the same, apply at once and keep the panel's rows in step (`ns.SettingsApply`). `spec/settings.lua` holds Setup.lua's rows to the same rules as the panel's.
 
 The presets are three cards, one under the other: **Serene** (the defaults), **Always in view** (nothing fades or rests, the quest tracker shown) and **A light touch** (the game's own bars, unit frames, cast bar, buffs, bags, merchant, menu, swing timer and toasts; no top bar, readiness or hints). Picking one sets every key any preset names, to that preset's value or else the default, so picking one after another never leaves a mix; settings no preset names stay as they are. The card whose keys match the settings now is gold, so a fresh install opens with Serene chosen.
 

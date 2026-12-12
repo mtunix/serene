@@ -22,6 +22,7 @@ local CARD_GAP = 8
 
 local kit = ns.SettingsKit or {}
 local Header, Toggle, Choice, Slider, Note = kit.Header, kit.Toggle, kit.Choice, kit.Slider, kit.Note
+local Label = kit.Label
 
 -- The presets: what each sets, the rest of the keys any of them touches going back to Serene's defaults (so picking
 -- one after another never leaves a mix). Settings no preset names are left as they are.
@@ -204,14 +205,6 @@ local dots = {}
 local back, forward, skip
 local finished = false
 local since -- (the newest version seen before this login: news after it is new)
-
-local function Label(parent, text, font, color)
-	local label = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
-	label:SetText(text or "")
-	label:SetJustifyH("LEFT")
-	if color then label:SetTextColor(color[1], color[2], color[3]) end
-	return label
-end
 
 -- A soft pill with a word: gold for the way on, quiet for the rest.
 local function Pill(parent, gold)
