@@ -200,65 +200,98 @@ It also fades `SereneAuras`, `SereneDebuffs`, `SereneTopBar` and `SereneMenuBar`
 
 Two libraries answer questions several files need to agree on, so those files ask them instead of reading the game again:
 
-- `ns.Actions` (Actions.lua) knows the action buttons and their slots: which buttons exist (whether or not Serene's action bars are on), the slot a button shows, what a slot holds (`What`, in a stable form that BarUse saves), what it casts, and whether it's usable, in range, in use, on cooldown or procced. ActionBars, Ready, Hints, BarCooldowns, BarPing, BarUse, BarSets, Ranks and Reagents use it. See [action-bars.md](action-bars.md).
-- `ns.Items` (Items.lua) reads bag slots and the bank's containers and decides an item's section in the bags. `IsJunk` means "shown under Junk", so the merchant sells exactly what the bags show there. It also gives sell prices and coin text. Bags, Vendor, Merchant and Tooltip use it. See [bags-merchant.md](bags-merchant.md).
+- `ns.Actions` (Actions.lua) knows the action buttons and their slots: which buttons exist (whether or not Serene's action bars are on), the slot a button shows, what a slot holds (`What`, in a stable form that BarUse saves), what it casts, and whether it's usable, in range, in use, on cooldown or procced. ActionBars, Ready, Hints, BarCooldowns, BarPing, BarUse, BarSets, Ranks, Reagents and Totems use it. See [action-bars.md](action-bars.md).
+- `ns.Items` (Items.lua) reads bag slots and the bank's containers and decides an item's section in the bags. `IsJunk` means "shown under Junk", so the merchant sells exactly what the bags show there. It also gives sell prices, coin text and the room left in the bags. The bag files, Inventory, Vendor, Stacks, Mail, MailSend, Tooltip, TopBar and MenuBar use it. See [bags-merchant.md](bags-merchant.md).
 
-Neither changes anything; they only read. `ns.Inventory` (Inventory.lua) is the store beside them: what every character carries, kept by Bags and read by Bags and the item tooltips.
+Neither changes anything; they only read. `ns.Inventory` (Inventory.lua) is the store beside them: what every character carries, kept and shown by Bags, and read by Mail and MailSend for your characters' names; Inventory.lua itself adds the counts to item tooltips. `ns.Window` (Window.lua) holds what Serene's own windows share: the glass, words, lists and one-frame draws, and the game's windows set aside out of sight (`Aside`, `Stand`). Bags, BagSlots, BagRoom, BagMenu, Vendor, Mail, MailSend and TopBar's menu use it ([bags-merchant.md](bags-merchant.md#windowlua-what-the-windows-share)).
 
 The other exports:
 
 | Export | From | Used by |
 |---|---|---|
 | `ns.IsPeeking` | Fade | Modes, Ready, Tooltip |
+| `ns.FadeTopDebug` | Fade | TopBar (its debug line: the top bar as Fade sees it) |
 | `ns.ModeNow` | Modes | Hints |
-| `ns.HintsDirty` | Hints | Modes, Settings |
+| `ns.HintsDirty` | Hints | Modes, Settings, Setup |
 | `ns.MissingClassBuffs` | Hints | AuraFrame (ghost buffs) |
 | `ns.MissingGroupBuffs` | Hints | PartyAuras (a member's ghost buffs) |
 | `ns.HintSoon`, `ns.HintGlow` | Hints | ActionBars |
+| `ns.HintButtons` | Hints | ActionBars (its own glow on them), Ready (kept at full) |
+| `ns.HINT_FAINT` | Hints | ActionBars, Totems (one strength for the still glow of something running out) |
 | `ns.MakesWellFed` | Hints | BarSupplies |
-| `ns.OnBarPress` | BarKeys | BarUse |
-| `ns.BarUseFaded` | BarUse | Ready |
-| `ns.BarSetsMine` | BarSets | BarUse |
-| `ns.TotemTint`, `ns.TotemLook` | Totems | ActionBars (a totem button's colour; its parts placed for a new look) |
+| `ns.BarStyleOf`, `ns.BAR_RIM` | ActionBars | BarCooldowns, BarPing, Totems (a button's look; its ring's distance from the icon) |
+| `ns.BarsEach` | ActionBars | BarCooldowns, BarKeys (every dressed button) |
+| `ns.BarsKey` | ActionBars | BarKeys (a key's colour again, once learnt or being learnt) |
+| `ns.BarsOwnGlow` | ActionBars | Hints (a look that lights its own glow) |
 | `ns.BarsEdge` | ActionBars | Totems (the line or ring painted again once a button has its element) |
+| `ns.StepCurve` | ActionBars | BarCooldowns, Totems (a curve the game samples for the last seconds) |
+| `ns.BarPill` | ActionBars | Ranks, BarSets (the quiet button over the bars) |
+| `ns.BAR_KEYS` | ActionBars | Settings (the bars and their names) |
+| `ns.CooldownLook` | BarCooldowns | ActionBars (a button's cooldown in its look) |
+| `ns.KeyLook` | BarKeys | ActionBars |
+| `ns.OnBarPress` | BarKeys | BarUse |
+| `ns.ReagentLow` | Reagents | Vendor (a reagent the merchant sells that runs low) |
+| `ns.BarSetsMine` | BarSets | BarUse |
+| `ns.BarSetSave`, `ns.BarSetLoad` | BarSets | Settings, and `/serene sets` in Core |
+| `ns.SUPPLY_KINDS`, `ns.SupplyPickup` | BarSupplies | Settings; `SupplyPickup` also `/serene supply` in Core |
+| `ns.BarUseFaded` | BarUse | Ready |
+| `ns.BarReview`, `ns.BarUseUnkeep` | BarUse | Settings; `BarReview` also `/serene review` in Core |
+| `ns.TotemTint`, `ns.TotemLook` | Totems | ActionBars (a totem button's colour; its parts placed for a new look) |
 | `ns.ShowTip`, `ns.HideTip` | Tooltip | most files with a tooltip of their own |
-| `ns.TipHint` | Tooltip | Bags, ChatCard, ChatLines, Minimap, TopBar |
-| `ns.TipHints`, `ns.TipLater` | Tooltip | Merchant |
+| `ns.TipHint` | Tooltip | Bags, BagSlots, BarSets, ChatCard, ChatLines, Mail, MailSend, Minimap, Ranks, TopBar |
+| `ns.TipHints`, `ns.TipLater` | Tooltip | Stacks |
+| `ns.chat` | Chat | ChatLines, ChatShell (only exists if `chat` was on at login) |
+| `ns.ChatBox` | Chat | ChatShell (a window's Edit Mode box) |
+| `ns.FormatMatch` | ChatLoot | Chat, ChatCard, Mail |
+| `ns.RollTooltip` | ChatLoot | Chat (a roll's link under the mouse) |
+| `ns.LinesPolish`, `ns.ChatFadeIn`, `ns.UrlTooltip` | ChatLines | Chat (a window's lines, a new line's fade, a web address under the mouse) |
+| `ns.PlayerCard` | ChatCard | Chat (a player's name under the mouse) |
+| `ns.ShellDress`, `ns.ShellOver` | ChatShell | Chat, ChatLines (the window's look again; the mouse over its controls) |
+| `ns.QueueShown`, `ns.OpenCalendar` | Minimap | TopBar |
+| `ns.Coordinates`, `ns.Clock`, `ns.ZoneColor` | Minimap | TopBar (the same place, time and zone colour, with the compass off) |
+| `ns.MinimapEdge` | Minimap | Settings, and `/serene edge` in Core |
+| `ns.ToastMove`, `ns.ToastReset`, `ns.ToastTest` | Toasts | Settings, and `/serene toasts` in Core |
 | `ns.PlayerPowerBar`, `ns.PlayerPortrait` | Units | Regen |
-| `ns.UnitHeals` | UnitHeals | Units |
 | `ns.UnitHealthColor`, `ns.UnitPowerColor` | Units | Party (defined at load, so with `units` off too) |
+| `ns.UnitHeals` | UnitHeals | Units |
+| `ns.DressUnitCast`, `ns.LayoutUnitCast` | CastBar | Units |
+| `ns.Unmask` | CastBar | Units (the game's mask taken off a bar's fill) |
+| `ns.CAST_WIDTH_GAME`, `ns.CAST_FONT_AUTO` | CastBar | Settings |
+| `ns.AuraStyle` | Auras | AuraFrame, UnitAuras, PartyAuras (the aura look and its colours) |
+| `ns.AuraIcon` | Auras | AuraFrame, UnitAuras (an icon's parts, made and dressed in that look) |
+| `ns.SereneAuraFrame` | Auras | AuraFrame |
+| `ns.AuraContainers` | Auras | UnitAuras |
+| `ns.AURA_FONT_AUTO` | Auras | AuraFrame, Settings |
+| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card) |
+| `ns.AuraKindColors` | AuraFrame | UnitAuras |
+| `ns.AuraCanRemove` | AuraFrame | PartyAuras |
+| `ns.AuraMove`, `ns.AuraReset` | AuraFrame | Settings; `AuraMove` also `/serene aurasmove` in Core |
 | `ns.PartyAurasTile`, `ns.PartyAurasPlace` | PartyAuras | Party (each tile it dresses, and lays out again) |
 | `ns.PartyFloor` | Party | PartyAuras (where a tile's health bar starts) |
-| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card) |
-| `ns.AuraCanRemove` | AuraFrame | PartyAuras |
-| `ns.DressUnitCast`, `ns.LayoutUnitCast` | CastBar | Units |
-| `ns.AuraStyle`, `ns.SereneAuraFrame`, `ns.AuraContainers` | Auras | AuraFrame, UnitAuras |
-| `ns.AURA_FONT_AUTO` | Auras | AuraFrame, Settings |
-| `ns.AuraKindColors` | AuraFrame | UnitAuras |
-| `ns.QueueShown`, `ns.OpenCalendar` | Minimap | TopBar |
-| `ns.FormatMatch` | ChatLoot | Chat, ChatCard |
-| `ns.chat` | Chat | ChatLines, ChatShell (only exists if `chat` was on at login) |
+| `ns.MerchantBuyStack` | Stacks | Vendor |
+| `ns.PlaceMerchant` | Vendor | Bags |
 | `ns.PlaceBank` | Bags | Vendor |
-| `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words and refresh) |
+| `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words, refresh and kept items) |
 | `ns.BagSlotsRow`, `ns.BankTabsRow`, `ns.BagSlotsHover`, `ns.BankTabsDebug` | BagSlots | Bags |
 | `ns.BagRoom` | BagRoom | Bags |
 | `ns.BagOpen` | BagOpen | Bags (the menu's rows for opening containers) |
 | `ns.BagMenu`, `ns.BagMenuHide` | BagMenu | Bags, Mail, MailSend |
-| `ns.mail` | Mail | MailSend (the window's measures and words) |
+| `ns.mail` | Mail | MailSend (the window's measures) |
 | `ns.MailSend` | MailSend | Mail (the send page: made, shown, drawn, told the events) |
 | `ns.MailAttachAll` | MailSend | Bags (Shift-right-click on an item at the send page) |
 | `ns.FlightTimes` | FlightTimes | Flight (classic's times, by flight point ids) |
 | `ns.FlightOnTop` | Flight | TopBar (a flight's band under it keeps it in view) |
-| `ns.PlaceMerchant` | Vendor | Bags |
-| `ns.MerchantBuyStack` | Merchant | Vendor |
-| `ns.CAST_WIDTH_GAME`, `ns.CAST_FONT_AUTO` | CastBar | Settings |
 | `ns.fresh` | Core | Setup |
-| `ns.SettingsRows`, `ns.SettingsKit`, `ns.SettingsApply` | Settings | Setup |
+| `ns.RELOAD` | Core | Settings, Setup (the settings that take a reload) |
+| `ns.SettingsRows`, `ns.SettingsKit`, `ns.SettingsApply` | Settings | Setup (`SettingsKit`: the panel's controls and its `Label`) |
+| `ns.OpenSettings` | Settings | Core (`/serene` on its own) |
 | `ns.OpenSetup` | Setup | Core (`/serene setup`, `/serene news`), Settings |
+
+Core's `/serene` also calls a few functions no other file uses (`ns.CopyHistory`, `ns.BarSetList`, `ns.BarSetDelete`, `ns.BarSetsRestore`, `ns.Capture`, `ns.PingTest`), and each module's `ns.XDebug` and the larger dumps ([workflow.md](workflow.md#debug-commands)), which it looks up by name in `Debugs` and `Dumps`.
 
 Exports are defined when a file loads, and callers look them up when they need them and check for nil, so load order rarely matters. The exceptions are things created in `init`: `ns.chat`, and the named frames Fade collects (it re-collects them every 3 seconds for that reason).
 
-Some `ns.*` names exist only so the tests can reach a file's locals (`ns.LootRead`, `ns.FadeStep`, `ns.BagsSections`, `ns.MerchantFindJunk`...). They're marked `-- (tests)`.
+Some `ns.*` names exist only so the tests can reach a file's locals (`ns.LootRead`, `ns.FadeStep`, `ns.BagsSections`, `ns.CastParts`...). They're marked `-- (tests)`.
 
 ## Code style
 
