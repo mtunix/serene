@@ -249,11 +249,8 @@ end
 
 -- Start -----------------------------------------------------------------------------------------------------------
 
-local function Init()
-	chat = ns.chat
-	if not chat then return end
-	local under, holder, INK = chat.under, chat.holder, chat.INK
-
+local function MakePane()
+	local under, INK = chat.under, chat.INK
 	pane = under:CreateTexture(nil, "BACKGROUND", nil, -8) -- (beneath the messages' backdrops)
 	pane:SetColorTexture(INK[1], INK[2], INK[3], 1)
 	pane:SetAlpha(0)
@@ -261,8 +258,10 @@ local function Init()
 	hair:SetColorTexture(1, 1, 1, 1)
 	hair:SetHeight(1)
 	hair:SetAlpha(0)
+end
 
-	bar = CreateFrame("Frame", nil, holder)
+local function MakeBar()
+	bar = CreateFrame("Frame", nil, chat.holder)
 	bar:SetWidth(12)
 	track = bar:CreateTexture(nil, "BACKGROUND")
 	track:SetColorTexture(1, 1, 1, HAIR)
@@ -283,8 +282,10 @@ local function Init()
 		if not frame then return end
 		if delta > 0 then Safe(frame.ScrollUp, frame) else Safe(frame.ScrollDown, frame) end
 	end)
+end
 
-	grip = CreateFrame("Frame", nil, holder)
+local function MakeGrip()
+	grip = CreateFrame("Frame", nil, chat.holder)
 	grip:SetSize(14, 14)
 	grip.icon = grip:CreateTexture(nil, "ARTWORK")
 	grip.icon:SetAllPoints()
@@ -302,7 +303,10 @@ local function Init()
 		if Safe(target.IsResizable, target) == false then return end
 		if pcall(target.StartSizing, target, "BOTTOMRIGHT") then sizing = target end
 	end)
+end
 
+local function MakePill()
+	local INK, c, words = chat.INK, chat.GOLD, chat.TAB_WORDS
 	-- (not on the holder: scrolled back, the pill shows whether or not the mouse is near)
 	pill = CreateFrame("Button", nil, UIParent)
 	pill:SetFrameStrata(ChatFrame1:GetFrameStrata() or "LOW")
@@ -316,22 +320,27 @@ local function Init()
 	pill.arrow:SetTexture(MEDIA .. "IconDown")
 	pill.arrow:SetSize(12, 12)
 	pill.arrow:SetPoint("LEFT", pill, "LEFT", 9, 0)
-	local c = chat.GOLD
 	pill.arrow:SetVertexColor(c[1], c[2], c[3], 1)
 	pill.text = pill:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	pill.text:SetPoint("LEFT", pill.arrow, "RIGHT", 4, 0)
-	pill.text:SetTextColor(chat.TAB_WORDS[1], chat.TAB_WORDS[2], chat.TAB_WORDS[3])
+	pill.text:SetTextColor(words[1], words[2], words[3])
 	pill:SetScript("OnClick", function()
 		local frame = chat.Selected()
 		if frame then Safe(frame.ScrollToBottom, frame) end
 		if frame then unread[frame] = nil end
 	end)
 	pill:SetScript("OnEnter", function() pill.text:SetTextColor(c[1], c[2], c[3]) end)
-	pill:SetScript("OnLeave", function()
-		pill.text:SetTextColor(chat.TAB_WORDS[1], chat.TAB_WORDS[2], chat.TAB_WORDS[3])
-	end)
+	pill:SetScript("OnLeave", function() pill.text:SetTextColor(words[1], words[2], words[3]) end)
 	pill:Hide()
+end
 
+local function Init()
+	chat = ns.chat
+	if not chat then return end
+	MakePane()
+	MakeBar()
+	MakeGrip()
+	MakePill()
 	ns.ShellDress()
 	local driver = CreateFrame("Frame")
 	driver:SetScript("OnUpdate", Update)
