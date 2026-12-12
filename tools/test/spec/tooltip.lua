@@ -9,12 +9,12 @@ TooltipDataProcessor.AddLinePostCall = function(kind, fn) linePost[kind] = fn en
 local ns = wow.load()
 local SELL = Enum.TooltipDataLineType.SellPrice
 
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[745] = { name = "Marshal McBride's Documents", quality = 1, classID = 12 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function L(index) return _G["GameTooltipTextLeft" .. index] end
 local function R(index) return _G["GameTooltipTextRight" .. index] end
 
+-- The game done writing a tooltip: its data's post-calls, Serene's OnData among them.
 local function PostCalls(tooltip, data)
 	for _, call in ipairs(wow.tooltipPostCalls or {}) do
 		if call[1] == "ALL" or call[1] == data.type then call[2](tooltip, data) end
@@ -130,11 +130,7 @@ end)
 test("addons' lines under an item wait for Shift; the price row stays", function()
 	Login()
 	ItemTip(2589, { row = "typed", price = 13, addon = "Auctionator: 1g" })
-	local cut = ns.TooltipCuts[GameTooltip]
-	ok(cut, "the tooltip is cut")
-	eq(cut.keep, 3, "the game's two lines and the price row kept")
-	eq(L(1):GetAlpha(), 1)
-	eq(L(3):GetAlpha(), 1)
+	eq({ L(1):GetAlpha(), L(2):GetAlpha(), L(3):GetAlpha() }, { 1, 1, 1 }, "the game's two lines and the price row kept")
 	eq(L(4):GetText(), "Auctionator: 1g")
 	eq(L(4):GetAlpha(), 0, "the addon's line unseen")
 	ok(GameTooltip.sereneCue and GameTooltip.sereneCue:IsShown(), "'Shift' in the corner")
@@ -157,7 +153,6 @@ end)
 test("tipmore off: nothing waits", function()
 	Login({ tipmore = false })
 	ItemTip(2589, { row = "typed", price = 13, addon = "Auctionator: 1g" })
-	eq(ns.TooltipCuts[GameTooltip], nil)
 	eq(L(4):GetAlpha(), 1)
 end)
 
@@ -165,7 +160,6 @@ test("the tooltip hidden: every line seen again for the next one", function()
 	Login()
 	ItemTip(2589, { row = "typed", price = 13, addon = "Auctionator: 1g" })
 	GameTooltip:Hide()
-	eq(ns.TooltipCuts[GameTooltip], nil)
 	eq(L(4):GetAlpha(), 1)
 end)
 
@@ -176,8 +170,8 @@ test("quiet colours: white lines warm white, the game's yellow a muted gold, the
 	GameTooltip:AddLine("Binds when picked up", 1, 1, 1)
 	GameTooltip:AddLine("Use: something", 1, 0.82, 0)
 	GameTooltip:AddLine("Green words", 0, 1, 0)
+	PostCalls(GameTooltip, {})
 	GameTooltip:Show()
-	ns.TooltipHushed(GameTooltip)
 	eq({ L(1):GetTextColor() }, { 1, 0.5, 0, 1 })
 	local r, g, b = L(2):GetTextColor()
 	eq({ r, g, b }, ns.SOFT_RGB)
@@ -193,8 +187,8 @@ test("a unit's lines: PvP and faction grey, '(Player)' dropped", function()
 	GameTooltip:AddLine("Level 60 Orc Shaman (Player)", 1, 1, 1)
 	GameTooltip:AddLine("Horde", 1, 1, 1)
 	GameTooltip:AddLine("PvP", 1, 1, 1)
+	PostCalls(GameTooltip, { type = Enum.TooltipDataType.Unit })
 	GameTooltip:Show()
-	ns.TooltipHushed(GameTooltip, "mouseover")
 	eq(L(2):GetText(), "Level 60 Orc Shaman")
 	local r, g, b = L(3):GetTextColor()
 	eq({ r, g, b }, ns.MUTED_RGB)
@@ -207,8 +201,8 @@ test("calm tooltips off: no colours changed", function()
 	GameTooltip:SetOwner(ContainerFrame1, "ANCHOR_NONE")
 	GameTooltip:AddLine("X", 1, 1, 1)
 	GameTooltip:AddLine("Binds when picked up", 1, 1, 1)
+	PostCalls(GameTooltip, {})
 	GameTooltip:Show()
-	ns.TooltipHushed(GameTooltip)
 	eq({ L(2):GetTextColor() }, { 1, 1, 1, 1 })
 end)
 
@@ -422,11 +416,13 @@ test("the comparison a little apart from the item's tooltip, on either side", fu
 	ShoppingTooltip1:ClearAllPoints()
 	ShoppingTooltip1:SetPoint("TOP", GameTooltip, 0, 0)
 	ShoppingTooltip1:SetPoint("LEFT", GameTooltip, "RIGHT")
-	eq({ select(3, ShoppingTooltip1:GetPointByName("LEFT")) }, { "RIGHT", 4, 0 })
+	local _, to, at, gap, rise = ShoppingTooltip1:GetPointByName("LEFT")
+	eq({ to, at, rise }, { GameTooltip, "RIGHT", 0 }, "beside it")
+	ok(gap > 0, "apart, to the right (got " .. tostring(gap) .. ")")
 	eq({ select(3, ShoppingTooltip1:GetPointByName("TOP")) }, { "TOP", 0, 0 }, "its top as the game set it")
 	ShoppingTooltip2:ClearAllPoints()
 	ShoppingTooltip2:SetPoint("TOPRIGHT", ShoppingTooltip1, "TOPLEFT")
-	eq({ select(3, ShoppingTooltip2:GetPointByName("TOPRIGHT")) }, { "TOPLEFT", -4, 0 })
+	eq({ select(3, ShoppingTooltip2:GetPointByName("TOPRIGHT")) }, { "TOPLEFT", -gap, 0 }, "as far apart to the left")
 	ns.db.tooltip = false
 	ShoppingTooltip1:SetPoint("LEFT", GameTooltip, "RIGHT")
 	eq({ select(3, ShoppingTooltip1:GetPointByName("LEFT")) }, { "RIGHT", 0, 0 }, "calm tooltips off: edge to edge")
@@ -449,7 +445,9 @@ test("'Equipped' on a band of glass as wide as the tooltip, the game's tab art a
 	eq({ header:GetPointByName("BOTTOMRIGHT") }, { "BOTTOMRIGHT", ShoppingTooltip1, "TOPRIGHT", 0, 0 }, "as wide")
 	eq(header:GetHeight(), 24, "room for the icon above the faint line")
 	no(header.sereneTab.icon:IsShown(), "no worn item known: no icon")
-	eq({ header.Label:GetPoint() }, { "LEFT", header, "LEFT", 10, 0 }, "in line with the tooltip's words")
+	local point, to, at, inset, rise = header.Label:GetPoint()
+	eq({ point, to, at, rise }, { "LEFT", header, "LEFT", 0 }, "in line with the tooltip's words")
+	ok(inset > 0, "in from the band's edge")
 	ok(header.sereneTab.underline:IsShown(), "faintly underlined")
 	eq(header.sereneTab.underline:GetWidth(), header.Label:GetStringWidth(), "to the end of the words")
 	ns.db.tooltip = false
@@ -478,8 +476,10 @@ test("the worn item's icon on the band, round in gold, the words after it, the l
 	local tab = header.sereneTab
 	ok(tab.icon:IsShown() and tab.ring:IsShown(), "the icon and its ring")
 	eq(tab.icon:GetTexture(), 132889)
-	eq({ header.Label:GetPoint() }, { "LEFT", tab.icon, "RIGHT", 4, 0 })
-	eq(tab.underline:GetWidth(), 14 + 4 + header.Label:GetStringWidth())
+	local point, to, at, gap, rise = header.Label:GetPoint()
+	eq({ point, to, at, rise }, { "LEFT", tab.icon, "RIGHT", 0 }, "the words after the icon")
+	ok(gap > 0, "a little apart")
+	eq(tab.underline:GetWidth(), 14 + gap + header.Label:GetStringWidth(), "the line under the icon and the words")
 	eq(tab.ring:GetWidth(), 14 + 2 * ns.Pixel(header), "the ring a pixel wider all round")
 	eq(tab.ring:GetTexture(), "Interface\\AddOns\\Serene\\Media\\WornDisc", "the disc baked for this size")
 	header:Hide()

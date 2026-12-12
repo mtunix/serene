@@ -50,7 +50,6 @@ local function Mode(now)
 	end
 	return nil
 end
-ns.ModesMode = Mode -- (tests)
 
 local mode
 -- The mode now: "rest" or nil.

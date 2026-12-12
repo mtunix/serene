@@ -4,21 +4,7 @@ local ns = wow.load({ "Items.lua" })
 local Items = ns.Items
 ns.db = { bagPins = {}, bagCats = {} }
 
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[4865] = { name = "Ruined Pelt", quality = 0, stack = 10, sell = 5, classID = 15 }
-wow.items[25] = { name = "Worn Shortsword", quality = 1, sell = 7, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[2575] = { name = "Red Linen Shirt", quality = 1, sell = 2, classID = 4, equipLoc = "INVTYPE_BODY" }
-wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-wow.items[2512] = { name = "Rough Arrow", quality = 1, stack = 200, sell = 1, classID = 6 }
-wow.items[5571] = { name = "Small Black Pouch", quality = 1, sell = 1, classID = 1, equipLoc = "INVTYPE_BAG" }
-wow.items[745] = { name = "Marshal McBride's Documents", quality = 1, classID = 12 }
-wow.items[6948] = { name = "Hearthstone", quality = 1, classID = 15 }
-wow.items[5396] = { name = "Key to Searing Gorge", quality = 1, classID = 13 }
-wow.items[2934] = { name = "Ruined Leather Scraps", quality = 0, stack = 10, sell = 0, classID = 15 }
-wow.items[1179] = { name = "Ice Cold Milk", quality = 1, stack = 20, sell = 1, classID = 0 }
-wow.items[3371] = { name = "Empty Vial", quality = 1, stack = 20, sell = 1, classID = 7, subclassID = 11 }
-wow.items[5373] = { name = "Lucky Charm", quality = 0, sell = 2, classID = 15 } -- (a grey with no stack)
-wow.items[4757] = { name = "Cracked Egg Shells", quality = 0, stack = 1, sell = 3, classID = 15 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function Entry(id, extra)
 	local e = { id = id, link = wow.link(id), count = 1, quality = wow.items[id].quality }

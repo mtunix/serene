@@ -53,13 +53,13 @@ test("every setting the files read is in DEFAULTS, or known saved state", functi
 	eq(unknown, {}, "read but not declared (a typo, or a new piece of state for ns.STATE in Core.lua)")
 end)
 
--- Every file's text, Core.lua's without its DEFAULTS and STATE blocks (where every key is named once anyway).
+-- Every file's text, Core.lua's without its DEFAULTS, RELOAD and STATE blocks (where every key is named once anyway).
 local function UsedText()
 	local all = {}
 	for _, f in ipairs(Files()) do
 		local text = f.text
 		if f.name == "Core.lua" then
-			for _, block in ipairs({ "ns%.DEFAULTS = %b{}", "ns%.STATE = %b{}" }) do
+			for _, block in ipairs({ "ns%.DEFAULTS = %b{}", "ns%.RELOAD = %b{}", "ns%.STATE = %b{}" }) do
 				local s, e = text:find(block)
 				text = text:sub(1, s - 1) .. text:sub(e + 1)
 			end
@@ -214,6 +214,39 @@ test("the panel opens and every control's setting survives a round of clicks", f
 	clean()
 end)
 
+-- The settings read only at login: ns.RELOAD is the one list; DEFAULTS' comments and the rows' notes say so.
+test("every setting in ns.RELOAD is a setting, and only those say \"a reload\" in DEFAULTS", function()
+	local wrong = {}
+	for key in pairs(ns.RELOAD) do
+		if ns.DEFAULTS[key] == nil then wrong[#wrong + 1] = key .. ": not a setting" end
+	end
+	for key in pairs(ns.DEFAULTS) do
+		local says = (Comment(key) or ""):find("a reload", 1, true) ~= nil
+		if says ~= (ns.RELOAD[key] == true) then
+			wrong[#wrong + 1] = key .. (says and ": its comment says a reload, ns.RELOAD hasn't it"
+				or ": in ns.RELOAD, its comment doesn't say a reload")
+		end
+	end
+	table.sort(wrong)
+	eq(wrong, {})
+end)
+
+test("the panel's and the setup's switches note \"reload\" exactly for the settings in ns.RELOAD", function()
+	local wrong = {}
+	for _, file in ipairs(ROWS) do
+		for _, c in ipairs(Panel(file)) do
+			if c.kind == "Toggle" then
+				local note = c.body:match('note = "([^"]*)"') or ""
+				local says = note:find("reload", 1, true) ~= nil
+				if says ~= (ns.RELOAD[c.path] == true) then
+					wrong[#wrong + 1] = ("%s:%d %s"):format(file, c.line, c.path)
+				end
+			end
+		end
+	end
+	eq(wrong, {})
+end)
+
 -- /serene <word> on|off: every word in the help changes exactly one boolean setting from DEFAULTS.
 test("each /serene switch changes exactly one boolean setting", function()
 	wow.login(nil)
@@ -250,11 +283,6 @@ end)
 -- Migrations ------------------------------------------------------------------------------------------------------------
 
 local MIGRATIONS = {
-	{ "an old glow reveal becomes none", { hintReveal = "glow" }, { hintReveal = "none" } },
-	{ "names grouped before 'ungrouped' existed: ungrouped once", { group = true }, { group = false, ungrouped = true } },
-	{ "after that, grouping is the player's choice", { group = true, ungrouped = true }, { group = true } },
-	{ "the top bar rests under the mouse once", { topShow = "always" }, { topShow = "hover", topHover = true } },
-	{ "after that, the top bar's choice stays", { topShow = "always", topHover = true }, { topShow = "always" } },
 	{ "an unknown aura time becomes outline", { auraTime = "bubble" }, { auraTime = "outline" } },
 	{ "a valid aura time stays", { auraTime = "plate" }, { auraTime = "plate" } },
 	{ "an unknown unit border becomes line", { unitBorder = "thick" }, { unitBorder = "line" } },
@@ -275,12 +303,20 @@ for _, m in ipairs(MIGRATIONS) do
 	end)
 end
 
+test("migration: the full-stack switch's old name, vendor, becomes buyStacks and is let go", function()
+	wow.login({ vendor = false })
+	eq(ns.db.buyStacks, false, "buyStacks")
+	eq(ns.db.vendor, nil, "vendor")
+end)
+
 test("saved keys no file reads any more are let go at login; settings and known state stay", function()
-	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, rest = 35, gold = { realm = {} },
-		probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })
+	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, ungrouped = true, topHover = true, rest = 35,
+		gold = { realm = {} }, probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })
 	eq(ns.db.taxiTimer, nil, "taxiTimer")
 	eq(ns.db.softEdge, nil, "softEdge")
 	eq(ns.db.probeHolder, nil, "probeHolder")
+	eq(ns.db.ungrouped, nil, "ungrouped")
+	eq(ns.db.topHover, nil, "topHover")
 	eq(ns.db.rest, 35, "rest")
 	ok(type(ns.db.gold) == "table", "gold")
 	eq(ns.db.probeMouse[1], "kept", "probeMouse")
@@ -302,7 +338,7 @@ test("logging in with your real saved settings (fixtures/saved_settings.lua)", f
 	wow.advance(2)
 	-- (every value the player chose survives login, but those a migration may rewrite and those no file reads)
 	for key, value in pairs(copy) do
-		if type(value) ~= "table" and key ~= "auraTime" and key ~= "unitBorder" and key ~= "hintReveal"
+		if type(value) ~= "table" and key ~= "auraTime" and key ~= "unitBorder"
 			and (ns.DEFAULTS[key] ~= nil or IsState(key)) then
 			eq(ns.db[key], value, "kept " .. key)
 		end

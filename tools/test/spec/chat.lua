@@ -1,8 +1,19 @@
 -- Chat.lua: the chat in glass. Its pure parts: words without links or colours, what a message says of you (named,
--- whispered), channel names without their zone, friends coming online quietly; and each message's backdrop.
+-- whispered); through the chat's filters: channel names without their zone, friends coming online quietly; each
+-- message's backdrop, and the line to write in lined up with the messages.
 
 local ns = wow.load()
 local MUTED = ns.MUTED
+
+-- What the game's own handling of a line gets once Serene's filters have run: a filter of the spec's, added last.
+local function After(event)
+	local got = {}
+	ChatFrame_AddMessageEventFilter(event, function(_, _, ...)
+		got.args = { ... }
+		return false
+	end)
+	return got
+end
 
 test("Strip: links as their words, no colours", function()
 	local cases = {
@@ -51,50 +62,52 @@ end)
 
 -- Channel names without their zone ----------------------------------------------------------------------------------------
 
--- A window with the game's own channel list (and their zone channel ids).
-local function Channels(list, zones)
-	local f = CreateFrame("ScrollingMessageFrame", nil, UIParent)
-	f.channelList, f.zoneChannelList = list, zones or {}
-	return f
-end
-
-local function Short(f, channel, zoneID, base)
-	return { ns.ChatShortChannel(f, "CHAT_MSG_CHANNEL", "hello", "Bob", "Common", channel, "", "", zoneID, 2, base, 0, 77) }
+-- A line said in ChatFrame1's channel: the arguments the game gets for it.
+local function Channels()
+	local got = After("CHAT_MSG_CHANNEL")
+	return function(channel, zoneID, base, text)
+		got.args = nil
+		wow.say("CHAT_MSG_CHANNEL", text or "hello", "Bob", "Common", channel, "", "", zoneID, 2, base, 0, 77)
+		return got.args
+	end
 end
 
 test("ShortChannel: '2. Trade - City' as '2. Trade', when the window knows the channel", function()
-	local f = Channels({ "General", "Trade" }, { 1, 2 })
-	eq(Short(f, "2. Trade - City", 2, "Trade"),
-		{ false, "hello", "Bob", "Common", "2. Trade", "", "", 2, 2, "Trade", 0, 77 }, "found by its zone channel id")
-	eq(Short(f, "1. General - Elwynn Forest", 0, "General")[5], "1. General", "found by its base name")
+	wow.login(nil)
+	local Say = Channels()
+	ChatFrame1.channelList, ChatFrame1.zoneChannelList = { "General", "Trade" }, { 1, 2 }
+	eq(Say("2. Trade - City", 2, "Trade"),
+		{ "hello", "Bob", "Common", "2. Trade", "", "", 2, 2, "Trade", 0, 77 }, "found by its zone channel id")
+	eq(Say("1. General - Elwynn Forest", 0, "General")[4], "1. General", "found by its base name")
+	clean()
 end)
 
 test("ShortChannel: left as it is when the window's entry is longer, unknown, or has no zone", function()
-	local f = Channels({ "Trade - City" }, { 2 })
-	eq(Short(f, "2. Trade - City", 2, "Trade"), { false }, "the window's own name is longer: keep the long one")
-	eq(Short(Channels({ "General" }, { 1 }), "2. Trade - City", 2, "Trade"), { false }, "not this window's channel")
-	eq(Short(f, "4. MyChannel", 0, "MyChannel"), { false }, "no zone in the name")
-	eq(Short(f, wow.secret("2. Trade - City"), 2, "Trade"), { false }, "a secret name")
-	eq({ ns.ChatShortChannel(f, "CHAT_MSG_CHANNEL", "", "Bob", "", "2. Trade - City", "", "", 2, 2, "Trade") }, { false },
-		"no words")
+	wow.login(nil)
+	local Say = Channels()
+	ChatFrame1.channelList, ChatFrame1.zoneChannelList = { "Trade - City" }, { 2 }
+	eq(Say("2. Trade - City", 2, "Trade")[4], "2. Trade - City", "the window's own name is longer: keep the long one")
+	eq(Say("4. MyChannel", 0, "MyChannel")[4], "4. MyChannel", "no zone in the name")
+	local secret = wow.secret("2. Trade - City")
+	ok(Say(secret, 2, "Trade")[4] == secret, "a secret name")
+	ChatFrame1.channelList, ChatFrame1.zoneChannelList = { "General" }, { 1 }
+	eq(Say("2. Trade - City", 2, "Trade")[4], "2. Trade - City", "not this window's channel")
+	ChatFrame1.channelList, ChatFrame1.zoneChannelList = { "Trade" }, { 2 }
+	eq(Say("2. Trade - City", 2, "Trade", "")[4], "2. Trade - City", "no words")
 end)
 
 -- Friends coming and going ---------------------------------------------------------------------------------------------------
 
 test("QuietSystem: friends and guild coming online or going offline, quiet and short", function()
 	wow.login(nil)
-	eq({ ns.ChatQuietSystem(nil, "CHAT_MSG_SYSTEM", "|Hplayer:Bob|h[Bob]|h has come online.", "", 1) },
-		{ false, MUTED .. "|Hplayer:Bob|hBob|h came online|r", "", 1 })
-	eq({ ns.ChatQuietSystem(nil, "CHAT_MSG_SYSTEM", "Bob has gone offline.") },
-		{ false, MUTED .. "Bob went offline|r" })
-	eq({ ns.ChatQuietSystem(nil, "CHAT_MSG_SYSTEM", "You are now Away.") }, { false }, "another system line")
-	ns.db.quiet = false
-	eq({ ns.ChatQuietSystem(nil, "CHAT_MSG_SYSTEM", "Bob has gone offline.") }, { false }, "quiet off")
-end)
-
-test("through the chat's filters: a friend's line comes quiet", function()
-	wow.login(nil)
+	local got = After("CHAT_MSG_SYSTEM")
+	eq(wow.say("CHAT_MSG_SYSTEM", "|Hplayer:Bob|h[Bob]|h has come online.", "", 1),
+		MUTED .. "|Hplayer:Bob|hBob|h came online|r")
+	eq(got.args, { MUTED .. "|Hplayer:Bob|hBob|h came online|r", "", 1 }, "the line's other arguments passed on")
 	eq(wow.say("CHAT_MSG_SYSTEM", "Bob has gone offline."), MUTED .. "Bob went offline|r")
+	eq(wow.say("CHAT_MSG_SYSTEM", "You are now Away."), "You are now Away.", "another system line")
+	ns.db.quiet = false
+	eq(wow.say("CHAT_MSG_SYSTEM", "Bob has gone offline."), "Bob has gone offline.", "quiet off")
 	clean()
 end)
 
@@ -132,9 +145,20 @@ test("a backdrop behind each message seen, none behind an empty or hidden one", 
 	clean()
 end)
 
-test("ChatAlign runs once the chat is dressed", function()
+test("the line to write in: its words where the messages' words start, its right end kept, again when moved", function()
+	local box = ChatFrame1.editBox
+	box:SetPoint("TOPLEFT", ChatFrame1, "BOTTOMLEFT", -5, -2)
+	box:SetPoint("TOPRIGHT", ChatFrame1, "BOTTOMRIGHT", 5, -2)
 	wow.login(nil)
 	wow.advance(0.5)
-	ns.ChatAlign()
+	-- (no header to measure: its words taken to start 15 in)
+	eq(box:GetLeft() + 15, ChatFrame1:GetLeft(), "its words under the messages' words")
+	eq(select(4, box:GetPointByName("TOPRIGHT")), 5, "its right end where the game put it")
+	eq(select(4, box.sereneGround:GetPoint(1)), 15 - 6, "its glass where the messages' backdrops start")
+	-- (the game placing it again)
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT", ChatFrame1, "BOTTOMLEFT", 0, -2)
+	wow.advance(0.5)
+	eq(box:GetLeft() + 15, ChatFrame1:GetLeft(), "lined up again")
 	clean()
 end)

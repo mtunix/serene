@@ -13,10 +13,12 @@ local Safe, Clean, Over = ns.Safe, ns.Clean, ns.Over
 --   minimap  the compass: under the mouse only (/serene compass world: always, except in cities and towns);
 --            its band, its round buttons and its addons panel count as the compass under the mouse; the queue's
 --            eye comes and goes with it (the top bar tells of the queue meanwhile)
---   buffs    buffs and debuffs: in a fight (and a moment after), a target, while a debuff is on you, under the mouse;
---            the buffs always while a Welcoming Campfire warms you
+--   buffs    buffs and debuffs: in a fight (and a moment after), a target, while a short debuff (two minutes or
+--            less) is on you, under the mouse; the buffs always while a Welcoming Campfire warms you
 --   xp       experience and reputation bars: in a fight (and a moment after), experience gained, under the mouse
 --   menu     micro menu and bags: under the mouse
+--   party    the party's and the raid's frames: in a fight (and a moment after), a ready check, someone hurt or dead,
+--            under the mouse (off at first: groups.party)
 --   top      Serene's top bar: always, away in fights, or under the mouse (/serene top always|calm|hover)
 --   words    the menu's words under the top bar (MenuBar.lua): only under the mouse, the top bar's or theirs
 -- A button glowing with a hint (Hints.lua) shows itself alone, its bar staying away (or, as set, its bar or every
@@ -196,12 +198,14 @@ local function GroupHurt()
 	return false
 end
 
+-- (rage and runic power rest at nothing; mana, energy and focus at full)
+local POWER = Enum and Enum.PowerType or {}
+local RESTS_EMPTY = { [POWER.Rage or 1] = true, [POWER.RunicPower or 6] = true }
 local function PowerNotRested()
 	local kind = Clean(Safe(UnitPowerType, "player"))
 	local power, most = Clean(Safe(UnitPower, "player")), Clean(Safe(UnitPowerMax, "player"))
 	if type(power) ~= "number" or type(most) ~= "number" or most <= 0 then return false end
-	-- (rage and runic power rest at nothing; mana, energy and focus at full)
-	if kind == 1 or kind == 6 then return power > 0 end
+	if kind ~= nil and RESTS_EMPTY[kind] then return power > 0 end
 	return power < most
 end
 

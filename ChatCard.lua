@@ -6,6 +6,7 @@ local _, ns = ...
 --   your group, your guild's roster and your friends list (live, with the zone);
 --   players you have seen: targeted, under the mouse, on a nameplate (remembered with the time);
 --   the chat itself (the speaker's class and race), and /who answers (shift-click a name to ask).
+-- Only with the chat in glass (Chat.lua). /serene card on|off.
 
 local Safe, Clean = ns.Safe, ns.Clean
 
@@ -50,15 +51,6 @@ local function ClassFile(localized)
 		end
 	end
 	return (localized:upper():gsub("%s", "")) -- (not in the game's lists: the English token, as a guess)
-end
-
-local function ClassColor(file)
-	local color = file and ((C_ClassColor and Safe(C_ClassColor.GetClassColor, file))
-		or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]))
-	if type(color) == "table" and color.r then
-		local function B(v) return math.floor(v * 255 + 0.5) end
-		return ("|cff%02x%02x%02x"):format(B(color.r), B(color.g), B(color.b))
-	end
 end
 
 -- Remembering ---------------------------------------------------------------------------------------------------------
@@ -209,7 +201,7 @@ local function Show(owner, name, lineID)
 	local card = known[Key(name)] or {}
 
 	local shown = Text(Safe(Ambiguate, name, "none")) or name
-	local color = ClassColor(card.classFile) or SOFT
+	local color = ns.ClassHex(card.classFile)
 	ns.ShowTip(owner, function(tip)
 		tip:AddLine(color .. shown .. "|r" .. (live.away and (MUTED .. "  " .. live.away .. "|r") or ""))
 
@@ -281,7 +273,9 @@ listener:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
-ns.modules[#ns.modules + 1] = { init = function()
+local function Init()
+	-- (what is remembered only ever shows on the card, which only the chat in glass asks for)
+	if not ns.On("chat") then return end
 	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
 		"GROUP_ROSTER_UPDATE", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "PLAYER_GUILD_UPDATE" }) do
 		pcall(listener.RegisterEvent, listener, event)
@@ -291,4 +285,6 @@ ns.modules[#ns.modules + 1] = { init = function()
 	if C_GuildInfo and C_GuildInfo.GuildRoster then Safe(C_GuildInfo.GuildRoster)
 	elseif GuildRoster then Safe(GuildRoster) end
 	Safe(FromGroup)
-end }
+end
+
+table.insert(ns.modules, { init = Init })

@@ -10,15 +10,7 @@ function OpenBackpack() ContainerFrameCombinedBags:Show() end
 function ToggleBackpack() ToggleAllBags() end
 
 local ns = wow.load()
-
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[2592] = { name = "Wool Cloth", quality = 1, stack = 20, sell = 33, classID = 7, subclassID = 5 }
-wow.items[4865] = { name = "Ruined Pelt", quality = 0, stack = 10, sell = 5, classID = 15 }
-wow.items[25] = { name = "Worn Shortsword", quality = 1, sell = 7, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[15] = { name = "Shiny Blade", quality = 2, sell = 70, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-wow.items[745] = { name = "Marshal McBride's Documents", quality = 1, classID = 12 }
-wow.items[2512] = { name = "Rough Arrow", quality = 1, stack = 200, sell = 1, classID = 6 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function Entries()
 	local list = {}
@@ -275,6 +267,33 @@ test("a bank with no tab yet: the game's own page shows at the banker, out of si
 	clean()
 end)
 
+test("the game's bank page set aside twice, its place read back a little off: shown again in the game's own place", function()
+	C_Bank.FetchPurchasedBankTabData = function() return {} end
+	C_Bank.PurchaseBankTab = function() end
+	wow.bags[6] = { size = 10 }
+	Login()
+	BankFrame:ClearAllPoints()
+	BankFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+	-- (the client reads the place aside back not quite at -10000)
+	local GetPoint = BankFrame.GetPoint
+	BankFrame.GetPoint = function(self, index)
+		local point, to, relative, x, y = GetPoint(self, index)
+		if x and x < -5000 then x = x + 0.25 end
+		return point, to, relative, x, y
+	end
+	BankFrame:Show()
+	wow.fire("BANKFRAME_OPENED")
+	wow.advance(0.2) -- (aside as it shows, and again a frame later)
+	ok(select(4, BankFrame:GetPoint(1)) < -5000, "aside")
+	SereneBank.Reveal()
+	eq(select(4, BankFrame:GetPoint(1)), 16, "in its own place, not where Serene put it")
+	eq(BankFrame:GetAlpha(), 1)
+	BankFrame.GetPoint = nil
+	wow.fire("BANKFRAME_CLOSED")
+	C_Bank.PurchaseBankTab = nil
+	clean()
+end)
+
 test("a bank remembered with room: its page away from the start, even before the game says it has tabs", function()
 	C_Bank.PurchaseBankTab = function() end
 	Login()
@@ -406,12 +425,6 @@ end)
 
 local function Click(word) word:GetScript("OnClick")(word, "LeftButton") end
 
-local function Printed(pattern)
-	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
-	end
-end
-
 test("make room: the stack a vendor pays least for; skip: the next; keep: never again", function()
 	-- (linen 13 x5 = 65, water 1 x3 = 3, the sword 7, the quest papers nothing)
 	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 }, [2] = { id = 159, count = 3 }, [3] = { id = 25 },
@@ -453,10 +466,10 @@ test("make room's delete: the slot read again first; changed meanwhile, nothing 
 	Click(SereneBags.roomWord)
 	wow.bags[0][2].count = 2 -- (one drunk since)
 	Click(SereneBagsRoom.delete)
-	eq(Printed("deleted"), nil, "not deleted, nothing said")
+	eq(said("deleted"), nil, "not deleted, nothing said")
 	eq(ns.BagRoom.Suggested(), "0:2", "suggested again, as it is now")
 	Click(SereneBagsRoom.delete)
-	ok(Printed("^.-deleted |c"), "deleted, and said so with its link")
+	ok(said("^.-deleted |c"), "deleted, and said so with its link")
 	no(SereneBagsRoom:IsShown(), "the glass closed")
 	clean()
 end)

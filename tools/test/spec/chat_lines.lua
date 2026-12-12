@@ -3,20 +3,8 @@
 
 local ns = wow.load()
 
--- A chat window with the game's history buffer: the newest line first, as the game keeps it. Each line added runs
--- ChatLines' hook (as the game's AddMessage would, hooked by ns.LinesPolish).
-local function Window()
-	local f = CreateFrame("ScrollingMessageFrame", nil, UIParent)
-	local lines = {}
-	f.lines = lines
-	f.historyBuffer = { GetEntryAtIndex = function(_, index) return lines[index] end }
-	f.AddMessage = function(self, text)
-		table.insert(lines, 1, { message = text, timestamp = GetTime() })
-		ns.ChatOnAdded(self, text)
-	end
-	f.MarkDisplayDirty = function() end
-	return f
-end
+-- The windows are the stub's ChatFrame1..10, with the game's history buffer (the newest line first): each line added
+-- runs the hook ns.LinesPolish put on the window at login.
 
 local function Texts(f)
 	local out = {}
@@ -53,7 +41,7 @@ local GUILD_BOB = "|Hchannel:GUILD|h[Guild]|h |Hplayer:Bob:11:GUILD|h[Bob]|h: "
 
 test("a line added gets short tags in the window's history", function()
 	wow.login(nil)
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage(GUILD_BOB .. "hello")
 	eq(Texts(f), { "|Hchannel:GUILD|h[G]|h |Hplayer:Bob:11:GUILD|h[Bob]|h: hello" })
 	ns.db.tags = false
@@ -64,7 +52,7 @@ end)
 test("the game's hour at the start of a line, in a quiet grey", function()
 	wow.login(nil)
 	wow.cvars.showTimestamps = "%H:%M "
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage("21:04 " .. GUILD_BOB .. "hello")
 	eq(Texts(f)[1], "|cff7d7d7d21:04 |r|Hchannel:GUILD|h[G]|h |Hplayer:Bob:11:GUILD|h[Bob]|h: hello")
 	wow.cvars.showTimestamps = "%I:%M:%S %p "
@@ -72,17 +60,16 @@ test("the game's hour at the start of a line, in a quiet grey", function()
 	eq(Texts(f)[2], "|cff7d7d7d 9:04:59 PM |rSystem message")
 end)
 
-test("a secret line, or one the window doesn't hold, is left as it is", function()
+test("a secret line, or one another addon's AddMessage changed, is left as it is", function()
+	-- (another addon's AddMessage under Serene's hook: the window's newest entry holds its words, not the line's)
+	local game = ChatFrame2.AddMessage
+	ChatFrame2.AddMessage = function(self, _, ...) return game(self, "other", ...) end
 	wow.login(nil)
-	local f = Window()
+	ChatFrame2:AddMessage(GUILD_BOB .. "x")
+	eq(ChatFrame2.lines[1].message, "other")
 	local secret = wow.secret(GUILD_BOB .. "x")
-	table.insert(f.lines, 1, { message = secret })
-	ns.ChatOnAdded(f, secret)
-	ok(f.lines[1].message == secret)
-	-- (the window's newest entry holds other words: not this line's)
-	table.insert(f.lines, 1, { message = "other" })
-	ns.ChatOnAdded(f, GUILD_BOB .. "x")
-	eq(f.lines[1].message, "other")
+	ChatFrame1:AddMessage(secret)
+	ok(ChatFrame1.lines[1].message == secret)
 	clean()
 end)
 
@@ -90,7 +77,7 @@ local INDENT = "^ |TInterface\\AddOns\\Serene\\Media\\Blank:1:%d+|t"
 
 test("one speaker's lines in a row: the name on the first only (group on)", function()
 	wow.login({ group = true, ungrouped = true, tags = false }) -- (ungrouped: the one-time migration already done)
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage(GUILD_BOB .. "one")
 	f:AddMessage(GUILD_BOB .. "two")
 	local texts = Texts(f)
@@ -106,7 +93,7 @@ end)
 
 test("a grouped line keeps the whole group seen as long as itself", function()
 	wow.login({ group = true, ungrouped = true })
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage(GUILD_BOB .. "one")
 	wow.advance(30)
 	f:AddMessage(GUILD_BOB .. "two")
@@ -115,7 +102,7 @@ end)
 
 test("a speaker's group ends after two minutes, or when another line comes between", function()
 	wow.login({ group = true, ungrouped = true })
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage(GUILD_BOB .. "one")
 	wow.advance(121)
 	f:AddMessage(GUILD_BOB .. "two")
@@ -127,7 +114,7 @@ end)
 
 test("group off (the default): every line keeps its name", function()
 	wow.login(nil)
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage(GUILD_BOB .. "one")
 	f:AddMessage(GUILD_BOB .. "two")
 	ok(Texts(f)[2]:find("[Bob]", 1, true))
@@ -135,7 +122,7 @@ end)
 
 test("a new line fades in over 0.3 s, then is left alone", function()
 	wow.login(nil)
-	local f = Window()
+	local f = ChatFrame1
 	f:AddMessage("fresh words")
 	local new = Texts(f)[1]
 	eq(ns.ChatFadeIn(new), 0.05, "just came: faint")
@@ -200,68 +187,67 @@ end)
 
 -- Held through a fight ---------------------------------------------------------------------------------------------------
 
--- A window whose OnEvent hears the replayed lines (the game's own handling, its filters included).
-local function Heard()
-	local f = CreateFrame("ScrollingMessageFrame", nil, UIParent)
-	f.heard = {}
-	f:SetScript("OnEvent", function(self, event, text, author)
-		-- (the replayed line goes through the filters again: Hold must let it pass)
-		if ns.ChatHold(self, event, text, author) then return end
-		table.insert(self.heard, { event, text, author })
+-- The game's own handling of a chat event on a window, which held lines are replayed through: its filters, then the
+-- line added.
+local function Handles(f)
+	f:SetScript("OnEvent", function(self, event, ...)
+		local was = wow.chatFrame
+		wow.chatFrame = self
+		wow.say(event, ...)
+		wow.chatFrame = was
 	end)
-	return f
 end
 
-test("in a fight the public channels wait, and come once it is over, in order", function()
+-- A line in a public channel: whether it was shown.
+local function Channel(text, author)
+	local _, shown = wow.say("CHAT_MSG_CHANNEL", text, author or "Bob", "", "4. LookingForGroup", "", "", 0, 4,
+		"LookingForGroup")
+	return shown
+end
+
+test("in a fight the public channels wait, and come half a second after it ends, in order", function()
 	wow.login(nil)
-	local f = Heard()
-	no(ns.ChatHold(f, "CHAT_MSG_CHANNEL", "before", "Bob"), "not fighting: shown at once")
-	ns.ChatFighting(true)
-	ok(ns.ChatHold(f, "CHAT_MSG_CHANNEL", "one", "Bob"), "held")
-	ok(ns.ChatHold(f, "CHAT_MSG_CHANNEL", "two", "Ann"), "held")
-	ns.ChatReplay()
-	eq(f.heard, {}, "still fighting: nothing replayed")
-	ns.ChatFighting(false)
-	ns.ChatReplay()
-	eq(f.heard, { { "CHAT_MSG_CHANNEL", "one", "Bob" }, { "CHAT_MSG_CHANNEL", "two", "Ann" } })
-	ns.ChatReplay()
-	eq(#f.heard, 2, "replayed once only")
+	Handles(ChatFrame1)
+	ok(Channel("before"), "not fighting: shown at once")
+	wow.fight(true)
+	no(Channel("one"), "held")
+	no(Channel("two", "Ann"), "held")
+	ok(wow.say("CHAT_MSG_GUILD", "hi guild", "Ann"), "the guild always comes at once")
+	wow.fight(false)
+	eq(Texts(ChatFrame1), { "before", "hi guild" }, "not yet")
+	wow.advance(0.2)
+	wow.fight(true)
+	wow.advance(1)
+	eq(Texts(ChatFrame1), { "before", "hi guild" }, "a new fight before the replay: they wait for its end")
+	wow.fight(false)
+	wow.advance(0.6)
+	eq(Texts(ChatFrame1), { "before", "hi guild", "one", "two" })
+	wow.fight(true)
+	wow.fight(false)
+	wow.advance(0.6)
+	eq(#Texts(ChatFrame1), 4, "replayed once only")
+	clean()
 end)
 
 test("a long fight keeps the newest 80 lines of a window", function()
 	wow.login(nil)
-	local f = Heard()
-	ns.ChatFighting(true)
-	for index = 1, 100 do ns.ChatHold(f, "CHAT_MSG_CHANNEL", "line " .. index, "Bob") end
-	ns.ChatFighting(false)
-	ns.ChatReplay()
-	eq(#f.heard, 80)
-	eq(f.heard[1][2], "line 21")
-	eq(f.heard[80][2], "line 100")
+	Handles(ChatFrame1)
+	wow.fight(true)
+	for index = 1, 100 do Channel("line " .. index) end
+	wow.fight(false)
+	wow.advance(0.6)
+	local texts = Texts(ChatFrame1)
+	eq(#texts, 80)
+	eq(texts[1], "line 21")
+	eq(texts[80], "line 100")
+	clean()
 end)
 
 test("nothing waits with calm (or the chat) off", function()
 	wow.login({ calm = false })
-	local f = Heard()
-	ns.ChatFighting(true)
-	no(ns.ChatHold(f, "CHAT_MSG_CHANNEL", "one", "Bob"))
-	ns.db.calm, ns.db.chat = true, false
-	no(ns.ChatHold(f, "CHAT_MSG_CHANNEL", "one", "Bob"))
-end)
-
-test("a real fight: channel lines held by the game's filters, replayed half a second after it ends", function()
-	wow.login(nil)
-	local f = Heard()
-	wow.chatFrame = f
 	wow.fight(true)
-	local _, shown = wow.say("CHAT_MSG_CHANNEL", "LFG deadmines", "Bob", "", "4. LookingForGroup", "", "", 0, 4, "LookingForGroup")
-	no(shown, "held in the fight")
-	_, shown = wow.say("CHAT_MSG_GUILD", "hi guild", "Ann")
-	ok(shown, "the guild always comes at once")
-	wow.fight(false)
-	eq(#f.heard, 0)
-	wow.advance(0.6)
-	eq(#f.heard, 1, "replayed after the fight")
-	eq(f.heard[1][2], "LFG deadmines")
+	ok(Channel("one"), "calm off")
+	ns.db.calm, ns.db.chat = true, false
+	ok(Channel("two"), "chat off")
 	clean()
 end)

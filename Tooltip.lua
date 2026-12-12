@@ -308,26 +308,16 @@ end
 
 -- Item comparison only with Shift: the game's setting turned off once, given back when this is switched off (turned
 -- on again in the game's options meanwhile, it stays on).
-local function GetSetting(name)
-	local get = (C_CVar and C_CVar.GetCVar) or _G.GetCVar
-	return get and Clean(Safe(get, name))
-end
-
-local function SetSetting(name, value)
-	local set = (C_CVar and C_CVar.SetCVar) or _G.SetCVar
-	if set then Safe(set, name, value) end
-end
-
 local function Compare(on)
 	local db = ns.db
 	if on and not db.tipCompareDone then
-		if GetSetting("alwaysCompareItems") == "1" then
+		if ns.GetVar("alwaysCompareItems") == "1" then
 			db.tipCompare = "1"
-			SetSetting("alwaysCompareItems", "0")
+			ns.SetVar("alwaysCompareItems", "0")
 		end
 		db.tipCompareDone = true
 	elseif not on and db.tipCompareDone then
-		if db.tipCompare then SetSetting("alwaysCompareItems", db.tipCompare) end
+		if db.tipCompare then ns.SetVar("alwaysCompareItems", db.tipCompare) end
 		db.tipCompare, db.tipCompareDone = nil, nil
 	end
 end
@@ -909,11 +899,6 @@ PlaceCard = function(tooltip)
 	return top and (top - drop - RACE_SIZE - CLASS_OUT) or nil
 end
 
-local function Hex(color)
-	if type(color) ~= "table" or type(color.r) ~= "number" then return nil end
-	return ("|cff%02x%02x%02x"):format(color.r * 255, color.g * 255, color.b * 255)
-end
-
 local function SetRow(tooltip, index, left, right, rightColor)
 	local line, other = Line(tooltip, "Left", index), Line(tooltip, "Right", index)
 	if not line then return end
@@ -958,8 +943,7 @@ local function Card(tooltip, data)
 	local female = Clean(Safe(UnitSex, unit)) == 3 -- (1 unknown, 2 male, 3 female)
 
 	-- the words
-	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
-	local classColor = Hex(colors and colors[classFile]) or ns.SOFT
+	local classColor = ns.ClassHex(classFile)
 	local status = Clean(Safe(UnitIsAFK, unit)) and (_G.AFK or "AFK")
 		or Clean(Safe(UnitIsDND, unit)) and (_G.DND or "DND")
 		or Clean(Safe(UnitIsDeadOrGhost, unit)) and (_G.DEAD or "Dead") or nil
@@ -1198,7 +1182,8 @@ local function Refresh()
 	end
 end
 
-local function Init()
+-- The styled tooltips dressed as they show, their rim gone with what they showed.
+local function HookStyled()
 	for _, name in ipairs(STYLED) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.HookScript then
@@ -1213,12 +1198,15 @@ local function Init()
 			tooltip:HookScript("OnHide", function(self) Rim(self, false) end)
 		end
 	end
+end
 
+-- The cut: kept as a tooltip shows, is placed or gets a late line, cleared as it is cleared or hidden.
+local function HookCuts()
 	for _, name in ipairs(CUT) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.HookScript then
 			cuttable[tooltip] = true
-			-- (GameTooltip's own Show hook is below, with its fade)
+			-- (GameTooltip's own Show hook is in HookFade, with its fade)
 			if tooltip ~= tip then hooksecurefunc(tooltip, "Show", function(self) Pass(self, true) end) end
 			if Safe(tooltip.HasScript, tooltip, "OnTooltipCleared") then tooltip:HookScript("OnTooltipCleared", Uncut) end
 			tooltip:HookScript("OnHide", Uncut)
@@ -1237,12 +1225,18 @@ local function Init()
 			hooksecurefunc(tooltip, "SetPoint", function(self) Pass(self, true) end)
 		end
 	end
+end
 
+-- The comparisons set apart whenever the game places them edge to edge.
+local function HookCompare()
 	for _, name in ipairs(COMPARE) do
 		local tooltip = _G[name]
 		if type(tooltip) == "table" and tooltip.SetPoint then hooksecurefunc(tooltip, "SetPoint", Apart) end
 	end
+end
 
+-- GameTooltip's fade: a new owner decides how it comes in, its Show starts the driver, its going is noted.
+local function HookFade()
 	hooksecurefunc(tip, "SetOwner", function(_, owner)
 		Uncut(tip)
 		Rim(tip, false)
@@ -1259,10 +1253,10 @@ local function Init()
 		if state.owner ~= nil and not state.fading then state.goneAt = GetTime() end
 		state.owner, state.redo, state.pending, state.fading = nil, nil, false, false
 	end)
+end
 
-	HookSellRow()
-
-	-- (the words: once the game has written them)
+-- (the words: once the game has written them)
+local function HookData()
 	local processor = _G.TooltipDataProcessor
 	if processor and processor.AddTooltipPostCall then
 		pcall(processor.AddTooltipPostCall, processor.AllTypes or "ALL", function(tooltip, data)
@@ -1277,7 +1271,10 @@ local function Init()
 			end
 		end
 	end
+end
 
+-- The fight, and Shift bringing back the how-to lines.
+local function Watch()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "MODIFIER_STATE_CHANGED" }) do
 		pcall(events.RegisterEvent, events, event)
@@ -1292,11 +1289,19 @@ local function Init()
 		end
 	end)
 	fighting = InCombatLockdown() and true or false -- (a reload in a fight: no REGEN_DISABLED comes)
+end
+
+local function Init()
+	HookStyled()
+	HookCuts()
+	HookCompare()
+	HookFade()
+	HookSellRow()
+	HookData()
+	Watch()
 	Refresh()
 end
 
 table.insert(ns.modules, { init = Init, refresh = Refresh })
 
 ns.TooltipState = state -- (tests)
-ns.TooltipHushed = Hushed -- (tests)
-ns.TooltipCuts = cuts -- (tests)

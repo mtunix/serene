@@ -58,9 +58,11 @@ The settings slider goes up to 900 seconds; the slash command (`/serene idle 30-
 
 ## TopBar.lua
 
-`SereneTopBar` is a glass band across the top of the screen, only as wide as its contents so it doesn't cover the portraits or the compass. Its items, each switched in `topItems`, are the queue, zone, coordinates, experience in percent (blue when rested), gold, free bag slots, durability with the repair cost, the loot rule, frame rate and latency, volume (changed with the mouse wheel) and the clock. Each has a tooltip and a click action. Gold's tooltip adds up your other characters, whose money TopBar keeps in `SereneDB.gold[realm][name]`. Addon memory is shown only in the performance tooltip, and never in combat. Right-click opens the item menu, except on the queue and the clock, which keep their own right-click and use Shift-right-click instead. Shift-drag moves the band and saves `topPos`.
+`SereneTopBar` is a glass band across the top of the screen, only as wide as its contents so it doesn't cover the portraits or the compass. Its items, each switched in `topItems`, are the queue, zone, coordinates, experience in percent (blue when rested), gold, free bag slots, durability with the repair cost, the loot rule, frame rate and latency, volume (changed with the mouse wheel) and the clock. Each has a tooltip and a click action. Gold's tooltip adds up your other characters, whose money TopBar keeps in `SereneDB.gold[realm][name]`. The zone's colour, the coordinates and the clock are the compass's (`ns.ZoneColor`, `ns.Coordinates`, `ns.Clock` in Minimap.lua, defined as it loads, so the band has them with `minimap` off too). Addon memory is shown only in the performance tooltip, and never in combat. Right-click opens the item menu, except on the queue and the clock, which keep their own right-click and use Shift-right-click instead. Shift-drag moves the band and saves `topPos`.
 
 Fade asks `ns.TopNeeded` whether to show it, which depends on `topShow`: `always`, `calm` (away in fights) or `hover` (the default: under the mouse, or while an item has something to warn about, such as full bags, gear at 20% or less, or being in a queue, or while a flight's band hangs under it ([flight.md](flight.md#a-flight))). The queue warning matters because the compass's queue eye fades away with the minimap. The `top` setting switches the band live.
+
+`ns.TopDebug` prints the band's place, opacity and whether the mouse is over it, asks you to put the mouse over the band, and prints the same 3 seconds later with Fade's view of the top group (`ns.FadeTopDebug`).
 
 ## MenuBar.lua
 
@@ -72,7 +74,7 @@ The band is placed under the top bar but not anchored to it. It holds secure but
 
 ## Minimap.lua
 
-Minimap turns the game's minimap into the compass: a thin gold ring with tick marks and a shadow, N/E/S/W letters that turn with "Rotate Minimap", an info band underneath with zone, coordinates and clock, round badges on the ring for the calendar (which also tells day and night), the addon panel and tracking, zooming with the mouse wheel, and an optional square edge. The queue and difficulty indicators stay where the game puts them.
+Minimap turns the game's minimap into the compass: a thin gold ring with tick marks and a shadow, N/E/S/W letters that turn with "Rotate Minimap", an info band underneath with zone, coordinates and clock, round badges on the ring for the calendar (which also tells day and night), the addon panel and tracking (the "satellites" in the code: `SATELLITES`, `PlaceSatellites`), zooming with the mouse wheel, and an optional square edge. The queue and difficulty indicators stay where the game puts them.
 
 The game's clutter around the minimap is reparented into a hidden frame (`Tuck`). The game shows some of it again by itself, so `Gather()` repeats every 2 seconds. `Clutter()` only finds the game's named buttons, so nameless pieces are listed by key in `Unwanted`: this client's day and night dial (`MinimapCluster.DielFrame`, see [forever-client.md](forever-client.md#things-only-this-client-has)), which sits where the calendar's badge does.
 
@@ -82,9 +84,9 @@ The mail stays the game's, but not where the game puts it: the game hangs `Minim
 
 The tracking badge is the game's own tracking button, scaled down and laid invisibly over Serene's badge, so its menu is the game's; that's arranged out of combat only. Its tooltip is rewritten from OnUpdate, because the game rewrites it while it's shown.
 
-The addon panel collects every addon's minimap button: LibDBIcon buttons, the AddonCompartment, and frames named like minimap buttons, but not Questie's or HereBeDragons' map pins. Its badge sits on the lower part of the ring on the side facing the middle of the screen (225° when the compass is on the right half, 135° on the left), and the panel grows upward beside the compass. It slides out from under the ring with its icons rising one after another, stays for 2 seconds after the mouse leaves, and the badge's icon becomes a gold diamond while it's open.
+The addon panel (`fly` in the code: `MakeFly`, `PlaceFly`, `AnimateFly`) collects every addon's minimap button: LibDBIcon buttons, the AddonCompartment, and frames named like minimap buttons, but not Questie's or HereBeDragons' map pins. Its badge sits on the lower part of the ring on the side facing the middle of the screen (225° when the compass is on the right half, 135° on the left), and the panel grows upward beside the compass. It slides out from under the ring with its icons rising one after another, stays for 2 seconds after the mouse leaves, and the badge's icon becomes a gold diamond while it's open.
 
-On a round compass the panel's edge toward the ring is a concave arc. `Media/HoleMask.tga` cuts the arc out of the panel's glass and `Media/DiscMask.tga` draws its hairline, both generated by `tools/media/panelmasks.py`; each row of icons sits as close to the arc as it fits. A square compass gets a straight edge.
+On a round compass the panel's edge toward the ring is a concave arc. `Media/HoleMask.tga` cuts the arc out of the panel's glass and `Media/DiscMask.tga` draws its hairline, both generated by `tools/media/panelmasks.py`; each row of icons sits as close to the arc as it fits. `PlaceFly` lays it out in steps: `Grid` (icons a row, rows), `Arc` (the arc's distance from the compass's middle), `ArcRows` (each row's start against the arc), `SizeGlass` (the glass, its edge and the masks) and `PlaceIcons`. A square compass gets a straight edge.
 
 The square edge sets the minimap's mask and overrides the global `GetMinimapShape`, which LibDBIcon and HereBeDragons read to place buttons. The round edge is the game's own and isn't touched at login; the round mask is only restored when switching back from square. `minimap` needs a reload, `edge` applies live through `ns.MinimapEdge`, and Fade reads `compass`. `ns.MinimapDebug` lists the addon buttons in the panel, the LibDBIcon registry and the queue-eye candidates.
 
@@ -111,16 +113,15 @@ end },
 
 The row builders are `Header(column, text)`, `Toggle(column, text, path, opts)`, `Choice(column, text, path, options, opts)` with options as `{ value, label }` pairs shown as pills, `Slider(column, text, path, low, high, step, show, opts)` where `show(value)` formats the number, `Actions(column, text, actions, opts)` for buttons that run a function, and `Note(column, text, opts)`, quiet text that wraps within the column's width, its row as tall as its lines. A path names a setting, `"fade"` or `"groups.bars"`, and the file's `Get` and `Set` read and write it.
 
-The options the rows take (`reload` only on toggles):
+The options the rows take:
 
 | Option | Effect |
 |---|---|
 | `depends` | settings the row needs: `"key"` on, `"!key"` off, or `"key=value"`; unmet, the row dims to 40% but stays clickable |
 | `after` | a function run after the value changes |
 | `note` | a short muted word beside the label, such as `"reload"` |
-| `reload` | changing it shows the gold "Reload to apply" button, which stays up until a reload even if you switch back (`needsReload`) |
 
-Toggles and choices apply at once through `Apply`, which calls `ns.Refresh()` and then every control's `Update()`; sliders call `ns.Refresh()` as they move. `tools/test/spec/settings.lua` checks that every control names a real setting of the right type, and that a choice only offers values its setting's comment in `ns.DEFAULTS` lists.
+Toggles and choices apply at once through `Apply`, which calls `ns.Refresh()` and then every control's `Update()`; sliders call `ns.Refresh()` as they move. Changing a setting that is read only at login, one in `ns.RELOAD` (Core.lua, beside `ns.DEFAULTS`), shows the gold "Reload to apply" button, which stays up until a reload even if you switch back (`needsReload`). `tools/test/spec/settings.lua` checks that every control names a real setting of the right type, that a choice only offers values its setting's comment in `ns.DEFAULTS` lists, and that a switch's note says "reload" exactly when `ns.RELOAD` has its setting, as its comment in `ns.DEFAULTS` does.
 
 ## Setup.lua
 
@@ -131,11 +132,11 @@ The setup is a window of glass in the middle of the screen (`SereneSetup`, Escap
 
 Either way `setupSeen` is set to the newest version in `NEWS` at login, so neither opens again by itself. `/serene setup` and `/serene news`, and the two buttons under Setup on the panel's General page, open them again; with nothing new since, the news page shows the latest version's.
 
-The pages' rows are the settings panel's own controls, built through `ns.SettingsRows(frame, width, build)` with the builders from `ns.SettingsKit`, so they look the same, apply at once and keep the panel's rows in step (`ns.SettingsApply`). `spec/settings.lua` holds Setup.lua's rows to the same rules as the panel's.
+The pages' rows are the settings panel's own controls, built through `ns.SettingsRows(frame, width, build)` with the builders from `ns.SettingsKit` (its `Label` makes the setup's own words too), so they look the same, apply at once and keep the panel's rows in step (`ns.SettingsApply`). `spec/settings.lua` holds Setup.lua's rows to the same rules as the panel's.
 
 The presets are three cards, one under the other: **Serene** (the defaults), **Always in view** (nothing fades or rests, the quest tracker shown) and **A light touch** (the game's own bars, unit frames, cast bar, buffs, bags, merchant, menu, swing timer and toasts; no top bar, readiness or hints). Picking one sets every key any preset names, to that preset's value or else the default, so picking one after another never leaves a mix; settings no preset names stay as they are. The card whose keys match the settings now is gold, so a fresh install opens with Serene chosen.
 
-The setup keeps the values of the settings read only at login (`RELOAD`, the same ones the panel marks "reload") as they were at login. If any differs on the last page, its button is "Reload" and reloads the interface; closed any other way, a line in the chat says a `/reload` is owed.
+The setup keeps the values of the settings read only at login (`ns.RELOAD`, the same ones the panel offers a reload for) as they were at login. If any differs on the last page, its button is "Reload" and reloads the interface; closed any other way, a line in the chat says a `/reload` is owed.
 
 A version that brings settings worth showing gets an entry at the end of `NEWS`: `{ version, header, build }`, where `build(column)` adds the rows. Its version is never newer than the TOC's `## Version`, which `spec/setup.lua` checks; a version with nothing to switch needs no entry.
 

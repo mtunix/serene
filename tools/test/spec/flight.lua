@@ -26,18 +26,19 @@ local function Tip(slot)
 	GameTooltip:AddLine(wow.taxiMap[slot].name)
 	button:_Fire("OnEnter")
 	local lines = {}
-	for index = 1, GameTooltip:NumLines() do lines[#lines + 1] = _G["GameTooltipTextLeft" .. index]:GetText() end
+	for index, line in ipairs(tipLines()) do lines[index] = line[1] end
 	return table.concat(lines, " / "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 end
 
 -- Flown: taken on the map, up a moment later, down after so many seconds.
+-- (the long middle a second a step: a flight's time is the clock's, not a count of frames)
 local function Fly(slot, seconds, between)
 	TakeTaxiNode(slot)
 	wow.advance(0.5)
 	wow.taxi = true
 	wow.advance(0.5)
 	if between then between() end
-	wow.advance(seconds - 0.5)
+	wow.advance(seconds - 0.5, 1)
 	wow.taxi = false
 	wow.advance(0.5)
 end

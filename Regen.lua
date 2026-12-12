@@ -17,7 +17,7 @@ local FADE_IN, FADE_OUT = 0.15, 0.6
 local TRAIL = 0.55      -- the line's opacity behind its glow
 local TIP = 14           -- the bright end of the line, fading back into it
 local BRIGHT = { 1, 0.93, 0.7 }
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local TICK_AHEAD, TICK_PASSED = 0.35, 0.9 -- (a second's notch, still to come and gone by)
 local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
 
@@ -170,6 +170,18 @@ local function Spent()
 	if line and ns.On("manaRegen") then line:Show() end
 end
 
+-- Your power bar, once it exists (none at login: looked for again on entering the world), and the line on it.
+local function Find()
+	if bar then return end
+	bar = ns.PlayerPowerBar and ns.PlayerPowerBar()
+	if type(bar) ~= "table" or not bar.CreateTexture then
+		bar = nil
+		return
+	end
+	Build()
+	line:SetScript("OnUpdate", function(_, elapsed) Paint(elapsed or 0) end)
+end
+
 -- Events ---------------------------------------------------------------------------------------------------------------
 
 -- (a cast: the unit, its cast id, its spell id; a power update: the unit, the power's token)
@@ -194,19 +206,8 @@ local function OnEvent(_, event, unit, a, b)
 		lastMana = mana -- (nil while the mana is secret: casts then go by their cost)
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		lastMana = Mana()
-		if not bar then ns.RegenFind() end -- (no power bar at login: looked for again)
+		if not bar then Find() end -- (no power bar at login: looked for again)
 	end
-end
-
-function ns.RegenFind()
-	if bar then return end
-	bar = ns.PlayerPowerBar and ns.PlayerPowerBar()
-	if type(bar) ~= "table" or not bar.CreateTexture then
-		bar = nil
-		return
-	end
-	Build()
-	line:SetScript("OnUpdate", function(_, elapsed) Paint(elapsed or 0) end)
 end
 
 local function Apply()
@@ -231,7 +232,7 @@ local function Init()
 	end
 	events:SetScript("OnEvent", OnEvent)
 	lastMana = Mana()
-	ns.RegenFind()
+	Find()
 	Apply()
 end
 

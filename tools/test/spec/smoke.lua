@@ -1,9 +1,11 @@
--- The whole addon loaded and run against the stub: login, every module's refresh, every switch and setting, a fight,
--- the debug commands and a storm of the game's events. Nothing may error.
+-- The whole addon loaded and run against the stub: login, every module's refresh, every switch and setting, the
+-- debug commands and a storm of the game's events (in a fight: secrets.lua). Nothing may error.
 --
 -- Catches: a local used above its definition (nil at call time), a typo in an ns.* export, a module that breaks on a
 -- setting nobody tried, a script that errors on an event's arguments. It can't see whether anything *looks* right.
 
+local world = dofile(wow.root .. "/tools/test/spec/lib/world.lua")
+local World, Storm = world.World, world.Storm
 local ns = wow.load()
 
 -- Every boolean setting and every word setting, read from Core.lua's DEFAULTS (a word setting's choices are the
@@ -26,67 +28,6 @@ local function Refreshes()
 	for index, module in ipairs(ns.modules) do
 		if module.refresh then wow.call("module " .. index .. " refresh", module.refresh) end
 	end
-end
-
--- Plausible arguments for the events Serene listens to.
-local ARGS = {
-	UNIT_AURA = { "player", { isFullUpdate = true } }, UNIT_HEALTH = { "player" }, UNIT_POWER_UPDATE = { "player", "MANA" },
-	UNIT_POWER_FREQUENT = { "player", "MANA" }, UNIT_DISPLAYPOWER = { "player" }, UNIT_PET = { "player" },
-	UNIT_INVENTORY_CHANGED = { "player" }, UNIT_SPELLCAST_SUCCEEDED = { "player", "Cast-1", 133 },
-	UNIT_ATTACK_SPEED = { "player" }, UNIT_RANGEDDAMAGE = { "player" }, UNIT_FACTION = { "target" },
-	UNIT_CLASSIFICATION_CHANGED = { "target" }, UNIT_PORTRAIT_UPDATE = { "player" }, UNIT_COMBAT = { "player", "WOUND", "", 10, 1 },
-	UNIT_ENTERED_VEHICLE = { "player" }, UNIT_EXITED_VEHICLE = { "player" },
-	BAG_UPDATE = { 0 }, BAG_CONTAINER_UPDATE = {}, ITEM_LOCK_CHANGED = { 0, 1 }, PLAYER_SWING = { 2.6, 0 },
-	CVAR_UPDATE = { "showSwingTimer", "1" }, MODIFIER_STATE_CHANGED = { "LSHIFT", 1 }, ACTIONBAR_SLOT_CHANGED = { 1 },
-	NAME_PLATE_UNIT_ADDED = { "nameplate1" }, PLAYER_EQUIPMENT_CHANGED = { 16, false }, GET_ITEM_INFO_RECEIVED = { 2589, true },
-	LEARNED_SPELL_IN_SKILL_LINE = { 133 }, LEARNED_SPELL_IN_TAB = { 133, 1 }, PLAYER_ENTERING_WORLD = { false, false },
-	PLAYER_INTERACTION_MANAGER_FRAME_HIDE = { 5 }, SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = { 133 },
-	SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = { 133 }, PLAYER_LEVEL_UP = { 61 },
-}
-local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_AURA", "UNIT_HEALTH", "UNIT_POWER_UPDATE",
-	"UNIT_POWER_FREQUENT", "UNIT_DISPLAYPOWER", "UNIT_PET", "UNIT_INVENTORY_CHANGED", "UNIT_SPELLCAST_SUCCEEDED",
-	"UNIT_ATTACK_SPEED", "UNIT_RANGEDDAMAGE", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE",
-	"UNIT_COMBAT", "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE", "BAG_UPDATE_COOLDOWN",
-	"BAG_NEW_ITEMS_UPDATED", "ITEM_LOCK_CHANGED", "PLAYER_MONEY", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION",
-	"PLAYER_LEVEL_UP", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_SWING",
-	"PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "CVAR_UPDATE",
-	"MODIFIER_STATE_CHANGED", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN",
-	"ACTIONBAR_UPDATE_STATE", "ACTIONBAR_UPDATE_USABLE", "ACTION_USABLE_CHANGED", "ACTION_RANGE_CHECK_UPDATE",
-	"SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USES", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB",
-	"SKILL_LINES_CHANGED", "UPDATE_BINDINGS", "UPDATE_MACROS", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM",
-	"UPDATE_SHAPESHIFT_FORMS", "PET_BAR_UPDATE", "UPDATE_MULTI_CAST_ACTIONBAR", "PLAYER_EQUIPMENT_CHANGED",
-	"UPDATE_INVENTORY_DURABILITY", "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_STARTED_MOVING",
-	"PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_GAINED",
-	"CURSOR_CHANGED", "GET_ITEM_INFO_RECEIVED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED",
-	"GROUP_ROSTER_UPDATE", "PARTY_LOOT_METHOD_CHANGED", "PLAYER_GUILD_UPDATE", "UPDATE_BATTLEFIELD_STATUS",
-	"LFG_UPDATE", "LFG_QUEUE_STATUS_UPDATE", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW",
-	"SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "PLAYER_ENTERING_WORLD", "MERCHANT_SHOW", "MERCHANT_UPDATE",
-	"MERCHANT_FILTER_ITEM_UPDATE", "MERCHANT_CLOSED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_CLOSED",
-	"PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "WHO_LIST_UPDATE" }
-
-local function Storm()
-	for _, event in ipairs(EVENTS) do
-		wow.fire(event, unpack(ARGS[event] or {}))
-		wow.advance(0.2)
-	end
-end
-
--- A player with something in their bags, a target, a few spells and actions on the bars.
-local function World()
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-	wow.items[4865] = { name = "Ruined Pelt", quality = 0, stack = 10, sell = 5, classID = 15 }
-	wow.items[2512] = { name = "Rough Arrow", quality = 1, stack = 200, sell = 1, classID = 6 }
-	wow.items[25] = { name = "Worn Shortsword", quality = 1, sell = 7, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-	wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 7 }, [2] = { id = 4865, count = 2 }, [3] = { id = 25 },
-		[4] = { id = 159, count = 5 } }
-	wow.bags[1] = { size = 10, [1] = { id = 2512, count = 200 } }
-	wow.spells[133] = { name = "Fireball", known = true }
-	wow.spells[6673] = { name = "Battle Shout", known = true }
-	wow.actions = { [1] = { kind = "spell", id = 133 }, [2] = { kind = "spell", id = 6673 }, [3] = { kind = "item", id = 159 } }
-	wow.units.target = { name = "Defias Thug", level = 12, class = "Warrior", classFile = "WARRIOR", enemy = true,
-		guid = "Creature-0-1", classification = "normal" }
-	wow.player.buffs = { { name = "Battle Shout", spellId = 6673, duration = 120, expirationTime = wow.now + 100, mine = true } }
 end
 
 test("a new player logs in (no saved settings)", function()
@@ -112,10 +53,10 @@ test("every switch turned off and on again with /serene", function()
 	World()
 	wow.login(nil)
 	wow.advance(1)
-	for _, word in ipairs({ "chat", "tags", "group", "card", "loot", "gains", "quiet", "calm", "minimap", "fade", "bars",
-		"keys", "macros", "empty", "ready", "menu", "swing", "shots", "units", "portraits", "elite", "castbar", "auras",
-		"auraunits", "regen", "xpgain", "toasts", "hints", "tooltip", "tipcalm", "tipmore", "tipcard", "tipvendor",
-		"tracker", "top", "bags", "bagcounts", "merchant", "junk", "repair", "idle" }) do
+	local core = assert(io.open(wow.root .. "/Core.lua")):read("*a")
+	local count = 0
+	for word in core:match("local ORDER = (%b{})"):gmatch('"([%w_]+)"') do
+		count = count + 1
 		wow.slash("/serene " .. word .. " off")
 		Refreshes()
 		wow.advance(0.5)
@@ -123,6 +64,7 @@ test("every switch turned off and on again with /serene", function()
 		Refreshes()
 		wow.advance(0.5)
 	end
+	ok(count > 40, "the words were read from Core.lua (" .. count .. ")")
 	clean()
 end)
 
@@ -135,18 +77,6 @@ test("every boolean setting the other way round from login", function()
 	wow.login(saved)
 	wow.advance(2)
 	Refreshes()
-	Storm()
-	clean()
-end)
-
-test("every boolean setting off from login", function()
-	World()
-	local saved = {}
-	for key, value in pairs(ns.DEFAULTS) do
-		if type(value) == "boolean" then saved[key] = false end
-	end
-	wow.login(saved)
-	wow.advance(2)
 	Storm()
 	clean()
 end)
@@ -225,18 +155,6 @@ test("the game blocking Serene: said and kept, the last 20; another addon's bloc
 	wow.fire("ADDON_ACTION_BLOCKED", "Questie", "CastSpell()")
 	eq(#SereneDB.probeBlocked, 20, "the last 20")
 	ok(SereneDB.probeBlocked[20]:find("forbidden UNKNOWN%(%)"), "the action named")
-	clean()
-end)
-
-test("a fight: in, events, out", function()
-	World()
-	wow.login(nil)
-	wow.advance(2)
-	wow.fight(true)
-	wow.advance(1)
-	Storm()
-	wow.fight(false)
-	wow.advance(3)
 	clean()
 end)
 

@@ -22,7 +22,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- icon, square or round, and leave out the parts drawn as a square frame round the button.
 -- Glows: a proc or a hint breathes gently; a class buff running out (Hints.lua) a fainter, still glow.
 
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local MUTED = ns.MUTED_RGB
 local RANGE = { 0.95, 0.42, 0.38 } -- out of range: a soft red, not the game's alarm
@@ -45,9 +45,14 @@ local INSET = 3 / 45 -- the game's frame covers this much of the icon's edge (it
 local GLOW_SCALE = 1.6  -- Glass's soft glow (the hints' own, square-ish) over the button's size
 local HALO_SCALE = 1.45 -- (Round's fallback halo before the game has GlowRound: a soft disc behind, over the icon)
 local RING_AT = 36 / 128 -- GlowRound's bright line, out from its middle, over its whole size (roundglow.py)
-local FAINT = 0.4    -- a glow for something running out (a class buff, Hints.lua): still, this strong
+local FAINT = ns.HINT_FAINT -- a glow for something running out (a class buff, Hints.lua): still, this strong
 local FLAT = "Interface\\Buttons\\WHITE8X8" -- (a square mask: Glass clips the game's cast animations to its icon)
 ns.BAR_RIM = 2       -- the round icon's ring and the glass's line, in pixels out from the icon (BarCooldowns.lua too)
+local PILL_HEIGHT = 20 -- a quiet button over the bars (ns.BarPill: Ranks.lua, BarSets.lua)
+local PILL_GAP = 8     -- (above the button it stands on)
+local PILL_PAD = 20    -- (its width beyond its words)
+local PILL_WIDTH = 200 -- (its words' width when it can't be read)
+local PILL_INK = 0.85  -- (its glass)
 
 -- (the buttons and their bars' keys: Actions.lua)
 local Actions = ns.Actions
@@ -199,31 +204,31 @@ local function KeyText(button)
 	Empty(button)
 	if hooked[key] then return end
 	hooked[key] = true
-	local busy = false
+	local holding = false -- (Serene's own calls on this key, not heard by its hooks)
 	hooksecurefunc(key, "SetText", function(self, text)
-		if busy then return end
+		if holding then return end
 		local short = Short(text)
 		if short ~= text then
-			busy = true
+			holding = true
 			pcall(self.SetText, self, short)
-			busy = false
+			holding = false
 		end
 	end)
 	-- (the game turns the key red when out of range, and back: Serene's own red, Serene's own grey)
 	hooksecurefunc(key, "SetVertexColor", function(self, r, g, b)
-		if busy then return end
+		if holding then return end
 		r, g, b = Clean(r), Clean(g), Clean(b)
 		if type(r) ~= "number" or type(g) ~= "number" then return end
 		local far = r > 0.8 and g < 0.3 -- (the game's red for out of range, not its grey or white)
 		if not rangeHooked then SetFar(button, far) end
 		local color = far and RANGE or (ns.KeyLook and ns.KeyLook(button) == "bright" and SOFT) or MUTED
-		busy = true
+		holding = true
 		pcall(self.SetVertexColor, self, color[1], color[2], color[3])
-		busy = false
+		holding = false
 	end)
-	busy = true
+	holding = true
 	pcall(key.SetVertexColor, key, MUTED[1], MUTED[2], MUTED[3])
-	busy = false
+	holding = false
 	-- (the text already there, set again so the hook above shortens it)
 	pcall(key.SetText, key, (Safe(key.GetText, key)))
 end
@@ -770,6 +775,51 @@ end
 
 function ns.BarsEach(fn)
 	for button in pairs(dressed) do pcall(fn, button, barOf[button]) end
+end
+
+-- A step curve the game samples on a duration object, so a value follows the time left without Serene reading it
+-- (BarCooldowns.lua: the last seconds' numbers; Totems.lua: a totem's last seconds). points: { time left, value }
+-- pairs in order. Nil when this client can't make one.
+function ns.StepCurve(points)
+	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then return nil end
+	local ok, made = pcall(C_CurveUtil.CreateCurve)
+	if not ok or not made then return nil end
+	if Enum.LuaCurveType and Enum.LuaCurveType.Step then pcall(made.SetType, made, Enum.LuaCurveType.Step) end
+	for _, point in ipairs(points) do pcall(made.AddPoint, made, point[1], point[2]) end
+	return made
+end
+
+-- A quiet button over the bars (Ranks.lua, BarSets.lua): gold words on glass in a hairline, PILL_GAP above one side
+-- ("LEFT" or "RIGHT") of a button, white under the mouse, its tooltip built by tip(tooltip). pill:Say(words) shows
+-- it as wide as its words. On UIParent, not the bar: seen while the bars are faded.
+function ns.BarPill(name, button, side, tip)
+	local pill = CreateFrame("Button", name, UIParent)
+	pill:SetFrameStrata("MEDIUM")
+	pill:SetHeight(PILL_HEIGHT)
+	pill:SetPoint("BOTTOM" .. side, button, "TOP" .. side, 0, PILL_GAP)
+	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
+	pill.bg:SetAllPoints()
+	pill.bg:SetColorTexture(INK[1], INK[2], INK[3], PILL_INK)
+	pill.lines = ns.Hairline(pill)
+	pill.text = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	pill.text:SetPoint("CENTER")
+	pill.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	pill:SetScript("OnEnter", function(self)
+		ns.ShowTip(self, tip, "ANCHOR_TOP")
+		self.text:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+	end)
+	pill:SetScript("OnLeave", function(self)
+		ns.HideTip()
+		self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	end)
+	function pill:Say(words)
+		self.text:SetText(words)
+		self:SetWidth((Clean(Safe(self.text.GetStringWidth, self.text)) or PILL_WIDTH) + PILL_PAD)
+		self.lines:Fit()
+		self:Show()
+	end
+	pill:Hide()
+	return pill
 end
 
 -- Slots filled or emptied, a page turned, something picked up or put down: the empty slots looked at again

@@ -8,32 +8,32 @@ local _, ns = ...
 local NAMES = { "ObjectiveTrackerFrame", "Questie_BaseFrame" }
 
 local hooked = {} -- frame -> true
-local busy = false    -- (Serene's own Hide and SetAlpha, not heard by its hooks)
+local holding = false -- (Serene's own Hide and SetAlpha, not heard by its hooks)
 local pending = false -- (hidden or shown once the fight ends)
 
 local function On() return ns.On("tracker") end
 
 local function Conceal(frame)
-	if busy or not On() then return end
-	busy = true
+	if holding or not On() then return end
+	holding = true
 	if InCombatLockdown() then
 		pcall(frame.SetAlpha, frame, 0)
 		pending = true
 	else
 		pcall(frame.Hide, frame)
 	end
-	busy = false
+	holding = false
 end
 
 local function Reveal(frame)
-	busy = true
+	holding = true
 	pcall(frame.SetAlpha, frame, 1)
 	if InCombatLockdown() then
 		pending = true
 	else
 		pcall(frame.Show, frame)
 	end
-	busy = false
+	holding = false
 end
 
 local function Hook()
@@ -44,10 +44,10 @@ local function Hook()
 			frame:HookScript("OnShow", Conceal)
 			-- (the game fading it back in, in a fight too: held at 0 while it's put away)
 			hooksecurefunc(frame, "SetAlpha", function(self, alpha)
-				if busy or not On() or alpha == 0 then return end
-				busy = true
+				if holding or not On() or alpha == 0 then return end
+				holding = true
 				pcall(self.SetAlpha, self, 0)
-				busy = false
+				holding = false
 			end)
 		end
 	end

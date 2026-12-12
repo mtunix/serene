@@ -19,7 +19,9 @@ local Safe, Clean = ns.Safe, ns.Clean
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local GOLD = { 1, 0.8, 0.3 }
 local GLOW_SCALE = 1.6   -- the glow's texture over the button's size (its ring sits on the button's edge)
-local FAINT = 0.4        -- the glow for something running out: still, this strong
+-- The glow for something running out: still, this strong (ActionBars.lua and Totems.lua draw theirs the same).
+ns.HINT_FAINT = 0.4
+local FAINT = ns.HINT_FAINT
 local CHECK_EVERY = 0.5  -- seconds between looks once something changed (every 5 regardless)
 
 local Actions = ns.Actions
@@ -733,6 +735,5 @@ function ns.HintDebug()
 	for _, note in ipairs(notes) do say("  " .. note) end
 end
 
-ns.HintLook = function() Apply(Look()) return litList end -- (tests)
 ns.MakesWellFed = function(item) return MakesWellFed(item) end -- (BarSupplies.lua: food kept for its buff left out)
 table.insert(ns.modules, { init = Init, refresh = function() dirty = true end })

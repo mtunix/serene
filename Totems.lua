@@ -23,9 +23,10 @@ local FLAT = "Interface\\Buttons\\WHITE8X8"
 local DISC = MEDIA .. "AuraDisc"
 local RING = MEDIA .. "Ring"
 local INK = ns.INK
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOON = 10        -- a totem's last seconds: its button glows faintly
-local FAINT = 0.4      -- that glow's strength (as a class buff running out, ActionBars.lua)
+local GONE = 0.05      -- (less time left than this: no totem standing, no glow)
+local FAINT = ns.HINT_FAINT -- that glow's strength (as a class buff running out, Hints.lua)
 local VEIL = 0.55      -- the dark over a button with no totem standing for it
 local SOCKET = 0.55    -- an empty element's socket
 local LINE_PX = 2      -- the totem's line, in pixels
@@ -84,17 +85,10 @@ end
 
 -- The curve for the last seconds: nothing with no time left (no totem), faint below SOON, nothing above.
 local function Curve()
-	if curve ~= nil then return curve or nil end -- (false: tried, and this client can't make one)
-	curve = false
-	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then return nil end
-	local ok, made = pcall(C_CurveUtil.CreateCurve)
-	if not ok or not made then return nil end
-	if Enum.LuaCurveType and Enum.LuaCurveType.Step then pcall(made.SetType, made, Enum.LuaCurveType.Step) end
-	pcall(made.AddPoint, made, 0, 0)
-	pcall(made.AddPoint, made, 0.05, FAINT)
-	pcall(made.AddPoint, made, SOON, 0)
-	curve = made
-	return curve
+	if curve == nil then
+		curve = ns.StepCurve and ns.StepCurve({ { 0, 0 }, { GONE, FAINT }, { SOON, 0 } }) or false
+	end
+	return curve or nil -- (false: tried, and this client can't make one)
 end
 
 -- A totem button's parts ---------------------------------------------------------------------------------------------

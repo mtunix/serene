@@ -65,9 +65,7 @@ test("the target's cast bar: a slim line under the card, its art away, coloured 
 	no(cast.Border:IsVisible(), "the game's art away")
 	cast.barType = "channel"
 	cast:SetStatusBarColor(0, 1, 0)
-	local calls = wow.calls(cast, "SetStatusBarColor")
-	local last = calls[#calls]
-	eq({ last[2], last[3], last[4] }, CHANNELING, "a channel")
+	eq({ cast:GetStatusBarColor() }, { CHANNELING[1], CHANNELING[2], CHANNELING[3], 1 }, "a channel")
 	clean()
 end)
 
@@ -97,7 +95,7 @@ end)
 test("with the unit frames off, the target's cast bar is the game's", function()
 	Login({ units = false })
 	ok(cast.Border:IsVisible(), "its art")
-	eq(#wow.calls(cast, "SetStatusBarColor"), 0, "its colour")
+	eq({ cast:GetStatusBarColor() }, { 1, 1, 1, 1 }, "its colour")
 	clean()
 end)
 
@@ -147,12 +145,8 @@ end)
 
 -- The card ---------------------------------------------------------------------------------------------------------------
 
--- The colour Serene last gave a bar.
-local function Colour(bar)
-	local calls = wow.calls(bar, "SetStatusBarColor")
-	local last = calls[#calls]
-	return last and { last[2], last[3], last[4] }
-end
+-- A bar's colour.
+local function Colour(bar) local r, g, b = bar:GetStatusBarColor() return { r, g, b } end
 
 -- (the target's portrait, where the game draws it: beyond the bars' right end)
 local function Portrait()
@@ -222,8 +216,7 @@ test("the portrait on the right: round, an even size, and the bars fill toward i
 	local portrait = Portrait()
 	Login()
 	local health = TargetFrame.healthbar
-	local calls = wow.calls(health, "SetReverseFill")
-	eq(calls[#calls] and calls[#calls][2], true, "reversed")
+	eq(health:GetReverseFill(), true, "reversed")
 	local w, h = portrait:GetSize()
 	eq(w, h, "square")
 	eq(w % 2, 0, "even")
@@ -231,8 +224,7 @@ test("the portrait on the right: round, an even size, and the bars fill toward i
 	ns.db.unitPortraits = false
 	ns.Refresh()
 	wow.advance(0.3)
-	calls = wow.calls(health, "SetReverseFill")
-	eq(calls[#calls][2], false, "portraits off: filling the game's way")
+	eq(health:GetReverseFill(), false, "portraits off: filling the game's way")
 	clean()
 end)
 

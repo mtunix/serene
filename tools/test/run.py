@@ -1,6 +1,6 @@
 """Serene's tests: the addon's Lua run outside the game, under Lua 5.1 (the game's), against a stub of the client.
 
-    pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+    pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once
     python3 tools/test/run.py                  # every spec in tools/test/spec
     python3 tools/test/run.py loot bags        # specs whose file name has one of these words
     python3 tools/test/run.py -k "roll"        # only tests whose name has this
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.expanduser("~/.cache/serene-tools/py"))
 try:
     from lupa import lua51
 except ImportError:
-    sys.exit("lupa is missing: pip install --target ~/.cache/serene-tools/py lupa luaparser")
+    sys.exit("lupa is missing: pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0")
 
 
 def lua_string(text):
@@ -44,6 +44,8 @@ def main(argv):
     only = None
     if "-k" in argv:
         at = argv.index("-k")
+        if at + 1 >= len(argv):
+            sys.exit("usage: run.py [-v] [words...] [-k name]: -k wants the words a test's name has")
         only = argv[at + 1].lower()
         del argv[at:at + 2]
     folder = os.path.join(HERE, "spec")
@@ -55,18 +57,18 @@ def main(argv):
     started = time.time()
     for spec in specs:
         name = os.path.relpath(spec, ROOT)
-        # (loaded once to count its tests; each test then gets a Lua of its own, the spec's top level run again)
+        # (loaded once for its tests' names; each test then gets a Lua of its own, the spec's top level run again)
         try:
-            count = len(fresh(spec).globals().__tests)
+            tests = fresh(spec).globals().__tests
+            names = [tests[index].name for index in range(1, len(tests) + 1)]
         except Exception as problem:
             failed.append((name, "(loading the spec)", str(problem)))
             print(f"{name}: LOAD ERROR\n  {problem}")
             continue
-        for index in range(1, count + 1):
-            lua = fresh(spec)
-            test_name = lua.globals().__tests[index].name
+        for index, test_name in enumerate(names, 1):
             if only and only not in test_name.lower():
                 continue
+            lua = fresh(spec)
             good, message = lua.globals().__run(index)
             for key, n in (lua.globals().wow.missing or {}).items():
                 missing[key] = missing.get(key, 0) + n

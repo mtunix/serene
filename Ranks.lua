@@ -12,8 +12,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   (Settings > Action bars > Ranks and reagents)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
-local INK = ns.INK
+local GOLD = ns.GOLD_RGB
+local SOFT = ns.SOFT_RGB
 local MARK_SIZE = 6
 
 local CAB = _G.C_ActionBar
@@ -94,31 +94,12 @@ local function Pill()
 	if pill then return pill end
 	local first = _G.ActionButton1
 	if type(first) ~= "table" then return nil end
-	pill = CreateFrame("Button", "SereneRankButton", UIParent)
-	pill:SetFrameStrata("MEDIUM")
-	pill:SetHeight(20)
-	pill:SetPoint("BOTTOMLEFT", first, "TOPLEFT", 0, 8)
-	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
-	pill.bg:SetAllPoints()
-	pill.bg:SetColorTexture(INK[1], INK[2], INK[3], 0.85)
-	pill.lines = ns.Hairline(pill)
-	pill.text = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	pill.text:SetPoint("CENTER")
+	pill = ns.BarPill("SereneRankButton", first, "LEFT", function(tip)
+		tip:AddLine("New ranks learnt", GOLD[1], GOLD[2], GOLD[3])
+		for _, name in ipairs(Names()) do tip:AddLine(name, SOFT[1], SOFT[2], SOFT[3]) end
+		ns.TipHint(tip, "Click: onto your bars")
+	end)
 	pill:SetScript("OnClick", function() Upgrade() end)
-	pill:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine("New ranks learnt", GOLD[1], GOLD[2], GOLD[3])
-		for _, name in ipairs(Names()) do GameTooltip:AddLine(name, 0.91, 0.894, 0.855) end
-		GameTooltip:AddLine("Click: onto your bars", 0.56, 0.56, 0.56)
-		GameTooltip:Show()
-		self.text:SetTextColor(1, 1, 1)
-	end)
-	pill:SetScript("OnLeave", function(self)
-		GameTooltip:Hide()
-		self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-	end)
-	pill.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-	pill:Hide()
 	return pill
 end
 
@@ -137,11 +118,8 @@ local function Show()
 	local count = #Names()
 	-- (nothing can be put on the bars in a fight: the button waits for its end)
 	if manual and count > 0 and not InCombatLockdown() then
-		button.text:SetText(count == 1 and "A new rank: put it on your bars"
+		button:Say(count == 1 and "A new rank: put it on your bars"
 			or ("New ranks for %d spells: put them on your bars"):format(count))
-		button:SetWidth((Clean(Safe(button.text.GetStringWidth, button.text)) or 200) + 20)
-		button.lines:Fit()
-		button:Show()
 	else
 		button:Hide()
 	end

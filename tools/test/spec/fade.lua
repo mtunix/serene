@@ -18,12 +18,6 @@ local function Run(seconds)
 	end
 end
 
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.03 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
-
 local function Login(saved)
 	wow.login(saved or {})
 	ns.FadeStep(0)
@@ -51,7 +45,7 @@ test("ns.Approach: one step of a fade, never past its target", function()
 		{ 0.5, 1, nil, 0.25, 0.9, 0.5 }, -- (no elapsed time: no step)
 	}
 	for _, c in ipairs(cases) do
-		near(ns.Approach(c[1], c[2], c[3], c[4], c[5]), c[6], table.concat({ c[1], c[2], tostring(c[3]) }, " "))
+		near(ns.Approach(c[1], c[2], c[3], c[4], c[5]), c[6], 0.03, table.concat({ c[1], c[2], tostring(c[3]) }, " "))
 	end
 end)
 
@@ -62,7 +56,7 @@ test("the bars stay 1.5 s after login, then fade out over 0.9 s", function()
 	Run(1.4)
 	eq(MainMenuBar:GetAlpha(), 1, "lingering")
 	Run(0.55)
-	near(MainMenuBar:GetAlpha(), 0.5, "halfway out")
+	near(MainMenuBar:GetAlpha(), 0.5, 0.03, "halfway out")
 	Run(0.5)
 	eq(MainMenuBar:GetAlpha(), 0)
 	eq(MultiBarBottomLeft:GetAlpha(), 0, "the whole group")
@@ -72,8 +66,8 @@ end)
 
 test("the rest setting: a faded part stays this visible", function()
 	Calm({ rest = 40 })
-	near(MainMenuBar:GetAlpha(), 0.4)
-	near(PlayerFrame:GetAlpha(), 0.4)
+	near(MainMenuBar:GetAlpha(), 0.4, 0.03)
+	near(PlayerFrame:GetAlpha(), 0.4, 0.03)
 end)
 
 test("frames inside another faded frame are left to it (never faded twice)", function()
@@ -90,7 +84,7 @@ test("a fight brings back bars, portrait, buffs, debuffs at once, and they stay 
 	wow.fight(true)
 	ns.FadeStep(0)
 	Run(0.15)
-	near(MainMenuBar:GetAlpha(), 0.6, "coming in over 0.25 s")
+	near(MainMenuBar:GetAlpha(), 0.6, 0.03, "coming in over 0.25 s")
 	Run(0.15)
 	for _, f in ipairs({ MainMenuBar, PlayerFrame, BuffFrame, DebuffFrame }) do eq(f:GetAlpha(), 1, f:GetName()) end
 	eq(MultiBarRight:GetAlpha(), 0, "Action Bar 4 only under the mouse")

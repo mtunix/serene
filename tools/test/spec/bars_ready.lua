@@ -1,7 +1,6 @@
 -- Ready.lua: an action button as present as it is ready. Not ready (cooldown, short of mana, unusable, an attack with
 -- no enemy, out of range): faint (barReadyDim, 30% by default). Unknown is never a fact: what can't be read never dims.
 
-dofile(wow.root .. "/tools/test/spec/lib/actions_world.lua")
 local ns = wow.load({ "Core.lua", "Actions.lua", "Ready.lua" })
 
 wow.spells[133] = { name = "Fireball", known = true }
@@ -20,12 +19,6 @@ IsActionInRange = function(slot) return (state[slot] or {}).range end
 GetActionCooldown = function(slot) local s = state[slot] or {} return s.cooldown and wow.now or 0, s.cooldown or 0, 1 end
 IsHarmfulAction = function(slot) return (state[slot] or {}).harmful or false end
 IsCurrentAction = function(slot) return (state[slot] or {}).current or false end
-
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.02 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
 
 local function Settle()
 	wow.fire("ACTIONBAR_UPDATE_USABLE")
@@ -52,7 +45,7 @@ test("each reason dims, each with its own switch", function()
 		state = {}
 		c[1]()
 		Settle()
-		near(ActionButton1:GetAlpha(), 0.3, c[3])
+		near(ActionButton1:GetAlpha(), 0.3, 0.02, c[3])
 		eq(ActionButton2:GetAlpha(), 1, c[3] .. ": the others stay")
 		ns.db[c[2]] = false
 		Settle()
@@ -80,7 +73,7 @@ test("an attack: faint with nobody, a friend or a corpse targeted; full with an 
 	for _, c in ipairs(cases) do
 		wow.units.target = c[1]
 		Settle()
-		near(ActionButton2:GetAlpha(), c[2], c[3])
+		near(ActionButton2:GetAlpha(), c[2], 0.02, c[3])
 	end
 end)
 
@@ -110,7 +103,7 @@ test("barReadyDim: how faint, kept between 0 and 100", function()
 		S(1).cooldown = 30
 		ns.db.barReadyDim = c[1]
 		Settle()
-		near(ActionButton1:GetAlpha(), c[2], "dim " .. tostring(c[1]))
+		near(ActionButton1:GetAlpha(), c[2], 0.02, "dim " .. tostring(c[1]))
 	end
 end)
 
@@ -123,7 +116,7 @@ test("fading takes 0.35 s out and 0.12 s back in", function()
 	local mid = ActionButton1:GetAlpha()
 	ok(mid < 1 and mid > 0.3, "on its way out (" .. mid .. ")")
 	wow.advance(0.5, 0.05)
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	S(1).cooldown = nil
 	wow.fire("ACTIONBAR_UPDATE_COOLDOWN")
 	wow.advance(0.2, 0.05)
@@ -134,7 +127,7 @@ test("a cooldown's end with no event is caught by the safety look (within 0.5 s)
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	S(1).cooldown = nil
 	wow.advance(0.8)
 	eq(ActionButton1:GetAlpha(), 1)
@@ -145,13 +138,13 @@ test("always at full: in use, a proc, lit by a hint, something on the cursor, Ed
 		{ function() S(1).current = true end, "in use" },
 		{ function() ActionButton1.overlay = CreateFrame("Frame", nil, ActionButton1) end, "a proc" },
 		{ function() ns.HintButtons = function() return { ActionButton1 } end end, "a hint" },
-		{ function() wow.held = { kind = "spell", id = 78 } end, "the cursor" },
+		{ function() wow.cursor = { "spell", 78 } end, "the cursor" },
 		{ function() EditModeManagerFrame.IsEditModeActive = function() return true end end, "Edit Mode" },
 		{ function() ns.IsPeeking = function() return true end end, "peeking" },
 	}
 	for _, c in ipairs(cases) do
 		wow.login({})
-		state, wow.held, ActionButton1.overlay = {}, nil, nil
+		state, wow.cursor, ActionButton1.overlay = {}, nil, nil
 		ns.HintButtons, ns.IsPeeking, EditModeManagerFrame.IsEditModeActive = nil, nil, nil
 		S(1).cooldown = 30
 		c[1]()
@@ -164,17 +157,17 @@ test("the bar under the mouse: all at full (barReadyHover)", function()
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	wow.hover(MainMenuBar)
 	wow.advance(0.5)
 	eq(ActionButton1:GetAlpha(), 1)
 	wow.hover(nil)
 	wow.advance(0.8)
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	ns.db.barReadyHover = false
 	wow.hover(MainMenuBar)
 	wow.advance(0.8)
-	near(ActionButton1:GetAlpha(), 0.3, "switched off")
+	near(ActionButton1:GetAlpha(), 0.3, 0.02, "switched off")
 end)
 
 test("only in a fight (barReadyWhen = fight)", function()
@@ -184,14 +177,14 @@ test("only in a fight (barReadyWhen = fight)", function()
 	eq(ActionButton1:GetAlpha(), 1)
 	wow.fight(true)
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 end)
 
 test("switched off: every button given back at full", function()
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	ns.db.barReady = false
 	wow.advance(0.2)
 	eq(ActionButton1:GetAlpha(), 1)
@@ -208,7 +201,7 @@ test("a button faded on purpose (BarUse: unused) is faint for that reason", func
 	wow.login({})
 	ns.BarUseFaded = function(slot) return slot == 2 end
 	Settle()
-	near(ActionButton2:GetAlpha(), 0.3)
+	near(ActionButton2:GetAlpha(), 0.3, 0.02)
 	ns.ReadyDebug()
 	ok(wow.printed[#wow.printed]:find("unused 1", 1, true), wow.printed[#wow.printed])
 end)

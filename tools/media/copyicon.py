@@ -1,4 +1,5 @@
-import struct, sys
+import sys
+import tga
 # The copy icon (Media/IconCopy.tga): two sheets as rounded outlines, the back one cut where it passes behind
 # the front one, sampled SS x SS times per texel for a smooth edge.
 #   python3 tools/media/copyicon.py Media/IconCopy.tga
@@ -22,20 +23,6 @@ def cover(px,py):
     db=rr_dist(px,py,*back)
     if abs(db+STROKE/2)<=STROKE/2 and d > GAP: a=1.0
     return a
-out=bytearray()
-for y in range(H):
-    for x in range(W):
-        s=0
-        for sy in range(SS):
-            for sx in range(SS):
-                s+=cover(x+(sx+0.5)/SS, y+(sy+0.5)/SS)
-        a=int(round(255*s/(SS*SS)))
-        out+=bytes((255,255,255,a))
-# (an uncompressed 32-bit TGA, type 2: descriptor 40 is 8 alpha bits, rows from the top)
-hdr=struct.pack('<BBBHHBHHHHBB',0,0,2,0,0,0,0,0,W,H,32,40)
-open(sys.argv[1],'wb').write(hdr+out)
-# (a rough picture of it in the terminal)
-rows=[]
-for y in range(0,64,4):
-    rows.append(''.join('#' if out[(y*64+x)*4+3]>128 else ('+' if out[(y*64+x)*4+3]>30 else ' ') for x in range(0,64,2)))
-print('\n'.join(rows))
+alpha=tga.supersample(W,H,cover,SS)
+tga.write(sys.argv[1],W,H,alpha)
+tga.picture(W,H,alpha)

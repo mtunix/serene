@@ -6,16 +6,18 @@ local Safe, Clean, Over = ns.Safe, ns.Clean, ns.Over
 --   with fine degree ticks, a soft shadow around it and a quiet vignette on its rim.
 -- * N, E, S and W just outside the ring (N in gold); with the game's "Rotate Minimap" option they turn with it.
 -- * Under it, on a dark band fading at both ends: the zone in its color, where you stand and the time.
--- * No ring art, zone plate or clutter of the game's (its zoom, clocks, world map button...). Three small round
---   buttons on the ring, in the compass's look, under the mouse: the calendar (today's date, a gold dot for an
---   invitation; the game's day and night in its glass: a warm glow and a small sun by day, deep blue glass and a
---   silver crescent by night), tracking, and every addon's minimap icon gathered in one panel (opened by a click; the button sits on the side of
---   the ring facing the middle of the screen and the panel slides out from under the ring beside it, its side toward
---   the compass an arc around it). The game's own
---   tracking button lies unseen over ours: its menu is the game's. The game's own day and night and calendar go. The mouse wheel zooms; the band tells
---   the time (a click on it: the game's clock and alarm; right click: the calendar). The mail sits on the ring at
---   the lower corner the addons' button leaves free. The queue and the instance's difficulty stay where the game
---   puts them (the queue's eye comes and goes with the compass; the top bar tells of the queue meanwhile).
+-- * No ring art, zone plate or clutter of the game's (its zoom, clocks, world map button, calendar, day and night...).
+-- * Three small round buttons on the ring ("satellites" in the code), in the compass's look, under the mouse:
+--   - the calendar: today's date, a gold dot for an invitation; the game's day and night in its glass (a warm glow and
+--     a small sun by day, deep blue glass and a silver crescent by night);
+--   - tracking: the game's own tracking button lies unseen over it, so its menu is the game's;
+--   - addons: every addon's minimap icon gathered in one panel ("fly" in the code), opened by a click. The button sits
+--     on the side of the ring facing the middle of the screen; the panel slides out from under the ring beside it,
+--     its side toward the compass an arc around it.
+-- * The mouse wheel zooms. A click on the band: the game's clock and alarm; right click: the calendar.
+-- * The mail sits on the ring at the lower corner the addons' button leaves free. The queue and the instance's
+--   difficulty stay where the game puts them (the queue's eye comes and goes with the compass; the top bar tells of
+--   the queue meanwhile).
 -- * Square instead of round: /serene edge square.
 -- /serene minimap on|off (a reload to switch). When it shows (under the mouse; with /serene compass world, always
 -- outside cities and towns) is Fade.lua's.
@@ -26,15 +28,18 @@ local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- a round edge
 local SQUARE = "Interface\\Buttons\\WHITE8X8"
 local SCALE = 1.16           -- the ring's texture, compared to the map
 local LETTER_AT = 0.975      -- the letters' distance, in the ring texture's radii
+local LETTER_ROOM = 12       -- pixels from a letter's middle to clear of it
+local MAP_WIDTH = 140        -- the map's width until it can be read
+local RING_OUT = 2           -- the ring's line, this far outside the map's edge
 local RING_COLOR = { 1, 0.88, 0.62, 0.9 }
-local NORTH_COLOR = { 1, 0.82, 0.35 }
+local NORTH_COLOR = ns.GOLD_RGB
 local LETTER_COLOR = { 0.88, 0.87, 0.84 }
-local INK = { 0.035, 0.04, 0.05 }
+local INK = ns.INK
 local HOVER_IN, HOVER_OUT, LINGER = 0.15, 0.4, 0.8 -- seconds: the round buttons coming, going, staying after the mouse
 local INFO_EVERY = 0.25 -- seconds between the band's words written again
 local AGAIN = 2 -- seconds: buttons added by addons meanwhile, pieces the game showed again
 
-local ZONE_COLORS = {
+local ZONE_COLORS = { -- (by the game's word for the zone: GetZonePVPInfo)
 	sanctuary = { 0.55, 0.85, 1 }, friendly = { 0.55, 0.92, 0.55 }, hostile = { 1, 0.5, 0.45 },
 	contested = { 1, 0.78, 0.4 }, arena = { 1, 0.5, 0.45 }, combat = { 1, 0.5, 0.45 },
 }
@@ -57,6 +62,7 @@ local FLY_ROWS = 4                                -- at most (more icons: wider 
 local FLY_AWAY = 7                                -- the panel's arc: its distance outside the round buttons
 local FLY_TIP = 10                                -- where the arc meets the panel's end: cut this far back
 local HOLE_AT, DISC_AT = 80 / 512, 126 / 256      -- HoleMask's hole and DiscMask's disc: radius over size
+local ARC_LINE = 1.5                              -- the arc's hairline: screen pixels from hole to disc
 local FLY_IN, FLY_OUT = 0.22, 0.14                -- seconds: the panel sliding out, and back
 local FLY_SLIDE, FLY_RISE, FLY_STAGGER = 10, 4, 0.35 -- pixels it slides; each icon rising; the icons' delays
 local FLY_LINGER = 2                              -- seconds the panel stays once the mouse left it
@@ -294,6 +300,8 @@ local function FindClocks(frame, depth, found)
 	for _, child in ipairs({ frame:GetChildren() }) do FindClocks(child, depth + 1, found) end
 end
 
+local PlaceSatellites, PlaceFly -- (below)
+
 local function Gather()
 	if not gameCoords then gameCoords = FindCoords(MinimapCluster, 1) or FindCoords(Minimap, 1) end
 	KeepCoordsUnseen()
@@ -319,8 +327,8 @@ local function Gather()
 		for _, target in pairs(targets) do isTarget = isTarget or target == frame end
 		if not isTarget then Tuck(frame) end
 	end
-	if ns.PlaceSatellites then ns.PlaceSatellites() end
-	if ns.PlaceFly then ns.PlaceFly() end
+	PlaceSatellites()
+	PlaceFly()
 end
 
 -- The edge: the game's own round one (never touched at login), or square. Addons placing pins and buttons on the
@@ -429,10 +437,10 @@ end
 -- Placed again when the map's size, its shape, its side of the screen or (rotating) your facing changes.
 local function Layout()
 	local width = Clean(Safe(Minimap.GetWidth, Minimap))
-	if type(width) ~= "number" or width <= 0 then width = laidWidth or 140 end
+	if type(width) ~= "number" or width <= 0 then width = laidWidth or MAP_WIDTH end
 	local square = ns.db.edge == "square"
 	local facing = 0
-	if Clean(Safe(GetCVar, "rotateMinimap")) == "1" then
+	if ns.GetVar("rotateMinimap") == "1" then
 		facing = Clean(Safe(GetPlayerFacing)) or 0
 	end
 	facing = math.floor(facing * 200 + 0.5) / 200 -- (in 1/200 radian, under a third of a degree: no work for nothing)
@@ -449,8 +457,8 @@ local function Layout()
 		info:ClearAllPoints()
 		-- (just under the letters' circle, clear of the S)
 		info:SetPoint("TOP", Minimap, "BOTTOM", 0, -(width * (SCALE * LETTER_AT - 1) / 2 + 14))
-		if ns.PlaceSatellites then ns.PlaceSatellites() end
-		if ns.PlaceFly and not InCombatLockdown() then ns.PlaceFly() end
+		PlaceSatellites()
+		PlaceFly()
 	end
 	-- (the ring turns with the map: north where the map's north is)
 	if deco.ring.SetRotation then pcall(deco.ring.SetRotation, deco.ring, -facing) end
@@ -461,7 +469,7 @@ local function Layout()
 		if square then
 			-- (on a square: just outside its edge, wherever the angle points)
 			local most = math.max(math.abs(math.sin(angle)), math.abs(math.cos(angle)))
-			local out = width / 2 + 12
+			local out = width / 2 + LETTER_ROOM
 			x, y = math.sin(angle) / most * out, math.cos(angle) / most * out
 		end
 		letter.text:ClearAllPoints()
@@ -470,19 +478,22 @@ local function Layout()
 end
 
 -- Under the map: the zone, where you stand and the time -------------------------------------------------------------
+-- (the top bar says the same: these are its too, there with the compass off)
 
-local function Coordinates()
+-- Where you stand on the zone's map, in percent: x, y; nil where there is none.
+function ns.Coordinates()
 	local map = C_Map and Clean(Safe(C_Map.GetBestMapForUnit, "player"))
 	if not map then return nil end
 	local position = Safe(C_Map.GetPlayerMapPosition, map, "player")
 	if type(position) ~= "table" or not position.GetXY then return nil end
 	local x, y = Safe(position.GetXY, position)
 	x, y = Clean(x), Clean(y)
+	-- (0, 0: no position here, as in an instance)
 	if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
-	return ("%.1f, %.1f"):format(x * 100, y * 100)
+	return x * 100, y * 100
 end
 
-local function Clock()
+function ns.Clock()
 	-- (the game's own clock, in its 12 or 24 hour setting; else the computer's)
 	if GameTime_GetTime then
 		local text = Clean(Safe(GameTime_GetTime, true))
@@ -491,23 +502,19 @@ local function Clock()
 	return date("%H:%M")
 end
 
-local function UpdateInfo()
-	local zone = Clean(Safe(GetMinimapZoneText)) or Clean(Safe(GetZoneText)) or ""
-	local kind = Clean(Safe(GetZonePVPInfo))
-	local c = ZONE_COLORS[kind or ""] or DEFAULT_ZONE
-	info.zone:SetText(zone)
-	info.zone:SetTextColor(c[1], c[2], c[3])
-	local where = Coordinates()
-	info.line:SetText(where and (where .. "  ·  " .. Clock()) or Clock())
+-- The zone's colour: sanctuary, friendly, hostile, contested...
+function ns.ZoneColor()
+	return ZONE_COLORS[Clean(Safe(GetZonePVPInfo)) or ""] or DEFAULT_ZONE
 end
 
-local function Gradient(texture, fromAlpha, toAlpha)
-	if texture.SetGradient and CreateColor then
-		texture:SetColorTexture(1, 1, 1, 1)
-		texture:SetGradient("HORIZONTAL", CreateColor(INK[1], INK[2], INK[3], fromAlpha), CreateColor(INK[1], INK[2], INK[3], toAlpha))
-	else
-		texture:SetColorTexture(INK[1], INK[2], INK[3], (fromAlpha + toAlpha) / 2)
-	end
+local function UpdateInfo()
+	local zone = Clean(Safe(GetMinimapZoneText)) or Clean(Safe(GetZoneText)) or ""
+	local c = ns.ZoneColor()
+	info.zone:SetText(zone)
+	info.zone:SetTextColor(c[1], c[2], c[3])
+	local x, y = ns.Coordinates()
+	local clock = ns.Clock()
+	info.line:SetText(x and (("%.1f, %.1f"):format(x, y) .. "  ·  " .. clock) or clock)
 end
 
 local function MakeInfo()
@@ -525,12 +532,12 @@ local function MakeInfo()
 	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
 	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
 	left:SetWidth(FADE)
-	Gradient(left, 0, DARK)
+	ns.Gradient(left, INK, 0, DARK)
 	local right = info:CreateTexture(nil, "BACKGROUND")
 	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
 	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
 	right:SetWidth(FADE)
-	Gradient(right, DARK, 0)
+	ns.Gradient(right, INK, DARK, 0)
 	-- (a fine gold rule over the band, fading at its ends)
 	local rule = info:CreateTexture(nil, "BORDER")
 	rule:SetHeight(1)
@@ -688,12 +695,12 @@ end
 
 -- A round button's place from the map's middle (screen-fixed: they do not turn with a rotating map).
 local function SatellitePoint(key)
-	local width = laidWidth or Clean(Safe(Minimap.GetWidth, Minimap)) or 140
+	local width = laidWidth or Clean(Safe(Minimap.GetWidth, Minimap)) or MAP_WIDTH
 	local degrees = SATELLITES[key]
 	if key == "addons" and flyH < 0 then degrees = ADDONS_LEFT end
 	if key == "mail" then degrees = flyH < 0 and SATELLITES.addons or ADDONS_LEFT end -- (the lower corner left free)
 	local angle = math.rad(degrees)
-	local radius = width / 2 + 2 -- (every button's middle on the ring, whatever its size)
+	local radius = width / 2 + RING_OUT -- (every button's middle on the ring, whatever its size)
 	local x, y = math.sin(angle) * radius, math.cos(angle) * radius
 	if ns.db.edge == "square" then
 		local most = math.max(math.abs(math.sin(angle)), math.abs(math.cos(angle)))
@@ -723,7 +730,7 @@ local function PlaceMail()
 	end
 end
 
-function ns.PlaceSatellites()
+function PlaceSatellites()
 	if not deco then return end
 	PlaceMail()
 	for key in pairs(SATELLITES) do
@@ -839,7 +846,7 @@ local function MakeFly()
 		if InCombatLockdown() then return end
 		flyOpen = not flyOpen and #AddonButtons() > 0
 		flyLast = GetTime()
-		if ns.PlaceFly then ns.PlaceFly() end
+		PlaceFly()
 		FlyTip(self)
 	end)
 	-- (pressed: the icon a touch smaller)
@@ -959,35 +966,31 @@ local function AnimateFly(elapsed, force)
 	end
 end
 
--- The icons in their slots (out of combat): the panel sized to them; hidden away while it is closed.
-function ns.PlaceFly()
-	if not fly or InCombatLockdown() then return end
-	local list = AddonButtons()
-	-- (an icon gone from the list: no longer the panel's to hide or fade)
-	local keep = {}
-	for _, button in ipairs(list) do keep[button] = true end
-	for _, button in ipairs(flyList) do
-		if not keep[button] then hiddenByUs[button] = nil end
-	end
-	wipe(flyList)
-	local count = #list
-	if count == 0 then flyOpen = false end
-	-- (one row up to four; then two rows, at most six a row; past that, wider rows)
+-- How many icons a row, and how many rows: one row up to four; then two rows, at most six a row; past that, wider rows.
+local function Grid(count)
 	local columns = count <= 4 and math.max(1, count) or math.min(FLY_COLUMNS, math.ceil(count / 2))
 	if math.ceil(count / columns) > FLY_ROWS then columns = math.ceil(count / FLY_ROWS) end
-	local rows = math.max(1, math.ceil(count / columns))
-	local step = FLY_SIZE + FLY_GAP
-	-- (the arc: around the compass's middle, outside the round buttons and the letters; square: a straight side)
-	local half = (laidWidth or 140) / 2
-	local round = ns.db.edge ~= "square"
-	local reach = half + 2 + BADGE / 2 + FLY_AWAY
-	if round then reach = math.max(reach, half * SCALE * LETTER_AT + 12) end
-	local function Inner(y) -- the arc's distance from the middle, sideways, at a height
+	return columns, math.max(1, math.ceil(count / columns))
+end
+
+-- The arc: around the compass's middle, outside the round buttons and the letters; square, a straight side. Its
+-- distance from the middle, and Inner(y): how far out it is, sideways, at a height.
+local function Arc(round)
+	local half = (laidWidth or MAP_WIDTH) / 2
+	local reach = half + RING_OUT + BADGE / 2 + FLY_AWAY
+	if round then reach = math.max(reach, half * SCALE * LETTER_AT + LETTER_ROOM) end
+	local function Inner(y)
 		if not round then return reach end
 		y = math.min(math.abs(y), reach - 1)
 		return math.sqrt(reach * reach - y * y)
 	end
-	-- (the rows from the button's up, each as near the arc as it lets them)
+	return reach, Inner
+end
+
+-- The rows from the button's up, each as near the arc as it lets them: where each row starts sideways (rowIn, by
+-- row from 0), and the panel's bottom, top, far side and nearest row.
+local function ArcRows(count, columns, rows, Inner)
+	local step = FLY_SIZE + FLY_GAP
 	local _, badgeY = SatellitePoint("addons")
 	local bottom = badgeY - FLY_PAD - FLY_SIZE / 2
 	local top = bottom + FLY_PAD * 2 + rows * FLY_SIZE + (rows - 1) * FLY_GAP
@@ -1001,7 +1004,11 @@ function ns.PlaceFly()
 		outer = math.max(outer, rowIn[line] + inRow * step - FLY_GAP)
 		nearest = math.min(nearest, rowIn[line])
 	end
-	outer = outer + FLY_PAD
+	return rowIn, bottom, top, outer + FLY_PAD, nearest
+end
+
+-- The glass in its place and size, its edge, hairline and the arc's masks.
+local function SizeGlass(round, reach, Inner, bottom, top, outer, nearest)
 	-- (the glass from a little inside where the arc reaches furthest out, so it ends in a short straight side and not
 	-- a sharp point; the arc carves the rest)
 	local inner = math.min(Inner(math.max(math.abs(bottom), math.abs(top))) + FLY_TIP, nearest - FLY_PAD)
@@ -1017,12 +1024,17 @@ function ns.PlaceFly()
 	fly.edge:SetPoint("BOTTOMRIGHT", fly, "BOTTOMRIGHT", px, -px)
 	fly.lines:Fit()
 	MaskFly(round)
-	-- (radii: the hole at reach, its dark edge a pixel inside, the disc 1.5 px out: the hairline between)
+	-- (radii: the hole at reach, its dark edge a pixel inside, the disc ARC_LINE out: the hairline between)
 	if round then
 		fly.hole:SetSize(reach / HOLE_AT, reach / HOLE_AT)
 		fly.holeEdge:SetSize((reach - px) / HOLE_AT, (reach - px) / HOLE_AT)
-		fly.disc:SetSize((reach + 1.5 * px) / DISC_AT, (reach + 1.5 * px) / DISC_AT)
+		fly.disc:SetSize((reach + ARC_LINE * px) / DISC_AT, (reach + ARC_LINE * px) / DISC_AT)
 	end
+end
+
+-- Each icon in its slot, sized to it, over the glass.
+local function PlaceIcons(list, columns, rowIn, bottom)
+	local step = FLY_SIZE + FLY_GAP
 	for index, button in ipairs(list) do
 		flyList[index] = button
 		local slot = Slot(index)
@@ -1042,7 +1054,28 @@ function ns.PlaceFly()
 		-- (before it is first seen: unseen, so it fades in rather than flashing)
 		if flyShow == 0 then pcall(button.SetAlpha, button, 0) end
 	end
-	for index = count + 1, #flySlots do flySlots[index]:Hide() end
+	for index = #list + 1, #flySlots do flySlots[index]:Hide() end
+end
+
+-- The icons in their slots (out of combat): the panel sized to them; hidden away while it is closed.
+function PlaceFly()
+	if not fly or InCombatLockdown() then return end
+	local list = AddonButtons()
+	-- (an icon gone from the list: no longer the panel's to hide or fade)
+	local keep = {}
+	for _, button in ipairs(list) do keep[button] = true end
+	for _, button in ipairs(flyList) do
+		if not keep[button] then hiddenByUs[button] = nil end
+	end
+	wipe(flyList)
+	local count = #list
+	if count == 0 then flyOpen = false end
+	local columns, rows = Grid(count)
+	local round = ns.db.edge ~= "square"
+	local reach, Inner = Arc(round)
+	local rowIn, bottom, top, outer, nearest = ArcRows(count, columns, rows, Inner)
+	SizeGlass(round, reach, Inner, bottom, top, outer, nearest)
+	PlaceIcons(list, columns, rowIn, bottom)
 	AnimateFly(0, true)
 end
 
@@ -1104,7 +1137,7 @@ local function Init()
 			if Over(fly) or Over(badges.addons) then flyLast = now end
 			if now - flyLast > FLY_LINGER and not InCombatLockdown() then
 				flyOpen = false
-				ns.PlaceFly()
+				PlaceFly()
 			end
 		end
 		sinceInfo = sinceInfo + elapsed

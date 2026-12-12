@@ -1,6 +1,6 @@
 """Serene's static check: every Lua file parses, every global it reads or writes is one we know, nothing is left unused.
 
-    pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+    pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once
     python3 tools/check.py                 # every .lua file in the addon; exit 1 on a problem
     python3 tools/check.py Auras.lua       # some files
     python3 tools/check.py --list          # each file's globals (to read by eye)
@@ -22,15 +22,15 @@ Writing a global is only allowed for the names under "# Serene writes" in that f
 """
 import os, re, sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (the packages live outside the addon: WoW scans everything under AddOns/)
 sys.path.insert(0, os.path.expanduser("~/.cache/serene-tools/py"))
 try:
     from luaparser import ast, astnodes
 except ImportError:
-    sys.exit("luaparser is missing: pip install --target ~/.cache/serene-tools/py lupa luaparser")
+    sys.exit("luaparser is missing: pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0")
 
-ALLOW = os.path.join(HERE, "tools", "globals.txt")
+ALLOW = os.path.join(ROOT, "tools", "globals.txt")
 
 
 def load_allowed():
@@ -291,17 +291,24 @@ def find_line(text, pattern, after=0):
     return 0
 
 
-def check(path, allowed_reads, allowed_writes, listing, functions=frozenset(), direct=frozenset()):
+def walk(path):
+    """A file's text and its walker, or its text and the parse error."""
     text = open(path, encoding="utf-8").read()
     try:
         tree = ast.parse(text)
     except Exception as problem:  # luaparser raises its own error types
-        return [f"PARSE ERROR: {problem}"], [], None
+        return text, None, problem
     walker = Scopes()
     walker.visit(tree)
     walker.pop()
-    if listing:
-        return [], sorted(set(walker.reads) | set(walker.writes)), walker
+    return text, walker, None
+
+
+def check(path, allowed_reads, allowed_writes, functions, direct):
+    """A file's problems, sorted by line, and its walker (None when it doesn't parse)."""
+    text, walker, error = walk(path)
+    if error:
+        return [f"PARSE ERROR: {error}"], None
     problems = []
     for name, line in sorted(walker.reads.items(), key=lambda kv: kv[1]):
         if name in allowed_reads or name == "...":
@@ -332,71 +339,81 @@ def check(path, allowed_reads, allowed_writes, listing, functions=frozenset(), d
     for binding in sorted(walker.unused, key=lambda b: b.line):
         what = "local function" if binding.kind == "function" else "local"
         problems.append(f"line {binding.line}: {what} '{binding.name}' is never read (dead code? '_' if meant)")
-    return sorted(problems, key=lambda p: int(p.split()[1].rstrip(":")) if p.startswith("line ") else 0), [], walker
+    return sorted(problems, key=lambda p: int(p.split()[1].rstrip(":")) if p.startswith("line ") else 0), walker
 
 
 def spec_reads():
     """Every ns.X the tests read (specs, stub, harness): an export there only for them is still used."""
     names = set()
-    for folder, _, files in os.walk(os.path.join(HERE, "tools", "test")):
+    for folder, _, files in os.walk(os.path.join(ROOT, "tools", "test")):
         for name in files:
             if name.endswith(".lua"):
                 names |= set(re.findall(r"\bns\.(\w+)", open(os.path.join(folder, name), encoding="utf-8").read()))
     return names
 
 
+def report_calls(walkers, functions):
+    """The game's functions called by name (Lua's and Serene's left out): how often, and where."""
+    found = {}
+    for path, walker in walkers.items():
+        for what, line, guarded in (walker.calls if walker else []):
+            if what.split(".")[0] in functions:
+                found.setdefault(what, []).append(f"{path}:{line}" + (" (guarded)" if guarded else ""))
+    for what, places in sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        print(f"{len(places):4d}  {what}  ({', '.join(places[:4])}{', ...' if len(places) > 4 else ''})")
+    print(f"calls: {sum(len(p) for p in found.values())} direct calls of {len(found)} functions")
+
+
+def check_exports(walkers, expected):
+    """Across every file: an ns.X set but read nowhere, and a name in globals.txt no file uses any more."""
+    problems = []
+    read = spec_reads()
+    for walker in walkers.values():
+        if walker:
+            read |= walker.ns_reads
+    for path, walker in walkers.items():
+        for name, line in sorted((walker.ns_writes if walker else {}).items(), key=lambda kv: kv[1]):
+            if name not in read:
+                problems.append(f"{path}: line {line}: ns.{name} is set but read nowhere (the addon, tools/test)")
+    used = set()
+    for walker in walkers.values():
+        if walker:
+            used |= set(walker.reads) | set(walker.writes)
+    for name in sorted(expected - used):
+        problems.append(f"tools/globals.txt: '{name}' is used by no file any more (taken out, or still meant?)")
+    return problems
+
+
 def main(argv):
-    listing = "--list" in argv or "--calls" in argv
     paths = [a for a in argv if not a.startswith("--")]
     # (ns fields are set in one file and read in another: weighed only when every file is read)
     everything = not paths
     if everything:
         # (the addon's own files only: the tests' Lua under tools/ defines its own globals)
-        paths = sorted(p for p in os.listdir(HERE) if p.endswith(".lua"))
+        paths = sorted(p for p in os.listdir(ROOT) if p.endswith(".lua"))
+    full = {path: path if os.path.isabs(path) else os.path.join(ROOT, path) for path in paths}
     allowed_reads, allowed_writes, expected, functions, direct = load_allowed()
+    if "--list" in argv or "--calls" in argv:
+        walkers = {path: walk(full[path])[1] for path in paths}
+        if "--list" in argv:
+            for path, walker in walkers.items():
+                names = sorted(set(walker.reads) | set(walker.writes)) if walker else []
+                print(f"{path}: {', '.join(names)}")
+        if "--calls" in argv:
+            report_calls(walkers, functions)
+        return 0
     failed = False
     walkers = {}
     for path in paths:
-        full = path if os.path.isabs(path) else os.path.join(HERE, path)
-        problems, names, walkers[path] = check(full, allowed_reads, allowed_writes, listing, functions, direct)
-        if listing:
-            if "--list" in argv:
-                print(f"{path}: {', '.join(names)}")
-            continue
-        if problems:
+        problems, walkers[path] = check(full[path], allowed_reads, allowed_writes, functions, direct)
+        for problem in problems:
             failed = True
-            for problem in problems:
-                print(f"{path}: {problem}")
-    if "--calls" in argv:
-        # (by function: how often, and where; the game's own only, Lua's and Serene's left out)
-        found = {}
-        for path, walker in walkers.items():
-            for what, line, guarded in (walker.calls if walker else []):
-                if what.split(".")[0] in functions:
-                    found.setdefault(what, []).append(f"{path}:{line}" + (" (guarded)" if guarded else ""))
-        for what, places in sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0])):
-            print(f"{len(places):4d}  {what}  ({', '.join(places[:4])}{', ...' if len(places) > 4 else ''})")
-        print(f"calls: {sum(len(p) for p in found.values())} direct calls of {len(found)} functions")
-        return 0
-    if everything and not listing:
-        read = spec_reads()
-        for walker in walkers.values():
-            if walker:
-                read |= walker.ns_reads
-        for path, walker in walkers.items():
-            for name, line in sorted((walker.ns_writes if walker else {}).items(), key=lambda kv: kv[1]):
-                if name not in read:
-                    failed = True
-                    print(f"{path}: line {line}: ns.{name} is set but read nowhere (the addon, tools/test)")
-        used = set()
-        for walker in walkers.values():
-            if walker:
-                used |= set(walker.reads) | set(walker.writes)
-        for name in sorted(expected - used):
+            print(f"{path}: {problem}")
+    if everything:
+        for problem in check_exports(walkers, expected):
             failed = True
-            print(f"tools/globals.txt: '{name}' is used by no file any more (taken out, or still meant?)")
-    if not listing:
-        print("check: problems found" if failed else f"check: {len(paths)} files ok")
+            print(problem)
+    print("check: problems found" if failed else f"check: {len(paths)} files ok")
     return 1 if failed else 0
 
 

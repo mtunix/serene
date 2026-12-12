@@ -10,8 +10,10 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- Once sent, the page is cleared but for the name: the next mail goes to the same person.
 -- The game's own sending underneath: what is attached, the postage, its confirmations.
 
-local mail = ns.mail -- (the window's measures and words: Mail.lua)
-local G, Word, Text, HideTooltip = mail.G, mail.Word, mail.Text, mail.HideTooltip
+local mail = ns.mail -- (the window's measures: Mail.lua)
+local G = ns.G
+local Window = ns.Window -- (what Serene's windows share: Window.lua)
+local Word, Text, HideTooltip = Window.Word, Window.Text, Window.HideTooltip
 local PAD, WIDTH = mail.PAD, mail.WIDTH
 local SOFT, MUTED_RGB, MUTED = ns.SOFT_RGB, ns.MUTED_RGB, ns.MUTED
 
@@ -94,7 +96,7 @@ local function NamesMenu(owner)
 	local rows, seen = {}, {}
 	local _, me = ns.Me()
 	local mine = {}
-	local realm = ns.Inventory and ns.Inventory.Realm() or {}
+	local realm = ns.Inventory and ns.Inventory.Characters() or {}
 	for name, character in pairs(realm) do
 		if type(name) == "string" and name ~= me then mine[#mine + 1] = { name = name, class = character.class } end
 	end
@@ -102,7 +104,7 @@ local function NamesMenu(owner)
 	if mine[1] then rows[#rows + 1] = { text = "Your characters" } end
 	for _, character in ipairs(mine) do
 		seen[character.name:lower()] = true
-		local hex = ns.Inventory.ClassHex(character.class)
+		local hex = ns.ClassHex(character.class)
 		rows[#rows + 1] = { text = hex .. character.name .. "|r", action = function() SetName(character.name) end }
 	end
 	local recent = {}
@@ -377,27 +379,12 @@ local function Letter()
 	body:SetScript("OnUpdate", function(self, elapsed) Safe(G("ScrollingEdit_OnUpdate"), self, elapsed, frame) end)
 	frame:EnableMouse(true)
 	frame:SetScript("OnMouseDown", function() body:SetFocus() end)
-	frame:EnableMouseWheel(true)
-	frame:SetScript("OnMouseWheel", function(self, delta)
-		local below = math.max(0, (body:GetHeight() or 0) - (self:GetHeight() or 0))
-		self:SetVerticalScroll(math.max(0, math.min(below, self:GetVerticalScroll() - delta * 14 * 3)))
-	end)
+	Window.Wheel(frame, body, 14)
 	return frame, body
 end
 
-local function Make(win)
-	page = CreateFrame("Frame", nil, win)
-	page:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -mail.HEAD)
-	page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, mail.FOOT + 4)
-	page:EnableMouse(true)
-	page:Hide()
-	-- (an item dropped anywhere on the page: the first free cell)
-	page:SetScript("OnReceiveDrag", function() Safe(G("ClickSendMailItemButton")) end)
-	page:SetScript("OnMouseUp", function()
-		if Clean(Safe(G("CursorHasItem"))) then Safe(G("ClickSendMailItemButton")) end
-	end)
-
-	-- to whom, and the names to choose from
+-- To whom, and the names to choose from; the subject.
+local function MakeTo()
 	page.names = Word(page, "names", function(self) NamesMenu(self) end, function(tooltip)
 		tooltip:AddLine("Names", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "Your characters on this realm, and those you wrote to last|r", nil, nil, nil, true)
@@ -412,8 +399,10 @@ local function Make(win)
 	page.subject:SetPoint("RIGHT", page, "RIGHT", 0, 0)
 	Label("subject", page.subject)
 	Plain(page.subject)
+end
 
-	-- from the foot up: the money and "send", the cells; the letter takes the room between
+-- The foot: the money and what it means, "send" and the postage.
+local function MakeFoot()
 	page.money = Word(page, "money", function()
 		cod = false
 		Paint()
@@ -458,12 +447,34 @@ local function Make(win)
 	page.send:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 3, 0)
 	page.postage = Text(page, "GameFontHighlightSmall", SOFT)
 	page.postage:SetPoint("RIGHT", page.send, "LEFT", -8, 0)
+end
+
+-- The cells for what goes with it, above the foot.
+local function MakeCells()
 	page.cells = {}
 	for index = 1, CELLS do
 		local cell = Cell(index)
 		cell:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", (index - 1) * (CELL + CELL_GAP), 18 + 8)
 		page.cells[index] = cell
 	end
+end
+
+local function Make(win)
+	page = CreateFrame("Frame", nil, win)
+	page:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -mail.HEAD)
+	page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, mail.FOOT + 4)
+	page:EnableMouse(true)
+	page:Hide()
+	-- (an item dropped anywhere on the page: the first free cell)
+	page:SetScript("OnReceiveDrag", function() Safe(G("ClickSendMailItemButton")) end)
+	page:SetScript("OnMouseUp", function()
+		if Clean(Safe(G("CursorHasItem"))) then Safe(G("ClickSendMailItemButton")) end
+	end)
+
+	MakeTo()
+	-- from the foot up: the money and "send", the cells; the letter takes the room between
+	MakeFoot()
+	MakeCells()
 	local letter, body = Letter()
 	letter:SetPoint("TOPLEFT", page.subject, "BOTTOMLEFT", -LABEL, -8)
 	letter:SetPoint("RIGHT", page, "RIGHT", 0, 0)
