@@ -29,7 +29,7 @@ local LETTER_AT = 0.975      -- the letters' distance, in the ring texture's rad
 local RING_COLOR = { 1, 0.88, 0.62, 0.9 }
 local NORTH_COLOR = { 1, 0.82, 0.35 }
 local LETTER_COLOR = { 0.88, 0.87, 0.84 }
-local INK = { 0.035, 0.04, 0.05 }
+local INK = ns.INK
 local HOVER_IN, HOVER_OUT, LINGER = 0.15, 0.4, 0.8 -- seconds: the round buttons coming, going, staying after the mouse
 local INFO_EVERY = 0.25 -- seconds between the band's words written again
 local AGAIN = 2 -- seconds: buttons added by addons meanwhile, pieces the game showed again
@@ -509,15 +509,6 @@ local function UpdateInfo()
 	info.line:SetText(x and (("%.1f, %.1f"):format(x, y) .. "  ·  " .. clock) or clock)
 end
 
-local function Gradient(texture, fromAlpha, toAlpha)
-	if texture.SetGradient and CreateColor then
-		texture:SetColorTexture(1, 1, 1, 1)
-		texture:SetGradient("HORIZONTAL", CreateColor(INK[1], INK[2], INK[3], fromAlpha), CreateColor(INK[1], INK[2], INK[3], toAlpha))
-	else
-		texture:SetColorTexture(INK[1], INK[2], INK[3], (fromAlpha + toAlpha) / 2)
-	end
-end
-
 local function MakeInfo()
 	info = CreateFrame("Frame", nil, Minimap)
 	info:SetSize(200, 36)
@@ -533,12 +524,12 @@ local function MakeInfo()
 	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
 	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
 	left:SetWidth(FADE)
-	Gradient(left, 0, DARK)
+	ns.Gradient(left, INK, 0, DARK)
 	local right = info:CreateTexture(nil, "BACKGROUND")
 	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
 	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
 	right:SetWidth(FADE)
-	Gradient(right, DARK, 0)
+	ns.Gradient(right, INK, DARK, 0)
 	-- (a fine gold rule over the band, fading at its ends)
 	local rule = info:CreateTexture(nil, "BORDER")
 	rule:SetHeight(1)
