@@ -58,7 +58,63 @@ local function Mirror(region, on, kept)
 	end
 end
 
-local function Segments(d)
+-- The overheal mark: a bright hairline at the bar's full end (the right; the left once mirrored) and a short soft
+-- fade in from it, there while the heals coming would fill the bar and more. Above the segments.
+local function MakeMark(d)
+	local health = d.health
+	local mark = CreateFrame("Frame", nil, health)
+	mark:SetAllPoints(health)
+	mark:EnableMouse(false)
+	mark.line = mark:CreateTexture(nil, "OVERLAY", nil, 2)
+	mark.line:SetTexture(FLAT)
+	mark.fade = mark:CreateTexture(nil, "OVERLAY", nil, 1)
+	mark.fade:SetTexture(FLAT)
+	local c = OVERHEAL
+	local game = _G.HEALTHBAR_MY_HEAL_PREDICTION_COLOR
+	if type(game) == "table" and game.GetRGB then
+		local r, g, b = Safe(game.GetRGB, game)
+		r, g, b = Clean(r), Clean(g), Clean(b)
+		-- (the game's own heal colour, lifted toward white: the same heal, brimming)
+		if r and g and b then c = { r + (1 - r) * 0.6, g + (1 - g) * 0.6, b + (1 - b) * 0.6 } end
+	end
+	mark.line:SetVertexColor(c[1], c[2], c[3], 1)
+	mark.color = c
+	mark.parts = { mark.line, mark.fade }
+	-- (shown or not as a whole, by the holder's alpha: the parts' own colours and gradient never bring it back)
+	mark:SetAlpha(0)
+	d.overheal = mark
+end
+
+-- (at the bar's full end, the fade in from it the right way: placed again as the bar's direction changes)
+local function PlaceMark(d)
+	local mark, health = d.overheal, d.health
+	local c = mark.color
+	local px = ns.Pixel(health)
+	pcall(mark.SetFrameLevel, mark, (Clean(Safe(health.GetFrameLevel, health)) or 2) + 3)
+	local near, far = "RIGHT", "LEFT" -- (the full end, and the way in from it)
+	if d.reversed then near, far = "LEFT", "RIGHT" end
+	mark.line:ClearAllPoints()
+	mark.line:SetPoint("TOP" .. near, health, "TOP" .. near, 0, 0)
+	mark.line:SetPoint("BOTTOM" .. near, health, "BOTTOM" .. near, 0, 0)
+	mark.line:SetWidth(3 * px)
+	mark.fade:ClearAllPoints()
+	mark.fade:SetPoint("TOP" .. near, mark.line, "TOP" .. far, 0, 0)
+	mark.fade:SetPoint("BOTTOM" .. near, mark.line, "BOTTOM" .. far, 0, 0)
+	mark.fade:SetWidth(OVERHEAL_FADE)
+	if mark.reversed == (d.reversed and true or false) then return end -- (its gradient already this way)
+	mark.reversed = d.reversed and true or false
+	local clear, full = { c[1], c[2], c[3], 0 }, { c[1], c[2], c[3], 0.7 }
+	local left, right = clear, full
+	if d.reversed then left, right = full, clear end
+	if not (CreateColor and pcall(mark.fade.SetGradient, mark.fade, "HORIZONTAL",
+		CreateColor(unpack(left)), CreateColor(unpack(right)))) then
+		mark.fade:SetVertexColor(c[1], c[2], c[3], 0.2)
+	end
+end
+
+-- A card's health bar taken in: its segments flat, hung the way the bar fills, and the overheal mark on it. The
+-- card's d:Segments() hangs them again once the bar's direction changes.
+local function Dress(d)
 	local health = d.health
 	local from = {}     -- segment -> { the texture it hangs from, its offset (a share of the bar's width) }
 	local mirrored = {} -- segment -> true while hung the other way
@@ -118,56 +174,11 @@ local function Segments(d)
 		local glow = rawget(health, key)
 		if IsRegion(glow) then fixed[#fixed + 1] = glow end
 	end
-	-- The overheal mark: a bright hairline at the bar's full end (the right; the left once mirrored) and a short soft
-	-- fade in from it, there while the heals coming would fill the bar and more. Above the segments.
-	local mark = CreateFrame("Frame", nil, health)
-	mark:SetAllPoints(health)
-	mark:EnableMouse(false)
-	mark.line = mark:CreateTexture(nil, "OVERLAY", nil, 2)
-	mark.line:SetTexture(FLAT)
-	mark.fade = mark:CreateTexture(nil, "OVERLAY", nil, 1)
-	mark.fade:SetTexture(FLAT)
-	local c = OVERHEAL
-	local game = _G.HEALTHBAR_MY_HEAL_PREDICTION_COLOR
-	if type(game) == "table" and game.GetRGB then
-		local r, g, b = Safe(game.GetRGB, game)
-		r, g, b = Clean(r), Clean(g), Clean(b)
-		-- (the game's own heal colour, lifted toward white: the same heal, brimming)
-		if r and g and b then c = { r + (1 - r) * 0.6, g + (1 - g) * 0.6, b + (1 - b) * 0.6 } end
-	end
-	mark.line:SetVertexColor(c[1], c[2], c[3], 1)
-	mark.color = c
-	mark.parts = { mark.line, mark.fade }
-	-- (shown or not as a whole, by the holder's alpha: the parts' own colours and gradient never bring it back)
-	mark:SetAlpha(0)
-	d.overheal = mark
-	local function PlaceMark()
-		local px = ns.Pixel(health)
-		pcall(mark.SetFrameLevel, mark, (Clean(Safe(health.GetFrameLevel, health)) or 2) + 3)
-		local near, far = "RIGHT", "LEFT" -- (the full end, and the way in from it)
-		if d.reversed then near, far = "LEFT", "RIGHT" end
-		mark.line:ClearAllPoints()
-		mark.line:SetPoint("TOP" .. near, health, "TOP" .. near, 0, 0)
-		mark.line:SetPoint("BOTTOM" .. near, health, "BOTTOM" .. near, 0, 0)
-		mark.line:SetWidth(3 * px)
-		mark.fade:ClearAllPoints()
-		mark.fade:SetPoint("TOP" .. near, mark.line, "TOP" .. far, 0, 0)
-		mark.fade:SetPoint("BOTTOM" .. near, mark.line, "BOTTOM" .. far, 0, 0)
-		mark.fade:SetWidth(OVERHEAL_FADE)
-		if mark.reversed == (d.reversed and true or false) then return end -- (its gradient already this way)
-		mark.reversed = d.reversed and true or false
-		local clear, full = { c[1], c[2], c[3], 0 }, { c[1], c[2], c[3], 0.7 }
-		local left, right = clear, full
-		if d.reversed then left, right = full, clear end
-		if not (CreateColor and pcall(mark.fade.SetGradient, mark.fade, "HORIZONTAL",
-			CreateColor(unpack(left)), CreateColor(unpack(right)))) then
-			mark.fade:SetVertexColor(c[1], c[2], c[3], 0.2)
-		end
-	end
+	MakeMark(d)
 	function d:Segments()
 		for _, region in ipairs(fixed) do pcall(Mirror, region, self.reversed, kept) end
 		for segment in pairs(from) do pcall(Hang, segment) end
-		pcall(PlaceMark)
+		pcall(PlaceMark, self)
 	end
 	d:Segments()
 end
@@ -239,4 +250,4 @@ local function Overheal(d, unit)
 	end
 end
 
-ns.UnitHeals = { Dress = Segments, Overheal = Overheal }
+ns.UnitHeals = { Dress = Dress, Overheal = Overheal }
