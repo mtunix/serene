@@ -104,7 +104,7 @@ local function NamesMenu(owner)
 	if mine[1] then rows[#rows + 1] = { text = "Your characters" } end
 	for _, character in ipairs(mine) do
 		seen[character.name:lower()] = true
-		local hex = ns.Inventory.ClassHex(character.class)
+		local hex = ns.ClassHex(character.class)
 		rows[#rows + 1] = { text = hex .. character.name .. "|r", action = function() SetName(character.name) end }
 	end
 	local recent = {}

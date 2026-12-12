@@ -8,7 +8,6 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   ns.Inventory.Characters(), Mine()       every character on this realm; yours (its money and class kept fresh)
 --   Remember(where, entries, free, special) "bags" or "bank", as just scanned
 --   Remembered(name, where)                 a character's, as entries again: entries, free, special, character
---   ClassHex(class)                         a class's colour, as a text colour (Core's ns.ClassHex)
 
 local IdOf = ns.Items.IdOf
 local countsIndex -- itemID -> { name -> { bags, bank } }, built when asked
@@ -54,8 +53,7 @@ local function Remembered(name, where)
 	return entries, { count = character[where .. "Free"] or 0 }, character[where .. "Special"] or {}, character
 end
 
-ns.Inventory = { Characters = Characters, Mine = Mine, Remember = Remember, Remembered = Remembered,
-	ClassHex = ns.ClassHex }
+ns.Inventory = { Characters = Characters, Mine = Mine, Remember = Remember, Remembered = Remembered }
 
 -- Counts in item tooltips -------------------------------------------------------------------------------------------------
 
