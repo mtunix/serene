@@ -366,7 +366,7 @@ local function Layout(c)
 	Size(bar, width, height)
 	c.width, c.height = width, height -- (Serene's own measures: the lag and the ticks are placed by them)
 	local lined = ns.db and ns.db.unitBorder ~= "none"
-	local e = lined and PAD + ns.Pixel(bar) or PAD -- (a pixel more for the hairline, drawn just inside the glass)
+	local margin = lined and PAD + ns.Pixel(bar) or PAD -- (a pixel more for the hairline, drawn just inside the glass)
 	-- the icon
 	local icon = c.icon
 	local withIcon = false
@@ -422,8 +422,8 @@ local function Layout(c)
 	end
 	-- the glass around it all (down over the words under it)
 	box:ClearAllPoints()
-	box:SetPoint("TOPLEFT", withIcon and icon or bar, "TOPLEFT", -e, e)
-	box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", e, -e - (row > 0 and row + UNDER_GAP - 1 or 0))
+	box:SetPoint("TOPLEFT", withIcon and icon or bar, "TOPLEFT", -margin, margin)
+	box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", margin, -margin - (row > 0 and row + UNDER_GAP - 1 or 0))
 	box.lines:Fit()
 	for _, side in ipairs({ "top", "bottom", "left", "right" }) do box.lines[side]:SetShown(lined) end
 	pcall(box.SetFrameLevel, box, math.max(0, (Clean(Safe(bar.GetFrameLevel, bar)) or 1) - 1))
@@ -623,7 +623,7 @@ end
 function ns.LayoutUnitCast(d, narrow, y)
 	local c = d.cast
 	if not onUnits or not c or not d.below then return end
-	local bar, below, e = c.bar, d.below, d.e
+	local bar, below, margin = c.bar, d.below, d.margin
 	local lined = ns.db.unitBorder == "line"
 	local right = d.side == "right"
 	local icon = c.icon and CAST_HEIGHT + 1 or 0
@@ -643,11 +643,11 @@ function ns.LayoutUnitCast(d, narrow, y)
 		end
 		Size(c.icon, CAST_HEIGHT, CAST_HEIGHT)
 		pcall(c.icon.SetTexCoord, c.icon, 0.08, 0.92, 0.08, 0.92)
-		box:SetPoint("TOPLEFT", right and c.icon or bar, "TOPLEFT", -e, e)
-		box:SetPoint("BOTTOMRIGHT", right and bar or c.icon, "BOTTOMRIGHT", e, -e)
+		box:SetPoint("TOPLEFT", right and c.icon or bar, "TOPLEFT", -margin, margin)
+		box:SetPoint("BOTTOMRIGHT", right and bar or c.icon, "BOTTOMRIGHT", margin, -margin)
 	else
-		box:SetPoint("TOPLEFT", bar, "TOPLEFT", -e, e)
-		box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", e, -e)
+		box:SetPoint("TOPLEFT", bar, "TOPLEFT", -margin, margin)
+		box:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", margin, -margin)
 	end
 	box.lines:Fit()
 	for _, side in ipairs({ "top", "bottom", "left", "right" }) do box.lines[side]:SetShown(lined) end
