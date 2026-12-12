@@ -48,6 +48,11 @@ local RING_AT = 36 / 128 -- GlowRound's bright line, out from its middle, over i
 local FAINT = 0.4    -- a glow for something running out (a class buff, Hints.lua): still, this strong
 local FLAT = "Interface\\Buttons\\WHITE8X8" -- (a square mask: Glass clips the game's cast animations to its icon)
 ns.BAR_RIM = 2       -- the round icon's ring and the glass's line, in pixels out from the icon (BarCooldowns.lua too)
+local PILL_HEIGHT = 20 -- a quiet button over the bars (ns.BarPill: Ranks.lua, BarSets.lua)
+local PILL_GAP = 8     -- (above the button it stands on)
+local PILL_PAD = 20    -- (its width beyond its words)
+local PILL_WIDTH = 200 -- (its words' width when it can't be read)
+local PILL_INK = 0.85  -- (its glass)
 
 -- (the buttons and their bars' keys: Actions.lua)
 local Actions = ns.Actions
@@ -770,6 +775,39 @@ end
 
 function ns.BarsEach(fn)
 	for button in pairs(dressed) do pcall(fn, button, barOf[button]) end
+end
+
+-- A quiet button over the bars (Ranks.lua, BarSets.lua): gold words on glass in a hairline, PILL_GAP above one side
+-- ("LEFT" or "RIGHT") of a button, white under the mouse, its tooltip built by tip(tooltip). pill:Say(words) shows
+-- it as wide as its words. On UIParent, not the bar: seen while the bars are faded.
+function ns.BarPill(name, button, side, tip)
+	local pill = CreateFrame("Button", name, UIParent)
+	pill:SetFrameStrata("MEDIUM")
+	pill:SetHeight(PILL_HEIGHT)
+	pill:SetPoint("BOTTOM" .. side, button, "TOP" .. side, 0, PILL_GAP)
+	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
+	pill.bg:SetAllPoints()
+	pill.bg:SetColorTexture(INK[1], INK[2], INK[3], PILL_INK)
+	pill.lines = ns.Hairline(pill)
+	pill.text = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	pill.text:SetPoint("CENTER")
+	pill.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	pill:SetScript("OnEnter", function(self)
+		ns.ShowTip(self, tip, "ANCHOR_TOP")
+		self.text:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
+	end)
+	pill:SetScript("OnLeave", function(self)
+		ns.HideTip()
+		self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	end)
+	function pill:Say(words)
+		self.text:SetText(words)
+		self:SetWidth((Clean(Safe(self.text.GetStringWidth, self.text)) or PILL_WIDTH) + PILL_PAD)
+		self.lines:Fit()
+		self:Show()
+	end
+	pill:Hide()
+	return pill
 end
 
 -- Slots filled or emptied, a page turned, something picked up or put down: the empty slots looked at again

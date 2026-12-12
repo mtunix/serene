@@ -2,7 +2,7 @@
 -- spell unlearnt: a button to put them back, the unlearnt ones as you learn them again. Named sets saved and put on.
 
 dofile(wow.root .. "/tools/test/spec/lib/items.lua")
-local ns = wow.load({ "Core.lua", "Actions.lua", "BarSets.lua" })
+local ns = wow.load({ "Core.lua", "Actions.lua", "Items.lua", "Tooltip.lua", "ActionBars.lua", "BarSets.lua" })
 
 local WHO = "Testrealm-Tester"
 for id, name in pairs({ [133] = "Fireball", [116] = "Frostbolt", [2136] = "Fire Blast", [122] = "Frost Nova",
@@ -115,6 +115,26 @@ test("right-click: forget them", function()
 	Pill():Click("RightButton")
 	eq(ns.BarSetsLost(), 0)
 	no(Pill():IsShown())
+end)
+
+test("its tooltip: what left, the clicks only with Shift (Serene's calm tooltips)", function()
+	Start()
+	wow.spells[133].known = false
+	Remove(1, 2, 3)
+	wow.hover(Pill())
+	local lines = tipLines()
+	eq(lines[1][1], "Left your bars")
+	eq(#lines, 4, "the three actions, no clicks")
+	local waits = 0
+	for _, line in ipairs(lines) do if line[2] == "not learnt yet" then waits = waits + 1 end end
+	eq(waits, 1, "Fireball waits for its spell")
+	wow.hover(nil)
+	wow.shift = true
+	wow.hover(Pill())
+	lines = tipLines()
+	eq(lines[#lines][1], ns.MUTED .. "Right-click: forget them|r")
+	eq(lines[#lines - 1][1], ns.MUTED .. "Click: back in their place (the rest as you learn them)|r")
+	clean()
 end)
 
 test("not in a fight: put back after it", function()
