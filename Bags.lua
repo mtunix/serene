@@ -171,7 +171,7 @@ local Inventory = ns.Inventory
 local Me = ns.Me
 local Characters, Mine, Remember, Remembered = Inventory.Characters, Inventory.Mine, Inventory.Remember,
 	Inventory.Remembered
-local ClassHex = Inventory.ClassHex
+local ClassHex = ns.ClassHex
 
 local function Ago(at)
 	if type(at) ~= "number" then return nil end
