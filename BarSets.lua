@@ -18,8 +18,9 @@ local SLOTS = ns.Actions.SLOTS
 local WIPE_AT = 3          -- this many gone at once, not by your hand: "left your bars"
 local SETTLE = 1           -- seconds after the last change before the bars are looked at
 local UNDO = "undo"        -- the set saved before one is put on
-local INK = ns.INK
 local GOLD = { 1, 0.82, 0.35 }
+local SOFT, MUTED = ns.SOFT_RGB, ns.MUTED_RGB
+local LISTED = 12          -- the actions named in the button's tooltip (and how many more)
 
 local CAB = _G.C_ActionBar
 local store   -- this character's: { copy = { slot -> record }, lost = { slot -> record }, armed = bool, sets = {} }
@@ -181,44 +182,25 @@ local function Pill()
 	if pill then return pill end
 	local last = _G.ActionButton12
 	if type(last) ~= "table" then return nil end
-	-- (on UIParent, not the bar: seen while the bars are faded)
-	pill = CreateFrame("Button", "SereneBarSetsButton", UIParent)
-	pill:SetFrameStrata("MEDIUM")
-	pill:SetHeight(20)
-	pill:SetPoint("BOTTOMRIGHT", last, "TOPRIGHT", 0, 8)
-	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
-	pill.bg:SetAllPoints()
-	pill.bg:SetColorTexture(INK[1], INK[2], INK[3], 0.85)
-	pill.lines = ns.Hairline(pill)
-	pill.text = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	pill.text:SetPoint("CENTER")
-	pill.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	pill = ns.BarPill("SereneBarSetsButton", last, "RIGHT", function(tip)
+		tip:AddLine("Left your bars", GOLD[1], GOLD[2], GOLD[3])
+		local shown = 0
+		for _, record in pairs(store and store.lost or {}) do
+			shown = shown + 1
+			if shown <= LISTED then
+				local waits = record.kind == "spell" and not Known(record.id)
+				tip:AddDoubleLine(Name(record), waits and "not learnt yet" or "", SOFT[1], SOFT[2], SOFT[3],
+					MUTED[1], MUTED[2], MUTED[3])
+			end
+		end
+		if shown > LISTED then tip:AddLine(("and %d more"):format(shown - LISTED), MUTED[1], MUTED[2], MUTED[3]) end
+		ns.TipHint(tip, "Click: back in their place (the rest as you learn them)")
+		ns.TipHint(tip, "Right-click: forget them")
+	end)
 	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	pill:SetScript("OnClick", function(_, mouse)
 		if mouse == "RightButton" then Forget() else Restore() end
 	end)
-	pill:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine("Left your bars", GOLD[1], GOLD[2], GOLD[3])
-		local shown = 0
-		for _, record in pairs(store and store.lost or {}) do
-			shown = shown + 1
-			if shown <= 12 then
-				local waits = record.kind == "spell" and not Known(record.id)
-				GameTooltip:AddDoubleLine(Name(record), waits and "not learnt yet" or "", 0.91, 0.894, 0.855, 0.56, 0.56, 0.56)
-			end
-		end
-		if shown > 12 then GameTooltip:AddLine(("and %d more"):format(shown - 12), 0.56, 0.56, 0.56) end
-		GameTooltip:AddLine("Click: back in their place (the rest as you learn them)", 0.56, 0.56, 0.56)
-		GameTooltip:AddLine("Right-click: forget them", 0.56, 0.56, 0.56)
-		GameTooltip:Show()
-		self.text:SetTextColor(1, 1, 1)
-	end)
-	pill:SetScript("OnLeave", function(self)
-		GameTooltip:Hide()
-		self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-	end)
-	pill:Hide()
 	return pill
 end
 
@@ -233,14 +215,11 @@ Show = function()
 		if record.kind == "spell" and not Known(record.id) then waiting = waiting + 1 end
 	end
 	if store.armed and waiting == lost then
-		button.text:SetText(lost == 1 and "1 action waits for its spell" or ("%d actions wait for their spells"):format(lost))
+		button:Say(lost == 1 and "1 action waits for its spell" or ("%d actions wait for their spells"):format(lost))
 	else
-		button.text:SetText(lost == 1 and "An action left your bars: put it back"
+		button:Say(lost == 1 and "An action left your bars: put it back"
 			or ("%d actions left your bars: put them back"):format(lost))
 	end
-	button:SetWidth((Clean(Safe(button.text.GetStringWidth, button.text)) or 200) + 20)
-	button.lines:Fit()
-	button:Show()
 end
 
 -- Looking at the bars ------------------------------------------------------------------------------------------------
