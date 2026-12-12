@@ -4,12 +4,6 @@
 local ns = wow.load({ "Core.lua", "Fade.lua", "Modes.lua" })
 local loaded = wow.now -- (Modes counts "still" from when its file loaded)
 
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.03 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
-
 test("still for idleAfter seconds (120 by default): rest", function()
 	wow.login({})
 	eq(ns.ModesMode(loaded + 119), nil)
@@ -67,7 +61,7 @@ test("the interface fades out (1.2 s) after idleAfter, and is back at once (0.25
 	wow.advance(0.5)
 	eq(ns.ModeNow(), "rest", "30 s still")
 	wow.advance(0.5)
-	near(UIParent:GetAlpha(), 0.5, "halfway out after 0.6 s")
+	near(UIParent:GetAlpha(), 0.5, 0.03, "halfway out after 0.6 s")
 	wow.advance(0.7)
 	eq(UIParent:GetAlpha(), 0)
 	wow.cursorX = 600
@@ -136,5 +130,5 @@ test("Serene never touches UIParent's opacity while you are active", function()
 		wow.cursorX = (wow.cursorX or 500) + 10
 		wow.advance(1)
 	end
-	near(UIParent:GetAlpha(), 0.7)
+	near(UIParent:GetAlpha(), 0.7, 0.03)
 end)

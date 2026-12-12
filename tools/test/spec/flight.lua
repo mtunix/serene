@@ -26,7 +26,7 @@ local function Tip(slot)
 	GameTooltip:AddLine(wow.taxiMap[slot].name)
 	button:_Fire("OnEnter")
 	local lines = {}
-	for index = 1, GameTooltip:NumLines() do lines[#lines + 1] = _G["GameTooltipTextLeft" .. index]:GetText() end
+	for index, line in ipairs(tipLines()) do lines[index] = line[1] end
 	return table.concat(lines, " / "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 end
 

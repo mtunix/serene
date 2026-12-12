@@ -21,12 +21,6 @@ GetActionCooldown = function(slot) local s = state[slot] or {} return s.cooldown
 IsHarmfulAction = function(slot) return (state[slot] or {}).harmful or false end
 IsCurrentAction = function(slot) return (state[slot] or {}).current or false end
 
-local function near(actual, expected, what)
-	if type(actual) ~= "number" or math.abs(actual - expected) > 0.02 then
-		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
-	end
-end
-
 local function Settle()
 	wow.fire("ACTIONBAR_UPDATE_USABLE")
 	wow.advance(1)
@@ -52,7 +46,7 @@ test("each reason dims, each with its own switch", function()
 		state = {}
 		c[1]()
 		Settle()
-		near(ActionButton1:GetAlpha(), 0.3, c[3])
+		near(ActionButton1:GetAlpha(), 0.3, 0.02, c[3])
 		eq(ActionButton2:GetAlpha(), 1, c[3] .. ": the others stay")
 		ns.db[c[2]] = false
 		Settle()
@@ -80,7 +74,7 @@ test("an attack: faint with nobody, a friend or a corpse targeted; full with an 
 	for _, c in ipairs(cases) do
 		wow.units.target = c[1]
 		Settle()
-		near(ActionButton2:GetAlpha(), c[2], c[3])
+		near(ActionButton2:GetAlpha(), c[2], 0.02, c[3])
 	end
 end)
 
@@ -110,7 +104,7 @@ test("barReadyDim: how faint, kept between 0 and 100", function()
 		S(1).cooldown = 30
 		ns.db.barReadyDim = c[1]
 		Settle()
-		near(ActionButton1:GetAlpha(), c[2], "dim " .. tostring(c[1]))
+		near(ActionButton1:GetAlpha(), c[2], 0.02, "dim " .. tostring(c[1]))
 	end
 end)
 
@@ -123,7 +117,7 @@ test("fading takes 0.35 s out and 0.12 s back in", function()
 	local mid = ActionButton1:GetAlpha()
 	ok(mid < 1 and mid > 0.3, "on its way out (" .. mid .. ")")
 	wow.advance(0.5, 0.05)
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	S(1).cooldown = nil
 	wow.fire("ACTIONBAR_UPDATE_COOLDOWN")
 	wow.advance(0.2, 0.05)
@@ -134,7 +128,7 @@ test("a cooldown's end with no event is caught by the safety look (within 0.5 s)
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	S(1).cooldown = nil
 	wow.advance(0.8)
 	eq(ActionButton1:GetAlpha(), 1)
@@ -164,17 +158,17 @@ test("the bar under the mouse: all at full (barReadyHover)", function()
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	wow.hover(MainMenuBar)
 	wow.advance(0.5)
 	eq(ActionButton1:GetAlpha(), 1)
 	wow.hover(nil)
 	wow.advance(0.8)
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	ns.db.barReadyHover = false
 	wow.hover(MainMenuBar)
 	wow.advance(0.8)
-	near(ActionButton1:GetAlpha(), 0.3, "switched off")
+	near(ActionButton1:GetAlpha(), 0.3, 0.02, "switched off")
 end)
 
 test("only in a fight (barReadyWhen = fight)", function()
@@ -184,14 +178,14 @@ test("only in a fight (barReadyWhen = fight)", function()
 	eq(ActionButton1:GetAlpha(), 1)
 	wow.fight(true)
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 end)
 
 test("switched off: every button given back at full", function()
 	wow.login({})
 	S(1).cooldown = 30
 	Settle()
-	near(ActionButton1:GetAlpha(), 0.3)
+	near(ActionButton1:GetAlpha(), 0.3, 0.02)
 	ns.db.barReady = false
 	wow.advance(0.2)
 	eq(ActionButton1:GetAlpha(), 1)
@@ -208,7 +202,7 @@ test("a button faded on purpose (BarUse: unused) is faint for that reason", func
 	wow.login({})
 	ns.BarUseFaded = function(slot) return slot == 2 end
 	Settle()
-	near(ActionButton2:GetAlpha(), 0.3)
+	near(ActionButton2:GetAlpha(), 0.3, 0.02)
 	ns.ReadyDebug()
 	ok(wow.printed[#wow.printed]:find("unused 1", 1, true), wow.printed[#wow.printed])
 end)

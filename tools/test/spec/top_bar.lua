@@ -3,27 +3,23 @@
 -- And the room in your bags, on the band and on MenuBar's bags word: ordinary bags only, a quiver apart.
 -- (The coins themselves, Items.Coins: spec/tooltip.lua.)
 
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 local ns = wow.load()
 
 local REALM, ME = wow.player.realm, wow.player.name
 
--- The band's gold word.
-local function GoldWord()
+-- The band's word for this ("gold", "bags").
+local function Word(key)
 	for _, child in ipairs({ SereneTopBar:GetChildren() }) do
-		if rawget(child, "key") == "gold" then return child end
+		if rawget(child, "key") == key then return child end
 	end
 end
 
--- The gold tooltip, as left and right words, one pair per line.
-local function Tip()
-	local word = GoldWord()
+-- A word's tooltip (the gold word's), as left and right words, one pair per line.
+local function Tip(key)
+	local word = Word(key or "gold")
 	word:GetScript("OnEnter")(word)
-	local lines = {}
-	for index = 1, GameTooltip:NumLines() do
-		local left, right = _G["GameTooltipTextLeft" .. index], _G["GameTooltipTextRight" .. index]
-		lines[#lines + 1] = { left and left:GetText() or "", right and right:IsShown() and right:GetText() or "" }
-	end
-	return lines
+	return tipLines()
 end
 
 -- The line whose left words contain this, and its right words.
@@ -95,33 +91,18 @@ end)
 
 -- Bags -------------------------------------------------------------------------------------------------------------------
 
-local function Word(key)
-	for _, child in ipairs({ SereneTopBar:GetChildren() }) do
-		if rawget(child, "key") == key then return child end
-	end
-end
-
 test("the bags word: the room in your ordinary bags; a quiver's on its own in the tooltip", function()
 	wow.bags[0] = { size = 4, [1] = { id = 2589, count = 5 } }
 	wow.bags[1] = { size = 6, family = 1 }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login()
 	ok(Word("bags").text:GetText():find("3", 1, true), "3 free, the quiver's 6 not counted")
-	local word = Word("bags")
-	word:GetScript("OnEnter")(word)
-	local quiver
-	for index = 1, GameTooltip:NumLines() do
-		if (_G["GameTooltipTextLeft" .. index]:GetText() or ""):find("Bag 1", 1, true) then
-			quiver = _G["GameTooltipTextRight" .. index]:GetText()
-		end
-	end
+	local quiver = Line(Tip("bags"), "Bag 1")
 	ok(quiver and quiver:find("6 of 6", 1, true), "the quiver on its own (got " .. tostring(quiver) .. ")")
 	clean()
 end)
 
 test("bags full: the band comes back by itself (on hover otherwise), the word in red", function()
 	wow.bags[0] = { size = 2, [1] = { id = 2589, count = 5 }, [2] = { id = 2589, count = 5 } }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login({ topShow = "hover" })
 	ok(ns.TopNeeded(false), "wanted, full")
 	ok(Word("bags").text:GetText():find("0", 1, true), "none free")
@@ -133,7 +114,6 @@ end)
 test("the menu band's bags word: the room left in the ordinary bags", function()
 	wow.bags[0] = { size = 4, [1] = { id = 2589, count = 5 } }
 	wow.bags[1] = { size = 6, family = 1 }
-	wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20 }
 	Login()
 	local word
 	for _, child in ipairs({ SereneMenuBar:GetChildren() }) do
