@@ -452,9 +452,7 @@ DEF.gold = {
 			table.sort(others, function(a, b) return a.money > b.money end)
 			tip:AddLine(" ")
 			for _, other in ipairs(others) do
-				local color = RAID_CLASS_COLORS and other.class and RAID_CLASS_COLORS[other.class]
-				local name = color and ("|c%s%s|r"):format(color.colorStr or "ffffffff", other.name) or other.name
-				tip:AddDoubleLine(name, Coins(other.money))
+				tip:AddDoubleLine(ns.ClassHex(other.class) .. other.name .. "|r", Coins(other.money))
 			end
 			tip:AddLine(" ")
 			tip:AddDoubleLine(Label("All on " .. realm), Coins(total))
