@@ -109,13 +109,13 @@ Serene never calls `Hide()` on the game's regions, because the game calls `Show(
 
 | Technique | Used for | Where |
 |---|---|---|
-| Alpha 0, held there by hooks | Regions the game keeps re-showing or re-fading | Units (`PutAway`), MenuBar (`Away`), ActionBars |
-| Reparented to a frame that's never shown | Art with animations, which would restore its alpha | CastBar (`hidden`), Units, Chat and Minimap (`Tuck`), Toasts (`PutAway` into `attic`) |
+| Alpha 0, held there by hooks | Regions the game keeps re-showing or re-fading | Units and Party (`PutAway`), MenuBar (`Away`), ActionBars |
+| Reparented to a frame that's never shown | Art with animations, which would restore its alpha | CastBar, Chat and Minimap (`Tuck`, into `hidden`), Toasts (`PutAway`, into `attic`) |
 | Silenced: alpha 0 and scale 0.01, re-applied from `SetAlpha`/`SetScale` hooks | Frames that must stay shown and keep working but must not catch the mouse | The game's aura containers (AuraFrame, UnitAuras), through `ns.Silence` in Core |
 | The whole window reparented into a hidden frame | Bag windows: `IsShown()` still reports true, so the game's open/closed state can drive Serene's | Bags |
-| Alpha 0 and moved off-screen | A window that has to stay really open, with its right-click selling, confirmations and closing | Vendor (MerchantFrame), Mail (MailFrame) |
+| Alpha 0 and moved off-screen | A window that has to stay really open, with its right-click selling, confirmations and closing | `ns.Window.Aside` in Window.lua: Vendor (MerchantFrame) and Mail (MailFrame) through `Window.Stand`, which keeps the window aside for a visit and out of the game's panel layout; Bags (the game's bank page, while it buys a new bank's first tab) |
 
-The function names aren't consistent between files: `PutAway` holds alpha at 0 in Units.lua but reparents into an attic in Toasts.lua, so read the function before assuming which technique it is.
+Function names aren't consistent between files, so read the function before assuming what it does. `PutAway` holds alpha at 0 in Units.lua and Party.lua but reparents into an attic in Toasts.lua; `Hold` sets alpha 0 in Units and Party but saves a region's points in Stacks; `Look` is the aura look in Auras and PartyAuras but the pass over what to show in Fade, Hints and Ready; `Words` and `Text` mean something different in nearly every file that has one.
 
 ### The `holding` flag
 
