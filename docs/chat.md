@@ -34,7 +34,7 @@ The game keeps re-placing the input line and the tab dock. `AlignAll` runs every
 
 ### Backdrops and fades
 
-`DrawLines` runs every frame. For each visible line it places a backdrop (`Veil`) on `under` and gives it the line's own alpha, so the backdrop fades out with the message. A backdrop reaches half the line spacing above and below its line, so two neighbours meet exactly; if they overlapped, the doubled darkness would read as a line between messages. `under` is a child of UIParent, which already applies UIParent's alpha (set by rest mode), so `DrawWindow` divides that back out to match what you actually see on the message. `TAIL` is 0, so the backdrop fills the window's width and the gradient tail code is unused. Gradients keep their opacity in their colours and ignore `SetAlpha`, which is why `Tail` rebuilds the gradient instead of fading it.
+`DrawLines` runs every frame. For each visible line it places a backdrop (`Veil`) as wide as the window on `under` and gives it the line's own alpha, so the backdrop fades out with the message. A backdrop reaches half the line spacing above and below its line, so two neighbours meet exactly; if they overlapped, the doubled darkness would read as a line between messages. `under` is a child of UIParent, which already applies UIParent's alpha (set by rest mode), so `DrawWindow` divides that back out to match what you actually see on the message.
 
 `MarkOf` decides whether a line gets a coloured edge: gold with a light tint when someone else's message names you, violet for whispers. It only re-reads a line when its words change, and treats secret text as unmarked.
 
