@@ -70,7 +70,6 @@ test("a secret line, or one another addon's AddMessage changed, is left as it is
 	local secret = wow.secret(GUILD_BOB .. "x")
 	ChatFrame1:AddMessage(secret)
 	ok(ChatFrame1.lines[1].message == secret)
-	wow.printed[#wow.printed] = nil -- (the stub's scan for red lines can't read a secret)
 	clean()
 end)
 

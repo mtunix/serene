@@ -81,7 +81,7 @@ end
 
 function said(pattern)
 	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
+		if type(line) == "string" and not wow.isSecret(line) and line:find(pattern) then return line end
 	end
 end
 

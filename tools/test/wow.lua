@@ -2027,7 +2027,10 @@ end
 function wow.redLines()
 	local found = {}
 	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find("|cffff6060", 1, true) then found[#found + 1] = line end
+		-- (a secret line can't be read: the addon printed nothing red through it)
+		if type(line) == "string" and not wow.isSecret(line) and line:find("|cffff6060", 1, true) then
+			found[#found + 1] = line
+		end
 	end
 	return found
 end
