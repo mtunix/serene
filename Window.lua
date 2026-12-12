@@ -1,8 +1,16 @@
 local _, ns = ...
-local Safe = ns.Safe
 
--- What Serene's own windows share (the bags and bank, the merchant's, the mailbox's). Nothing shown by itself.
---   ns.Window.Aside(frame, away, home)  one of the game's windows out of sight, still open; or back in its place
+-- What Serene's own windows share (the bags and bank, "make room", the small menu, the merchant's, the mailbox's).
+-- Nothing shown by itself.
+--   ns.Window.Glass(frame, alpha)       dark glass over the frame, a soft gold rule along its top
+--   Text(parent, font, color)           a line of text
+--   Word(parent, text, onClick, tip)    a word to click: muted (gold when on), white under the mouse, a tooltip
+--   HideTooltip()                       the game's tooltip put away
+--   Scroll(win, width, step)            a list in the window that the mouse wheel moves (step: a row), and its
+--                                       thumb (win.thumb); Thumb(win, scroll, child) places it again
+--   Wheel(scroll, child, step, after)   the mouse wheel on a frame that scrolls
+--   Soon(Draw, Win)                     a draw on the next frame, however many events ask for one in this one
+--   Aside(frame, away, home)            one of the game's windows out of sight, still open; or back in its place
 --                                       (home: with no place of its own, where the game's left panel opens)
 --   Stand(spec)                         a window of the game's that Serene's stands in for through a visit (the
 --                                       merchant's, the mailbox's): kept open, out of sight, out of the game's
@@ -11,9 +19,118 @@ local Safe = ns.Safe
 local Window = {}
 ns.Window = Window
 
+local Safe, Clean = ns.Safe, ns.Clean
+local INK, MUTED_RGB = ns.INK, ns.MUTED_RGB
+local GOLD = { 1, 0.82, 0.35 }
+local GLASS = 0.9
 local OFF_SCREEN = -10000 -- (the game's window this far left: open, out of sight)
 
 local function G(name) return rawget(_G, name) end
+
+-- Serene's windows ---------------------------------------------------------------------------------------------------
+
+function Window.Glass(frame, alpha)
+	local ground = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+	ground:SetAllPoints()
+	ground:SetColorTexture(INK[1], INK[2], INK[3], alpha or GLASS)
+	local rule = frame:CreateTexture(nil, "BORDER")
+	rule:SetHeight(1)
+	rule:SetPoint("TOPLEFT")
+	rule:SetPoint("TOPRIGHT")
+	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	return ground, rule
+end
+
+function Window.Text(parent, font, color)
+	local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+	text:SetJustifyH("LEFT")
+	if color then text:SetTextColor(color[1], color[2], color[3]) end
+	return text
+end
+
+-- A word in a header or foot: muted (gold when on), white under the mouse, a tooltip with what a click does.
+function Window.Word(parent, text, onClick, tip)
+	local word = CreateFrame("Button", nil, parent)
+	word:SetHeight(18)
+	word:RegisterForClicks("AnyUp")
+	word.text = Window.Text(word, "GameFontHighlightSmall", MUTED_RGB)
+	word.text:SetPoint("CENTER")
+	function word:SetWords(words)
+		self.text:SetText(words)
+		self:SetWidth(math.ceil(Clean(Safe(self.text.GetStringWidth, self.text)) or 30) + 6)
+	end
+	function word:Paint()
+		local color = self.on and GOLD or MUTED_RGB
+		self.text:SetTextColor(color[1], color[2], color[3])
+	end
+	word:SetWords(text)
+	word:SetScript("OnClick", function(self, button) onClick(self, button) end)
+	word:SetScript("OnEnter", function(self)
+		self.text:SetTextColor(1, 1, 1)
+		if tip and ns.ShowTip then ns.ShowTip(self, tip, "ANCHOR_TOP") end
+	end)
+	word:SetScript("OnLeave", function(self)
+		self:Paint()
+		if ns.HideTip then ns.HideTip() end
+	end)
+	return word
+end
+
+function Window.HideTooltip()
+	local hide = G("GameTooltip_Hide")
+	if hide then Safe(hide) else GameTooltip:Hide() end
+end
+
+-- (the list longer than its room: a thin gold line tells where)
+function Window.Thumb(win, scroll, child)
+	local below = math.max(0, (child:GetHeight() or 0) - (scroll:GetHeight() or 0))
+	local seen = scroll:GetHeight() or 0
+	if below <= 0 or seen <= 0 then return win.thumb:Hide() end
+	local length = math.max(24, seen * seen / (below + seen))
+	local at = (seen - length) * (scroll:GetVerticalScroll() / below)
+	win.thumb:ClearAllPoints()
+	win.thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 3, -at)
+	win.thumb:SetHeight(length)
+	win.thumb:Show()
+end
+
+-- (three steps a turn of the wheel; after: once it has moved)
+function Window.Wheel(scroll, child, step, after)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		local below = math.max(0, (child:GetHeight() or 0) - (self:GetHeight() or 0))
+		self:SetVerticalScroll(math.max(0, math.min(below, self:GetVerticalScroll() - delta * step * 3)))
+		if after then after() end
+	end)
+end
+
+-- The list's frame and what it holds (width wide, as tall as its rows), placed by the window.
+function Window.Scroll(win, width, step)
+	local scroll = CreateFrame("ScrollFrame", nil, win)
+	local child = CreateFrame("Frame", nil, scroll)
+	child:SetSize(width, 1)
+	scroll:SetScrollChild(child)
+	win.thumb = win:CreateTexture(nil, "OVERLAY")
+	win.thumb:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
+	win.thumb:SetWidth(2)
+	win.thumb:Hide()
+	Window.Wheel(scroll, child, step, function() Window.Thumb(win, scroll, child) end)
+	return scroll, child
+end
+
+-- (the window's events folded into one draw: Draw on the next frame, only while Win(), the window, shows)
+function Window.Soon(Draw, Win)
+	local ticker = CreateFrame("Frame")
+	ticker:Hide()
+	ticker:SetScript("OnUpdate", function(self)
+		self:Hide()
+		Draw()
+	end)
+	return function()
+		local win = Win()
+		if win and win:IsShown() then ticker:Show() end
+	end
+end
 
 -- The game's windows ---------------------------------------------------------------------------------------------------
 

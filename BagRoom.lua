@@ -9,10 +9,10 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   ns.BagRoom.Suggest(win, live)   each refresh of the bags: the suggestion read again
 --   ns.BagRoom.Suggested()          "bag:slot" of the item suggested, its cell to glow (nil: none)
 
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
-local GOLD = { 1, 0.82, 0.35 }
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
+local Text = ns.Window.Text -- (what Serene's windows share: Window.lua)
 local bags = ns.bags -- (the bags' measures and words: Bags.lua)
-local SIZE, PAD, GLASS, Text, Word, Drags = bags.SIZE, bags.PAD, bags.GLASS, bags.Text, bags.Word, bags.Drags
+local SIZE, PAD, Word, Drags = bags.SIZE, bags.PAD, bags.Word, bags.Drags
 local Refresh, Window, Kept, Keep, SpecialKind = bags.Refresh, bags.Window, bags.Kept, bags.Keep, bags.SpecialKind
 
 local Items = ns.Items
@@ -109,14 +109,7 @@ local function MakeRoom()
 	room:EnableMouse(true)
 	room:Hide()
 	Drags(room, bags) -- (Shift and drag: the bags move, the glass with them)
-	local ground = room:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], GLASS)
-	local rule = room:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	ns.Window.Glass(room)
 
 	room.title = Text(room, "GameFontNormalSmall", MUTED_RGB)
 	room.title:SetPoint("TOPLEFT", room, "TOPLEFT", PAD, -10)
@@ -159,8 +152,8 @@ local function MakeRoom()
 	room.delete = Word(bags, "delete", Delete)
 	room.delete:SetParent(room)
 	room.delete:SetPoint("BOTTOMRIGHT", room, "BOTTOMRIGHT", -PAD + 3, PAD - 2)
-	room.delete.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-	room.delete:HookScript("OnLeave", function(self) self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end)
+	room.delete.on = true
+	room.delete:Paint()
 	room.skip = Word(bags, "skip", Skip, function(tooltip)
 		tooltip:AddLine("Skip", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(ns.MUTED .. "The next cheapest, for now|r", nil, nil, nil, true)

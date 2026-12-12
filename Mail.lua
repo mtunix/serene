@@ -18,7 +18,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- The game's window stays open, out of sight: sending, its confirmations, closing the mailbox.
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local MUTED = ns.MUTED
 local GOLD = { 1, 0.82, 0.35 }
 local GOLD_CODE = "|cffffd159"
@@ -27,7 +27,6 @@ local WIDTH, PAD = 400, 12
 local HEAD, ROW, FOOT = 30, 34, 36
 local FEWEST, MOST = 6, 12      -- mails the list shows (more: the mouse wheel)
 local ICON, CELL, LOCK = 24, 30, 14
-local GLASS = 0.9
 local TAKE_DELAY = 0.15         -- seconds between two takes, as the game's own "Open All" waits
 local ANSWER = 2                -- seconds a take waits for the server's answer at most
 local TRIES = 3                 -- a take the server keeps answering without change: left after this many
@@ -37,6 +36,9 @@ local ATTACHMENTS = rawget(_G, "ATTACHMENTS_MAX_RECEIVE") or 16
 local COIN = "Interface\\Icons\\INV_Misc_Coin_01"
 
 local function G(name) return rawget(_G, name) end
+
+local Window = ns.Window -- (what Serene's windows share: Window.lua)
+local Text, Word, HideTooltip = Window.Text, Window.Word, Window.HideTooltip
 
 local Items = ns.Items
 local Coins = Items.Coins
@@ -343,46 +345,6 @@ end
 
 -- The window ---------------------------------------------------------------------------------------------------------------
 
-local function Text(parent, font, color)
-	local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-	text:SetJustifyH("LEFT")
-	if color then text:SetTextColor(color[1], color[2], color[3]) end
-	return text
-end
-
--- A word: muted (gold when on), white under the mouse, a tooltip with what a click does.
-local function Word(parent, text, onClick, tip)
-	local word = CreateFrame("Button", nil, parent)
-	word:SetHeight(18)
-	word:RegisterForClicks("AnyUp")
-	word.text = Text(word, "GameFontHighlightSmall", MUTED_RGB)
-	word.text:SetPoint("CENTER")
-	function word:SetWords(words)
-		self.text:SetText(words)
-		self:SetWidth(math.ceil(Clean(Safe(self.text.GetStringWidth, self.text)) or 30) + 6)
-	end
-	function word:Paint()
-		local color = self.on and GOLD or MUTED_RGB
-		self.text:SetTextColor(color[1], color[2], color[3])
-	end
-	word:SetWords(text)
-	word:SetScript("OnClick", function(self, button) onClick(self, button) end)
-	word:SetScript("OnEnter", function(self)
-		self.text:SetTextColor(1, 1, 1)
-		if tip and ns.ShowTip then ns.ShowTip(self, tip, "ANCHOR_TOP") end
-	end)
-	word:SetScript("OnLeave", function(self)
-		self:Paint()
-		if ns.HideTip then ns.HideTip() end
-	end)
-	return word
-end
-
-local function HideTooltip()
-	local hide = G("GameTooltip_Hide")
-	if hide then Safe(hide) else GameTooltip:Hide() end
-end
-
 -- Its days left in a few words: "12 d", "5 h" (amber when few).
 local function Days(days)
 	if type(days) ~= "number" then return nil end
@@ -676,19 +638,6 @@ end
 
 -- The list, the header and the foot ------------------------------------------------------------------------------------
 
--- (the list longer than its room: a thin gold line tells where)
-local function Thumb()
-	local below = math.max(0, (child:GetHeight() or 0) - (scroll:GetHeight() or 0))
-	local seen = scroll:GetHeight() or 0
-	if below <= 0 or seen <= 0 then return win.thumb:Hide() end
-	local length = math.max(24, seen * seen / (below + seen))
-	local at = (seen - length) * (scroll:GetVerticalScroll() / below)
-	win.thumb:ClearAllPoints()
-	win.thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 3, -at)
-	win.thumb:SetHeight(length)
-	win.thumb:Show()
-end
-
 -- The header: the ways of collecting, each only when it would take something (and "stop" while it does); on the
 -- send page only "stop".
 local function Head(list)
@@ -784,7 +733,7 @@ Draw = function()
 	if scroll:GetVerticalScroll() > below then scroll:SetVerticalScroll(below) end
 	win.empty:SetText(checked and "No mail" or "Checking the mail...")
 	win.empty:SetShown(list[1] == nil)
-	Thumb()
+	Window.Thumb(win, scroll, child)
 end
 
 -- Beside Serene's bags (their foot level with its), or where the game's window opens.
@@ -807,14 +756,7 @@ local function MakeWindow()
 	win:SetSize(WIDTH, 300)
 	win:Hide()
 
-	local ground = win:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], GLASS)
-	local rule = win:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	Window.Glass(win)
 
 	-- the header: "Mail"; the ways of collecting; a quiet cross
 	win.close = Word(win, "×", function() win:Hide() end)
@@ -840,22 +782,9 @@ local function MakeWindow()
 	win.stop:Paint()
 
 	-- the list
-	scroll = CreateFrame("ScrollFrame", nil, win)
+	scroll, child = Window.Scroll(win, WIDTH - 12, ROW)
 	scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -HEAD)
 	scroll:SetPoint("TOPRIGHT", win, "TOPRIGHT", -6, -HEAD)
-	child = CreateFrame("Frame", nil, scroll)
-	child:SetSize(WIDTH - 12, 1)
-	scroll:SetScrollChild(child)
-	scroll:EnableMouseWheel(true)
-	scroll:SetScript("OnMouseWheel", function(self, delta)
-		local below = math.max(0, child:GetHeight() - (self:GetHeight() or 0))
-		self:SetVerticalScroll(math.max(0, math.min(below, self:GetVerticalScroll() - delta * ROW * 3)))
-		Thumb()
-	end)
-	win.thumb = win:CreateTexture(nil, "OVERLAY")
-	win.thumb:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
-	win.thumb:SetWidth(2)
-	win.thumb:Hide()
 	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.empty:SetPoint("TOP", scroll, "TOP", 0, -24)
 	win.more = Text(child, "GameFontHighlightSmall", MUTED_RGB)
@@ -918,16 +847,7 @@ end
 
 -- Events -------------------------------------------------------------------------------------------------------------------
 
-local ticker = CreateFrame("Frame")
-ticker:Hide()
-ticker:SetScript("OnUpdate", function(self)
-	self:Hide()
-	Draw()
-end)
-
-local function Soon()
-	if win and win:IsShown() then ticker:Show() end
-end
+local Soon = Window.Soon(Draw, function() return win end)
 
 local function OnEvent(_, event, kind)
 	if ns.MailSend then ns.MailSend.OnEvent(event) end
@@ -972,8 +892,7 @@ end
 ns.MailInbox, ns.MailLocked, ns.MailCollect = Inbox, Locked, Collect -- (tests)
 
 -- (the window's measures and words, for the send page: MailSend.lua)
-ns.mail = { G = G, Word = Word, Text = Text, HideTooltip = HideTooltip, PAD = PAD, WIDTH = WIDTH, HEAD = HEAD,
-	FOOT = FOOT }
+ns.mail = { G = G, PAD = PAD, WIDTH = WIDTH, HEAD = HEAD, FOOT = FOOT }
 
 -- (/serene debug: the mailbox, the game's window, the locks, collecting)
 function ns.MailDebug()

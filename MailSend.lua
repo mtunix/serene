@@ -10,8 +10,10 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- Once sent, the page is cleared but for the name: the next mail goes to the same person.
 -- The game's own sending underneath: what is attached, the postage, its confirmations.
 
-local mail = ns.mail -- (the window's measures and words: Mail.lua)
-local G, Word, Text, HideTooltip = mail.G, mail.Word, mail.Text, mail.HideTooltip
+local mail = ns.mail -- (the window's measures: Mail.lua)
+local G = mail.G
+local Window = ns.Window -- (what Serene's windows share: Window.lua)
+local Word, Text, HideTooltip = Window.Word, Window.Text, Window.HideTooltip
 local PAD, WIDTH = mail.PAD, mail.WIDTH
 local SOFT, MUTED_RGB, MUTED = ns.SOFT_RGB, ns.MUTED_RGB, ns.MUTED
 
@@ -377,11 +379,7 @@ local function Letter()
 	body:SetScript("OnUpdate", function(self, elapsed) Safe(G("ScrollingEdit_OnUpdate"), self, elapsed, frame) end)
 	frame:EnableMouse(true)
 	frame:SetScript("OnMouseDown", function() body:SetFocus() end)
-	frame:EnableMouseWheel(true)
-	frame:SetScript("OnMouseWheel", function(self, delta)
-		local below = math.max(0, (body:GetHeight() or 0) - (self:GetHeight() or 0))
-		self:SetVerticalScroll(math.max(0, math.min(below, self:GetVerticalScroll() - delta * 14 * 3)))
-	end)
+	Window.Wheel(frame, body, 14)
 	return frame, body
 end
 

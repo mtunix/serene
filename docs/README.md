@@ -58,7 +58,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `Actions.lua` | Answers questions about the action buttons and their slots (`ns.Actions`) for every bar file. |
 | `Items.lua` | Reads bag slots and the bank's containers and decides each item's section, and so what counts as junk (`ns.Items`), for the bags, merchant and tooltips. |
 | `Inventory.lua` | Remembers every character's bags, bank, money and class (`ns.Inventory`), and adds their counts to item tooltips. |
-| `Window.lua` | Holds what Serene's own windows share (`ns.Window`): a game's window set aside out of sight, and the stand-in pattern of the merchant's and the mailbox's windows. |
+| `Window.lua` | Holds what Serene's own windows share (`ns.Window`): the glass, words, scrolling lists and one-frame draws, a game's window set aside out of sight, and the stand-in pattern of the merchant's and the mailbox's windows. |
 | `Tooltip.lua` | Puts tooltips on glass, quietens their colours and fades them; its `ns.ShowTip` and `ns.HideTip` are used by most files. |
 | `Chat.lua` | Puts each chat message on its own glass, shows the tabs as words and widens the window as Edit Mode allows. |
 | `ChatLoot.lua` | Folds loot, rolls, money, experience and reputation messages into a few short lines. |
