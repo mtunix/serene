@@ -8,7 +8,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   ns.Inventory.Characters(), Mine()       every character on this realm; yours (its money and class kept fresh)
 --   Remember(where, entries, free, special) "bags" or "bank", as just scanned
 --   Remembered(name, where)                 a character's, as entries again: entries, free, special, character
---   ClassHex(class)                         a class's colour, as a text colour
+--   ClassHex(class)                         a class's colour, as a text colour (Core's ns.ClassHex)
 
 local IdOf = ns.Items.IdOf
 local countsIndex -- itemID -> { name -> { bags, bank } }, built when asked
@@ -54,16 +54,8 @@ local function Remembered(name, where)
 	return entries, { count = character[where .. "Free"] or 0 }, character[where .. "Special"] or {}, character
 end
 
-local function ClassHex(class)
-	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
-	local color = colors and class and colors[class]
-	if not color then return ns.SOFT end
-	return ("|cff%02x%02x%02x"):format(color.r * 255, color.g * 255, color.b * 255)
-end
-
-
 ns.Inventory = { Characters = Characters, Mine = Mine, Remember = Remember, Remembered = Remembered,
-	ClassHex = ClassHex }
+	ClassHex = ns.ClassHex }
 
 -- Counts in item tooltips -------------------------------------------------------------------------------------------------
 
@@ -116,7 +108,7 @@ local function OnItemTooltip(tooltip, data)
 	tooltip:AddLine(" ")
 	for _, name in ipairs(others) do
 		local character = Characters()[name] or {}
-		tooltip:AddDoubleLine(ClassHex(character.class) .. name .. "|r", ns.MUTED .. CountWords(holders[name]) .. "|r")
+		tooltip:AddDoubleLine(ns.ClassHex(character.class) .. name .. "|r", ns.MUTED .. CountWords(holders[name]) .. "|r")
 	end
 	if (tonumber(Clean(tooltip.shownMoneyFrames)) or 0) == 0 then tooltip:Show() end
 end

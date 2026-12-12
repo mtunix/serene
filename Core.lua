@@ -263,6 +263,17 @@ ns.MUTED_RGB = { 0.56, 0.56, 0.56 }
 ns.SOFT_RGB = { 0.91, 0.894, 0.855 }
 ns.INK = { 0.035, 0.04, 0.05 }  -- the glass
 
+-- A class's colour as a text colour ("|cff..."), from its token ("MAGE"); warm white for a class not known. (An
+-- addon's own class colours, CUSTOM_CLASS_COLORS, before the game's.)
+function ns.ClassHex(class)
+	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
+	local color = type(class) == "string" and ((colors and colors[class])
+		or (C_ClassColor and ns.Safe(C_ClassColor.GetClassColor, class))) or nil
+	if type(color) ~= "table" or type(color.r) ~= "number" then return ns.SOFT end
+	local function B(v) return math.floor(v * 255 + 0.5) end
+	return ("|cff%02x%02x%02x"):format(B(color.r), B(color.g), B(color.b))
+end
+
 -- WoW's character, quietly: a hairline of its gold ---------------------------------------------------------------
 ns.LINE = { 1, 0.82, 0.35, 0.45 } -- the game's gold, soft
 

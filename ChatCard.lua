@@ -53,15 +53,6 @@ local function ClassFile(localized)
 	return (localized:upper():gsub("%s", "")) -- (not in the game's lists: the English token, as a guess)
 end
 
-local function ClassColor(file)
-	local color = file and ((C_ClassColor and Safe(C_ClassColor.GetClassColor, file))
-		or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]))
-	if type(color) == "table" and color.r then
-		local function B(v) return math.floor(v * 255 + 0.5) end
-		return ("|cff%02x%02x%02x"):format(B(color.r), B(color.g), B(color.b))
-	end
-end
-
 -- Remembering ---------------------------------------------------------------------------------------------------------
 
 -- Into what is known of a player, the values given (only those known; a newer one over an older one).
@@ -210,7 +201,7 @@ local function Show(owner, name, lineID)
 	local card = known[Key(name)] or {}
 
 	local shown = Text(Safe(Ambiguate, name, "none")) or name
-	local color = ClassColor(card.classFile) or SOFT
+	local color = ns.ClassHex(card.classFile)
 	ns.ShowTip(owner, function(tip)
 		tip:AddLine(color .. shown .. "|r" .. (live.away and (MUTED .. "  " .. live.away .. "|r") or ""))
 

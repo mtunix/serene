@@ -899,11 +899,6 @@ PlaceCard = function(tooltip)
 	return top and (top - drop - RACE_SIZE - CLASS_OUT) or nil
 end
 
-local function Hex(color)
-	if type(color) ~= "table" or type(color.r) ~= "number" then return nil end
-	return ("|cff%02x%02x%02x"):format(color.r * 255, color.g * 255, color.b * 255)
-end
-
 local function SetRow(tooltip, index, left, right, rightColor)
 	local line, other = Line(tooltip, "Left", index), Line(tooltip, "Right", index)
 	if not line then return end
@@ -948,8 +943,7 @@ local function Card(tooltip, data)
 	local female = Clean(Safe(UnitSex, unit)) == 3 -- (1 unknown, 2 male, 3 female)
 
 	-- the words
-	local colors = _G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS
-	local classColor = Hex(colors and colors[classFile]) or ns.SOFT
+	local classColor = ns.ClassHex(classFile)
 	local status = Clean(Safe(UnitIsAFK, unit)) and (_G.AFK or "AFK")
 		or Clean(Safe(UnitIsDND, unit)) and (_G.DND or "DND")
 		or Clean(Safe(UnitIsDeadOrGhost, unit)) and (_G.DEAD or "Dead") or nil
