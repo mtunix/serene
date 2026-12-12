@@ -293,17 +293,6 @@ ns.UnitHealthColor, ns.UnitPowerColor = HealthColor, PowerColor
 
 -- The bars -----------------------------------------------------------------------------------------------------------
 
--- The art's mask off the fill (its slanted, rounded ends), squared.
-local function Unmask(bar)
-	local fill = Safe(bar.GetStatusBarTexture, bar)
-	if type(fill) ~= "table" or not fill.GetNumMaskTextures then return end
-	local count = Clean(Safe(fill.GetNumMaskTextures, fill)) or 0
-	for index = count, 1, -1 do -- (from the end: taking one off moves the ones after it down)
-		local mask = Safe(fill.GetMaskTexture, fill, index)
-		if mask then pcall(fill.RemoveMaskTexture, fill, mask) end
-	end
-end
-
 local Paint -- (below)
 local FitDragon -- (below)
 local PartyWidth, PlaceParty, Number, Edge -- (below: the party's cards)
@@ -333,7 +322,8 @@ Paint = function(bar)
 	pcall(bar.SetStatusBarTexture, bar, FLAT)
 	pcall(bar.SetStatusBarColor, bar, color[1], color[2], color[3], 1)
 	holding = false
-	Unmask(bar)
+	-- (the art's mask off the fill, its slanted, rounded ends: squared. CastBar.lua's, loaded after this file)
+	if ns.Unmask then ns.Unmask(bar) end
 	HookFill(bar) -- (the fill may be a new one)
 end
 

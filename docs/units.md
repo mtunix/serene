@@ -26,7 +26,7 @@ The level badge has no reliable key on this client, so `FindBadges` finds it by 
 
 ### Bars
 
-`Paint` gives a bar a flat white fill in Serene's colour, and `Unmask` takes off the slanted mask the game's art puts on it. `HookBar` hooks `SetStatusBarTexture` and `SetStatusBarColor` on the bar so the game can't put its own look back, and `HookFill` hooks `SetAtlas`, `SetTexture` and `SetVertexColor` on the fill texture as well, because the target frame's classification update sets the atlas on the fill directly, without going through the bar (see [forever-client.md](forever-client.md)).
+`Paint` gives a bar a flat white fill in Serene's colour, and `Unmask` takes off the slanted mask the game's art puts on it (`ns.Unmask`, CastBar.lua's, which does the same for the cast bars; Units.lua loads first, so it is looked up when a bar is painted). `HookBar` hooks `SetStatusBarTexture` and `SetStatusBarColor` on the bar so the game can't put its own look back, and `HookFill` hooks `SetAtlas`, `SetTexture` and `SetVertexColor` on the fill texture as well, because the target frame's classification update sets the atlas on the fill directly, without going through the bar (see [forever-client.md](forever-client.md)).
 
 ### Layout
 
