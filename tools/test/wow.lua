@@ -676,7 +676,11 @@ function Widget:SetOwner(owner, anchor)
 	if S(self).lines then self:ClearLines() end
 	S(self).owner, S(self).anchor, S(self).lines = owner, anchor, {}
 end
-function Widget:GetProcessingTooltipInfo() local d = S(self).data if d then return { tooltipData = d } end end
+function Widget:GetProcessingTooltipInfo()
+	local s = S(self)
+	if s.processing then return s.processing end
+	if s.data then return { tooltipData = s.data } end
+end
 function Widget:GetOwner() return S(self).owner end
 function Widget:IsOwned(owner) return S(self).owner == owner end
 function Widget:GetAnchorType() return S(self).anchor or "ANCHOR_NONE" end
@@ -715,6 +719,38 @@ function Widget:ClearLines()
 		if left then left:SetText(nil) left:Hide() right:SetText(nil) right:Hide() end
 	end
 	s.lines = {}
+end
+-- An item's tooltip as the game writes it: its lines (the item's wow.tooltipData, else its name alone, as for an item
+-- not loaded yet), its data, the TooltipDataProcessor's post-calls for items (each run as the game's, an error kept),
+-- then shown. SetItemByID, SetHyperlink (an item's link) and SetBagItem (what wow.bags holds there) write one.
+local function writeItem(tooltip, id, getter, args)
+	local item = id and wow.items[id]
+	if not item then return end
+	local known = wow.tooltipData["item:" .. id]
+	local lines = known and known.lines or { { leftText = item.name } }
+	tooltip:ClearLines()
+	for _, line in ipairs(lines) do tooltip:AddLine(line.leftText or "", 1, 1, 1) end
+	local info = { type = Enum.TooltipDataType.Item, id = id, hyperlink = wow.link(id), lines = lines }
+	local s = S(tooltip)
+	s.data, s.item = info, { name = item.name, link = wow.link(id), id = id }
+	s.processing = { getterName = getter, getterArgs = args, tooltipData = info }
+	for _, call in ipairs(wow.tooltipPostCalls or {}) do
+		if call[1] == "ALL" or call[1] == Enum.TooltipDataType.Item then
+			wow.call("tooltip post-call", call[2], tooltip, info)
+		end
+	end
+	s.processing = nil
+	tooltip:Show()
+end
+function Widget:SetItemByID(id) writeItem(self, id, "GetItemByID", { id }) end
+function Widget:SetHyperlink(link)
+	local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+	if id then writeItem(self, id, "GetHyperlink", { link }) end
+end
+function Widget:SetBagItem(bag, slot)
+	local b = wow.bags[bag]
+	local entry = b and slot <= (b.size or 0) and b[slot]
+	if entry then writeItem(self, entry.id, "GetBagItem", { bag, slot }) end
 end
 function Widget:GetTooltipData() return S(self).data end
 function Widget:GetPrimaryTooltipData() return S(self).data end
