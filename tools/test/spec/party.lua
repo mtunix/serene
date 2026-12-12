@@ -86,11 +86,7 @@ local function Quiet(class)
 	return { c.r * 0.82 + 0.06, c.g * 0.82 + 0.06, c.b * 0.82 + 0.06 }
 end
 
-local function LastColor(bar)
-	local calls = wow.calls(bar, "SetStatusBarColor")
-	local last = calls[#calls]
-	return last and { last[2], last[3], last[4] }
-end
+local function Colour(bar) local r, g, b = bar:GetStatusBarColor() return { r, g, b } end
 
 local function Near(a, b, what)
 	ok(type(a) == "table" and #a >= 3, (what or "") .. ": a colour (got " .. tostring(a) .. ")")
@@ -114,7 +110,7 @@ test("a tile on glass: the game's art away, its bars flat in the member's colour
 	eq(ally.powerBar.background:GetAlpha(), 0, "the power bar's background")
 	eq(CompactPartyFrame.borderFrame:GetAlpha(), 0, "the group's border")
 	eq(wow.state(ally.healthBar:GetStatusBarTexture()).texture, FLAT, "flat")
-	Near(LastColor(ally.healthBar), Quiet("PRIEST"), "the priest's colour")
+	Near(Colour(ally.healthBar), Quiet("PRIEST"), "the priest's colour")
 	Near(Edge(ally), ns.LINE, "a hairline of soft gold")
 	clean()
 end)
@@ -122,7 +118,7 @@ end)
 test("the game painting its own colour or fill again: Serene's again at once", function()
 	Login()
 	ally.healthBar:SetStatusBarColor(0, 1, 0)
-	Near(LastColor(ally.healthBar), Quiet("PRIEST"), "after the game's colour")
+	Near(Colour(ally.healthBar), Quiet("PRIEST"), "after the game's colour")
 	ally.healthBar:SetStatusBarTexture("Interface\\RaidFrame\\Raid-Bar-Hp-Fill")
 	eq(wow.state(ally.healthBar:GetStatusBarTexture()).texture, FLAT, "after the game's fill")
 	clean()
@@ -132,13 +128,13 @@ test("a member dead, or offline: grey", function()
 	Login()
 	wow.units.party1.dead = true
 	CompactUnitFrame_UpdateHealthColor(ally)
-	Near(LastColor(ally.healthBar), GREY, "dead")
+	Near(Colour(ally.healthBar), GREY, "dead")
 	wow.units.party1.dead = false
 	CompactUnitFrame_UpdateHealthColor(ally)
-	Near(LastColor(ally.healthBar), Quiet("PRIEST"), "alive again")
+	Near(Colour(ally.healthBar), Quiet("PRIEST"), "alive again")
 	UnitIsConnected = function(unit) return unit ~= "party1" end
 	CompactUnitFrame_UpdateHealthColor(ally)
-	Near(LastColor(ally.healthBar), GREY, "offline")
+	Near(Colour(ally.healthBar), GREY, "offline")
 	clean()
 end)
 
@@ -336,7 +332,7 @@ test("a party member's portrait frame: a card like the target's, its auras Seren
 	eq(card.Texture:GetAlpha(), 0, "the game's ring away")
 	local health = card.HealthBarContainer.HealthBar
 	eq(wow.state(health:GetStatusBarTexture()).texture, FLAT, "flat")
-	Near(LastColor(health), Quiet("PRIEST"), "the priest's colour")
+	Near(Colour(health), Quiet("PRIEST"), "the priest's colour")
 	local h = ns.PartyAurasHolders()[card]
 	ok(h, "Serene's auras")
 	eq(Last(h.containers[1], "SetUnit")[2], "party1")

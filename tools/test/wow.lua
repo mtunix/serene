@@ -624,9 +624,16 @@ function Widget:GetStatusBarTexture()
 	s.barTexture = s.barTexture or self:CreateTexture()
 	return s.barTexture
 end
-function Widget:GetStatusBarColor() return 1, 1, 1, 1 end
+-- (the colour tints the fill, as in game: its texture's vertex colour)
+function Widget:SetStatusBarColor(r, g, b, a)
+	local s = S(self)
+	s.barColor = { r, g, b, a or 1 }
+	if s.barTexture then s.barTexture:SetVertexColor(r, g, b, a) end
+end
+function Widget:GetStatusBarColor() local c = S(self).barColor or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end
 function Widget:GetOrientation() return "HORIZONTAL" end
-function Widget:GetReverseFill() return false end
+function Widget:SetReverseFill(reverse) S(self).reverse = reverse and true or false end
+function Widget:GetReverseFill() return S(self).reverse or false end
 function Widget:GetThumbTexture() return S(self).thumb end
 function Widget:SetThumbTexture(t) S(self).thumb = type(t) == "table" and t or self:CreateTexture() end
 function Widget:SetCooldown(start, duration) S(self).cooldown = { start, duration } end
