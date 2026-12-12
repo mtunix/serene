@@ -1146,9 +1146,32 @@ function GetMacroIndexByName(name)
 	for index, macro in pairs(wow.macroList) do if macro == name then return index end end
 	return 0
 end
-function GetMacroInfo() end
-function CreateMacro(name) table.insert(wow.macroList, name) return #wow.macroList end
-function EditMacro() end
+-- (a macro's icon and body by its index: wow.macroBodies[index] = { icon, body }. Making or changing one is
+-- protected: in a fight the game refuses it, kept in wow.blocked)
+wow.macroBodies = {}
+wow.blocked = {}
+function GetMacroInfo(macro)
+	local index = type(macro) == "number" and macro or GetMacroIndexByName(macro)
+	local name = wow.macroList[index]
+	if not name then return nil end
+	local m = wow.macroBodies[index] or {}
+	return name, m.icon or 134400, m.body or ""
+end
+function CreateMacro(name, icon, body)
+	if InCombatLockdown() then table.insert(wow.blocked, "CreateMacro") return nil end
+	table.insert(wow.macroList, name)
+	wow.macroBodies[#wow.macroList] = { icon = icon, body = body }
+	return #wow.macroList
+end
+function EditMacro(index, name, icon, body)
+	if InCombatLockdown() then table.insert(wow.blocked, "EditMacro") return nil end
+	if type(index) ~= "number" or not wow.macroList[index] then return nil end
+	wow.macroList[index] = name or wow.macroList[index]
+	wow.macroBodies[index] = { icon = icon, body = body }
+	-- (the game tells of it, as it does of every change to the macros)
+	C_Timer.After(0, function() wow.fire("UPDATE_MACROS") end)
+	return index
+end
 function PickupMacro(index)
 	local name = wow.macroList[index]
 	if name then wow.cursor = { "macro", index, text = name } end
@@ -1217,11 +1240,16 @@ C_Item = {
 	GetItemMaxStackSizeByID = function(id) local i = wow.items[idOf(id)] return i and (i.stack or 1) end,
 	GetItemFamily = function(id) local i = wow.items[idOf(id)] return i and (i.family or 0) end, -- (the bags it goes in: 1 a quiver...)
 	GetItemIconByID = function(id) local i = wow.items[idOf(id)] return i and (i.icon or 134400) end,
-	GetItemSpell = function() end,
+	-- (the spell an item casts when used: its spell field, a spell id in wow.spells)
+	GetItemSpell = function(item)
+		local i = wow.items[idOf(item) or 0]
+		local spell = i and i.spell and wow.spells[i.spell]
+		if spell then return spell.name, i.spell end
+	end,
 	IsItemDataCachedByID = function() return true end,
 	RequestLoadItemDataByID = function() end,
 	DoesItemExistByID = function(id) return wow.items[idOf(id)] ~= nil end,
-	IsUsableItem = function() return true, false end,
+	IsUsableItem = function(item) local i = wow.items[idOf(item) or 0] return not (i and i.usable == false), false end,
 	GetItemCooldown = function() return 0, 0, 1 end,
 	IsEquippableItem = function(id) local i = wow.items[idOf(id)] return i and (i.equipLoc or "") ~= "" end,
 	PickupItem = function(id) wow.cursor = { "item", id } end,
