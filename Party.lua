@@ -64,13 +64,17 @@ end
 
 -- Putting away, kept away ---------------------------------------------------------------------------------------------
 -- (the game shows its art again: a new member, the highlight on a new target, a border with Edit Mode)
+-- (Hold, PutAway, HookFill, Paint, HookBar and Movable have twins in Units.lua, kept apart: each reads its own
+-- file's holding, hooked and active, and a tile's colour is kept in colorOf, not on the secure bar)
 
+-- (twin: Units.lua's Hold)
 local function Hold(region)
 	holding = true
 	pcall(region.SetAlpha, region, 0)
 	holding = false
 end
 
+-- (twin: Units.lua's PutAway)
 local function PutAway(region)
 	if not IsRegion(region) then return end
 	away[region] = true
@@ -99,6 +103,7 @@ end
 -- The bars: flat, Serene's colour, again whenever the game puts its own back.
 local Paint -- (below)
 
+-- (twin: Units.lua's HookFill, which hooks the fill's SetColorTexture too)
 local function HookFill(bar)
 	local fill = Safe(bar.GetStatusBarTexture, bar)
 	if type(fill) ~= "table" or hooked[fill] then return end
@@ -114,6 +119,7 @@ end
 
 local colorOf = setmetatable({}, { __mode = "k" }) -- bar -> the colour Serene gives it
 
+-- (twin: Units.lua's Paint, which also takes the art's slanted mask off: a tile's fill isn't known to have one)
 Paint = function(bar)
 	local color = colorOf[bar]
 	if not color then return end
@@ -124,6 +130,7 @@ Paint = function(bar)
 	HookFill(bar)
 end
 
+-- (twin: Units.lua's HookBar)
 local function HookBar(bar)
 	if hooked[bar] then return end
 	hooked[bar] = true
@@ -181,6 +188,7 @@ end
 -- Layout --------------------------------------------------------------------------------------------------------------
 -- The bars inside the hairline, a pixel of glass around them; the power line under the health, as wide.
 
+-- (twin: Units.lua's Movable, which also notes the part left, for a layout once the fight is over)
 local function Movable(region)
 	return not (InCombatLockdown() and Clean(Safe(region.IsProtected, region)))
 end
