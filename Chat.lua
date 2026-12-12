@@ -12,9 +12,16 @@ local Safe, Clean, IsSecret, Over = ns.Safe, ns.Clean, ns.IsSecret, ns.Over
 -- * A message naming you: a thin gold edge and a light gold tint; a whisper: a violet edge.
 -- * The mouse over an item, a spell or a quest in a message: its tooltip, no click needed. Friends and guild coming
 --   online or going offline in a quiet grey, shorter (/serene quiet on|off).
+-- * A message stays its time, then fades (/serene lines 5-600, the setting lineTime).
+-- * While nobody writes, the messages lie down in the line to write in's room under the window, and glide up as you
+--   start writing (chatRoom). While you write, the messages that had faded come back (chatReveal).
+-- * In the line to write in, the arrow keys move in what you write (Ctrl: a word at a time) and Up/Down bring back
+--   what you sent (chatArrows).
+-- * The chat's alerts (a friend coming online, the Battle.net toasts) just above the tabs, at the screen's left edge.
 -- * The lines themselves (short tags, one speaker's lines together, the hour, new lines fading in, the public
 --   channels waiting in a fight, copying): ChatLines.lua. Loot, rolls, money and experience: ChatLoot.lua.
 -- The game's chat engine is left whole (windows, tabs, links, filters, history): only its look changes.
+-- /serene chat on|off (a reload to switch).
 
 local INK = ns.INK
 local VEIL = 0.5            -- the backdrop's darkness
