@@ -2,7 +2,8 @@ local _, ns = ...
 
 -- What Serene's own windows share (the bags and bank, "make room", the small menu, the merchant's, the mailbox's).
 -- Nothing shown by itself.
---   ns.Window.Glass(frame, alpha)       dark glass over the frame, a soft gold rule along its top
+--   ns.Window.Make(name, width, height) one of Serene's windows: glass, hidden until shown
+--   Glass(frame, alpha)                 dark glass over the frame, a soft gold rule along its top
 --   Text(parent, font, color)           a line of text
 --   Word(parent, text, onClick, tip)    a word to click: muted (gold when on), white under the mouse, a tooltip
 --   HideTooltip()                       the game's tooltip put away
@@ -28,6 +29,19 @@ local OFF_SCREEN = -10000 -- (the game's window this far left: open, out of sigh
 local function G(name) return rawget(_G, name) end
 
 -- Serene's windows ---------------------------------------------------------------------------------------------------
+
+-- One of Serene's windows: glass, above the world, kept on the screen, hidden until shown.
+function Window.Make(name, width, height)
+	local win = CreateFrame("Frame", name, UIParent)
+	win:SetFrameStrata("MEDIUM")
+	win:SetToplevel(true)
+	win:SetClampedToScreen(true)
+	win:EnableMouse(true)
+	win:SetSize(width, height)
+	win:Hide()
+	Window.Glass(win)
+	return win
+end
 
 function Window.Glass(frame, alpha)
 	local ground = frame:CreateTexture(nil, "BACKGROUND", nil, -8)

@@ -829,18 +829,8 @@ local function ShowPage(name)
 	Draw()
 end
 
-local function MakeWindow()
-	win = CreateFrame("Frame", "SereneMerchant", UIParent)
-	win:SetFrameStrata("MEDIUM")
-	win:SetToplevel(true)
-	win:SetClampedToScreen(true)
-	win:EnableMouse(true)
-	win:SetSize(WIDTH, 300)
-	win:Hide()
-
-	Window.Glass(win)
-
-	-- the header: whose goods; a quiet cross
+-- The header: whose goods; a quiet cross; the quiver filled.
+local function MakeHead()
 	win.close = Word(win, "×", function() win:Hide() end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -7)
 	win.title = Text(win, "GameFontNormal")
@@ -858,8 +848,10 @@ local function MakeWindow()
 	end)
 	win.ammo:SetPoint("RIGHT", win.close, "LEFT", -4, 0)
 	win.ammo:Hide()
+end
 
-	-- the search, and "usable only"
+-- The search, and "usable only".
+local function MakeFilter()
 	win.usable = Word(win, "usable only", function()
 		ns.db.merchantUsable = not ns.db.merchantUsable
 		ScrollTop()
@@ -896,13 +888,17 @@ local function MakeWindow()
 	end)
 	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	win.search = search
+end
 
-	-- the list
+-- The list, and its word when it is empty.
+local function MakeList()
 	scroll, child = Window.Scroll(win, WIDTH - 12, ROW)
 	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.empty:SetPoint("TOP", scroll, "TOP", 0, -24)
+end
 
-	-- the foot: a hairline, buy and buyback, your money, the repair, the junk
+-- The foot: a hairline, buy and buyback, your money, the repair, the junk.
+local function MakeFoot()
 	local line = win:CreateTexture(nil, "BORDER")
 	line:SetHeight(1)
 	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
@@ -928,6 +924,14 @@ local function MakeWindow()
 		tooltip:AddLine("Sell the junk", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "Greys, and what you put in the bags' Junk section|r", nil, nil, nil, true)
 	end)
+end
+
+local function MakeWindow()
+	win = Window.Make("SereneMerchant", WIDTH, 300)
+	MakeHead()
+	MakeFilter()
+	MakeList()
+	MakeFoot()
 
 	-- an item of the bags dropped on the window: sold
 	win:SetScript("OnReceiveDrag", DropSell)
@@ -940,7 +944,7 @@ local function MakeWindow()
 		local split = G("StackSplitFrame")
 		local owner = split and (split.owner or split.Owner)
 		if type(owner) == "table" and owner.sereneMerchantRow then split:Hide() end
-		search:ClearFocus()
+		win.search:ClearFocus()
 		if ns.PlaceBank then ns.PlaceBank() end -- (the bank beside this window: beside the bags again)
 		if not stand.leaving and open then Safe(G("CloseMerchant")) end
 	end)

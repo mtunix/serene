@@ -383,19 +383,8 @@ local function Letter()
 	return frame, body
 end
 
-local function Make(win)
-	page = CreateFrame("Frame", nil, win)
-	page:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -mail.HEAD)
-	page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, mail.FOOT + 4)
-	page:EnableMouse(true)
-	page:Hide()
-	-- (an item dropped anywhere on the page: the first free cell)
-	page:SetScript("OnReceiveDrag", function() Safe(G("ClickSendMailItemButton")) end)
-	page:SetScript("OnMouseUp", function()
-		if Clean(Safe(G("CursorHasItem"))) then Safe(G("ClickSendMailItemButton")) end
-	end)
-
-	-- to whom, and the names to choose from
+-- To whom, and the names to choose from; the subject.
+local function MakeTo()
 	page.names = Word(page, "names", function(self) NamesMenu(self) end, function(tooltip)
 		tooltip:AddLine("Names", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "Your characters on this realm, and those you wrote to last|r", nil, nil, nil, true)
@@ -410,8 +399,10 @@ local function Make(win)
 	page.subject:SetPoint("RIGHT", page, "RIGHT", 0, 0)
 	Label("subject", page.subject)
 	Plain(page.subject)
+end
 
-	-- from the foot up: the money and "send", the cells; the letter takes the room between
+-- The foot: the money and what it means, "send" and the postage.
+local function MakeFoot()
 	page.money = Word(page, "money", function()
 		cod = false
 		Paint()
@@ -456,12 +447,34 @@ local function Make(win)
 	page.send:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 3, 0)
 	page.postage = Text(page, "GameFontHighlightSmall", SOFT)
 	page.postage:SetPoint("RIGHT", page.send, "LEFT", -8, 0)
+end
+
+-- The cells for what goes with it, above the foot.
+local function MakeCells()
 	page.cells = {}
 	for index = 1, CELLS do
 		local cell = Cell(index)
 		cell:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", (index - 1) * (CELL + CELL_GAP), 18 + 8)
 		page.cells[index] = cell
 	end
+end
+
+local function Make(win)
+	page = CreateFrame("Frame", nil, win)
+	page:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -mail.HEAD)
+	page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, mail.FOOT + 4)
+	page:EnableMouse(true)
+	page:Hide()
+	-- (an item dropped anywhere on the page: the first free cell)
+	page:SetScript("OnReceiveDrag", function() Safe(G("ClickSendMailItemButton")) end)
+	page:SetScript("OnMouseUp", function()
+		if Clean(Safe(G("CursorHasItem"))) then Safe(G("ClickSendMailItemButton")) end
+	end)
+
+	MakeTo()
+	-- from the foot up: the money and "send", the cells; the letter takes the room between
+	MakeFoot()
+	MakeCells()
 	local letter, body = Letter()
 	letter:SetPoint("TOPLEFT", page.subject, "BOTTOMLEFT", -LABEL, -8)
 	letter:SetPoint("RIGHT", page, "RIGHT", 0, 0)
