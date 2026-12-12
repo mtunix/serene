@@ -111,7 +111,22 @@ local TARGETED = { 1, 0.86, 0.5, 0.95 } -- the edge of the card you target
 local THREAT = { 0.85, 0.36, 0.3, 0.9 } -- the edge of one a mob is after
 local BAR_TEXTS = { "TextString", "LeftText", "RightText", "CenterText" } -- (the game's numbers: Serene's one instead)
 
-local dressed = {}   -- unit frame -> { health, power, glass, mark, art = {}, name }
+-- unit frame -> its card, `d` throughout:
+--   the game's parts: frame, name (the frame's), health, power, portrait (and every one found, portraits), nameText,
+--     levelText; a party card's leaders, role and absent;
+--   the game's art: put away (art, badges), its crest moved (emblems, emblemOf, emblemSkip, prestigeBadge,
+--     prestigePortrait, lookFor), its dragon fitted (dragon, dragonAt, dragonSize, portraitAt, portraitSize);
+--   Serene's own: glass (its slab and cap), box (its ground and lines), stubs, ring, ringFrame, mask, holes, mark, a
+--     party card's words and number; overheal (UnitHeals.lua) and cast (CastBar.lua);
+--   what it is: compact (a target's target), party, side (the portrait's: "left" or "right"), reversed;
+--   taken once: measured, barGap, healthAt;
+--   the last layout, which the rows under the card (the target's target, the cast bar: CastBar.lua) are placed from:
+--     below (its lowest bar), size (the portrait's), margin (the glass beyond the bars), top (the name row over the
+--     bars), floor (its lowest edge under the bars), spine (from the bars' end to the portrait's middle);
+--   flags: dirty (to be laid out again), pending (a layout waiting for the next frame), later (once the fight is
+--     over), edgeColor (a party card's edge);
+--   d:Stubs(), d:Unreverse(); d:Segments() (UnitHeals.lua).
+local dressed = {}
 local away = {}      -- region -> true while put away
 local holding = false -- (Serene's own calls, not heard by its hooks)
 local hooked = {}     -- region -> true once hooked (hooks can't be taken off: never twice)
@@ -514,8 +529,8 @@ local function Size(region, width, height)
 end
 
 -- The portrait for a card this tall (its name row and its bars), an even size so its middle falls on a whole pixel.
-local function PortraitSize(content, e, lined, ringExtra)
-	if lined then return math.floor((content + 2 * e + ringExtra) / 2 + 0.5) * 2 end
+local function PortraitSize(content, margin, lined, ringExtra)
+	if lined then return math.floor((content + 2 * margin + ringExtra) / 2 + 0.5) * 2 end
 	return math.floor(content / 2 + 0.5) * 2
 end
 
@@ -530,12 +545,12 @@ end
 -- target's.
 local function LayoutCast(d)
 	if not active or not d.cast or not d.below or not d.spine then return end
-	local e = d.e
+	local margin = d.margin
 	local tot = TOT_OF[d.name] and dressed[_G[TOT_OF[d.name]] or false]
 	local beside = tot and tot.spine and Clean(Safe(tot.frame.IsShown, tot.frame))
-	local narrow = beside and (TOT_WIDTH + (tot.e or e) + ROW_GAP + e - (d.spine - tot.spine)) or 0
+	local narrow = beside and (TOT_WIDTH + (tot.margin or margin) + ROW_GAP + margin - (d.spine - tot.spine)) or 0
 	local rise = (ns.db.unitBorder == "line" and ns.On("unitPortraits")) and TOT_RING / 2 + 1 or 0
-	ns.LayoutUnitCast(d, narrow, -(d.floor + ROW_GAP + rise + e))
+	ns.LayoutUnitCast(d, narrow, -(d.floor + ROW_GAP + rise + margin))
 end
 
 -- The target's target: its frame under the target's card (protected: moved out of a fight only; in one, once it is
@@ -566,14 +581,14 @@ end
 
 -- The target's target laid out small: its frame placed from the target's card (its portrait's middle under the
 -- target's portrait's, or its box's edge under the target's box's), its bars inside it. Returns how tall its bars are.
-local function PlaceCompact(d, pd, lined, e, px, portrait, top)
+local function PlaceCompact(d, pd, lined, margin, px, portrait, top)
 	local bars = TOT_HEALTH + (Shown(d.power) and d.barGap + TOT_POWER or 0)
-	local size = portrait and PortraitSize(top + bars, e, lined, TOT_RING) or 0
+	local size = portrait and PortraitSize(top + bars, margin, lined, TOT_RING) or 0
 	local rise = (lined and portrait) and TOT_RING / 2 + 1 or 0 -- (the portrait over its box's edge)
-	local spine = portrait and (lined and size / 2 or INNER + size / 2) or e
-	local outer = portrait and (lined and size + px or INNER + size + PAD) or e
-	local ceil, floor = top + e + rise, e + rise
-	MoveCompact(d, pd, pd.spine - spine + outer, -(pd.floor + ROW_GAP), e + TOT_WIDTH + outer, ceil + bars + floor)
+	local spine = portrait and (lined and size / 2 or INNER + size / 2) or margin
+	local outer = portrait and (lined and size + px or INNER + size + PAD) or margin
+	local ceil, floor = top + margin + rise, margin + rise
+	MoveCompact(d, pd, pd.spine - spine + outer, -(pd.floor + ROW_GAP), margin + TOT_WIDTH + outer, ceil + bars + floor)
 	Size(d.health, TOT_WIDTH, TOT_HEALTH)
 	if d.power then Size(d.power, nil, TOT_POWER) end
 	if d.side == "right" then
@@ -598,7 +613,7 @@ local function EmblemSize(region, height)
 end
 
 local function PlaceEmblems(d)
-	if #d.emblems == 0 or not d.side or not d.e then return end
+	if #d.emblems == 0 or not d.side or not d.margin then return end
 	local portrait = ns.On("unitPortraits") and d.portrait and d.size and d.portrait or nil
 	local outer = d.side == "right" and 1 or -1
 	local anchor, point, x, y, height
@@ -608,7 +623,7 @@ local function PlaceEmblems(d)
 		height = math.max(12, math.floor(d.size * EMBLEM + 0.5))
 	else
 		anchor, point = d.health, d.side == "right" and "TOPRIGHT" or "TOPLEFT"
-		x, y = outer * d.e, (d.top or 0) + d.e
+		x, y = outer * d.margin, (d.top or 0) + d.margin
 		height = 14
 	end
 	for _, region in ipairs(d.emblems) do
@@ -704,7 +719,7 @@ function PlaceParty(d, portrait)
 			Place(icon, { "CENTER", portrait, "CENTER", outer * r, r })
 			Size(icon, s, s)
 		else
-			Place(icon, { "BOTTOMLEFT", d.health, "TOPLEFT", 0, d.top + d.e })
+			Place(icon, { "BOTTOMLEFT", d.health, "TOPLEFT", 0, d.top + d.margin })
 		end
 	end
 	if d.role then
@@ -819,14 +834,14 @@ local function Layout(d)
 	end
 	local lined = ns.db.unitBorder == "line"
 	local px = ns.Pixel(health)
-	local e = lined and PAD + px or PAD -- (the glass beyond the bars)
+	local margin = lined and PAD + px or PAD -- (the glass beyond the bars)
 	local portrait = ns.On("unitPortraits") and d.portrait or nil
 	local ringExtra = d.compact and TOT_RING or RING_EXTRA
 	if d.compact then SmallFont(d.nameText, TOT_FONT) end
 	local nameGap = d.compact and TOT_NAME_GAP or NAME_GAP
 	local row = RowHeight(d)
 	local top = row + nameGap -- (the name row above the bars)
-	local compactBars = d.compact and PlaceCompact(d, pd, lined, e, px, portrait, top)
+	local compactBars = d.compact and PlaceCompact(d, pd, lined, margin, px, portrait, top)
 	if d.party then
 		-- (one longer bar of health, the power a line under it: the length Serene's setting, the height the game's
 		-- two bars together)
@@ -877,7 +892,7 @@ local function Layout(d)
 		cap:Hide()
 		box:Show()
 		if portrait then
-			local size = PortraitSize(content, e, lined, ringExtra)
+			local size = PortraitSize(content, margin, lined, ringExtra)
 			d.size = size
 			local gap = 0 -- (the bars from the portrait's edge: they come out of it)
 			-- (its middle level with the middle of the name row and the bars)
@@ -894,11 +909,11 @@ local function Layout(d)
 			holding = false
 			Round(d)
 			if d.side == "right" then
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -e, top + e)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", gap + size / 2, -e)
+				box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", gap + size / 2, -margin)
 			else
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -(gap + size / 2), top + e)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", e, -e)
+				box:SetPoint("TOPLEFT", health, "TOPLEFT", -(gap + size / 2), top + margin)
+				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
 			end
 			if ring then
 				ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
@@ -930,8 +945,8 @@ local function Layout(d)
 			end
 			if d.reversed then d:Segments() end -- (its heal prediction mirrored with it)
 		else
-			box:SetPoint("TOPLEFT", health, "TOPLEFT", -e, top + e)
-			box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", e, -e)
+			box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+			box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
 			if ring then ring:Hide() end
 			d:Unreverse()
 		end
@@ -943,7 +958,7 @@ local function Layout(d)
 		if ring then ring:Hide() end
 		slab:Show()
 		if portrait then
-			local size = PortraitSize(content, e, lined, ringExtra)
+			local size = PortraitSize(content, margin, lined, ringExtra)
 			d.size = size
 			if d.side == "right" then
 				Place(portrait, { "TOPLEFT", health, "TOPRIGHT", INNER, top }, { "BOTTOMLEFT", below, "BOTTOMRIGHT", INNER, 0 })
@@ -988,15 +1003,15 @@ local function Layout(d)
 	d.below = below
 	-- (what the rows under the card are placed from: how far its lowest edge is under its bars, where its portrait's
 	-- middle is from the bars' end)
-	d.e = e
+	d.margin = margin
 	d.top = top
 	if not portrait then d.size = nil end
 	Carve(d, portrait, d.size, px)
 	PlaceEmblems(d)
 	FitDragon(d)
-	d.floor = e + ((lined and portrait) and ringExtra / 2 + 1 or 0)
+	d.floor = margin + ((lined and portrait) and ringExtra / 2 + 1 or 0)
 	if not d.compact then
-		d.spine = portrait and d.size and (lined and d.size / 2 or INNER + d.size / 2) or e
+		d.spine = portrait and d.size and (lined and d.size / 2 or INNER + d.size / 2) or margin
 		local tot = TOT_OF[d.name] and dressed[_G[TOT_OF[d.name]] or false]
 		if tot then tot.dirty = true end
 	end
