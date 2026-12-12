@@ -8,7 +8,7 @@ local _, ns = ...
 --   ns.BagMenuHide()          closed
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local GOLD = { 1, 0.82, 0.35 }
 
 local MENU_ROW, MENU_WIDTH = 20, 180
@@ -21,14 +21,7 @@ local function MakeMenu()
 	menu:SetClampedToScreen(true)
 	menu:EnableMouse(true)
 	menu:Hide()
-	local ground = menu:CreateTexture(nil, "BACKGROUND")
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], 0.94)
-	local rule = menu:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	ns.Window.Glass(menu, 0.94)
 	menu.rows = {}
 	local edit = CreateFrame("EditBox", nil, menu)
 	edit:SetAutoFocus(false)

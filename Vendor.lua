@@ -18,21 +18,22 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- The game's window stays open, out of sight: a right click in the bags still sells, its confirmations still ask
 -- (tokens, items that can't be returned, an expensive item), closing either ends the visit.
 
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local MUTED = ns.MUTED
-local GOLD = { 1, 0.82, 0.35 }
 local RED_TEXT = "|cffdb6b61"   -- what you can't use or can't pay: a quiet red
 local WIDTH, PAD = 380, 12
 local HEAD, FILTER, ROW, FOOT = 30, 26, 26, 36
 local FEWEST, MOST = 6, 14      -- rows the list shows (more: the mouse wheel)
 local ICON = 20
-local GLASS = 0.9
 local HIGH_PRICE = rawget(_G, "MERCHANT_HIGH_PRICE_COST") or 1500000 -- (the game's line for an expensive purchase)
 local MAX_COSTS = 3             -- tokens and items a price may ask
 local SELL_DELAY = 0.15         -- seconds between two items sold, as the server expects
 local MAX_SELL = 120            -- slots of junk sold in one go, at most
 
 local function G(name) return rawget(_G, name) end
+
+local Window = ns.Window -- (what Serene's windows share: Window.lua)
+local Text, Word, HideTooltip = Window.Text, Window.Word, Window.HideTooltip
 
 local win, scroll, child, proxy
 local open = false      -- at a merchant
@@ -590,46 +591,6 @@ end
 
 -- The window -----------------------------------------------------------------------------------------------------------
 
-local function Text(parent, font, color)
-	local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-	text:SetJustifyH("LEFT")
-	if color then text:SetTextColor(color[1], color[2], color[3]) end
-	return text
-end
-
--- A word in the header or foot: muted (gold when on), white under the mouse, a tooltip with what a click does.
-local function Word(text, onClick, tip)
-	local word = CreateFrame("Button", nil, win)
-	word:SetHeight(18)
-	word:RegisterForClicks("AnyUp")
-	word.text = Text(word, "GameFontHighlightSmall", MUTED_RGB)
-	word.text:SetPoint("CENTER")
-	function word:SetWords(words)
-		self.text:SetText(words)
-		self:SetWidth(math.ceil(Clean(Safe(self.text.GetStringWidth, self.text)) or 30) + 6)
-	end
-	function word:Paint()
-		local color = self.on and GOLD or MUTED_RGB
-		self.text:SetTextColor(color[1], color[2], color[3])
-	end
-	word:SetWords(text)
-	word:SetScript("OnClick", function(self, button) onClick(self, button) end)
-	word:SetScript("OnEnter", function(self)
-		self.text:SetTextColor(1, 1, 1)
-		if tip and ns.ShowTip then ns.ShowTip(self, tip, "ANCHOR_TOP") end
-	end)
-	word:SetScript("OnLeave", function(self)
-		self:Paint()
-		if ns.HideTip then ns.HideTip() end
-	end)
-	return word
-end
-
-local function HideTooltip()
-	local hide = G("GameTooltip_Hide")
-	if hide then Safe(hide) else GameTooltip:Hide() end
-end
-
 local function OnRowEnter(row)
 	row.light:Show()
 	local e = row.entry
@@ -768,19 +729,6 @@ local function Gather()
 	end
 end
 
--- (the list longer than its room: a thin gold line tells where)
-local function Thumb()
-	local most = math.max(0, (child:GetHeight() or 0) - (scroll:GetHeight() or 0))
-	local seen = scroll:GetHeight() or 0
-	if most <= 0 or seen <= 0 then return win.thumb:Hide() end
-	local length = math.max(24, seen * seen / (most + seen))
-	local at = (seen - length) * (scroll:GetVerticalScroll() / most)
-	win.thumb:ClearAllPoints()
-	win.thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 3, -at)
-	win.thumb:SetHeight(length)
-	win.thumb:Show()
-end
-
 local function ScrollTop()
 	if scroll then scroll:SetVerticalScroll(0) end
 end
@@ -858,7 +806,7 @@ Draw = function()
 	end
 	Head()
 	Foot()
-	Thumb()
+	Window.Thumb(win, scroll, child)
 end
 
 -- Beside Serene's bags (their foot level with its; the bank already beside them: beside the bank), or where the
@@ -890,23 +838,16 @@ local function MakeWindow()
 	win:SetSize(WIDTH, 300)
 	win:Hide()
 
-	local ground = win:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], GLASS)
-	local rule = win:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	Window.Glass(win)
 
 	-- the header: whose goods; a quiet cross
-	win.close = Word("×", function() win:Hide() end)
+	win.close = Word(win, "×", function() win:Hide() end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 3, -7)
 	win.title = Text(win, "GameFontNormal")
 	win.title:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -9)
 	win.title:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
 	win.title:SetWordWrap(false)
-	win.ammo = Word("", FillQuiver, function(tooltip)
+	win.ammo = Word(win, "", FillQuiver, function(tooltip)
 		local plan = AmmoPlan()
 		if not plan then return end
 		tooltip:AddLine("Fill the " .. plan.holder, SOFT[1], SOFT[2], SOFT[3])
@@ -919,7 +860,7 @@ local function MakeWindow()
 	win.ammo:Hide()
 
 	-- the search, and "usable only"
-	win.usable = Word("usable only", function()
+	win.usable = Word(win, "usable only", function()
 		ns.db.merchantUsable = not ns.db.merchantUsable
 		ScrollTop()
 		Draw()
@@ -957,20 +898,7 @@ local function MakeWindow()
 	win.search = search
 
 	-- the list
-	scroll = CreateFrame("ScrollFrame", nil, win)
-	child = CreateFrame("Frame", nil, scroll)
-	child:SetSize(WIDTH - 12, 1)
-	scroll:SetScrollChild(child)
-	scroll:EnableMouseWheel(true)
-	scroll:SetScript("OnMouseWheel", function(self, delta)
-		local most = math.max(0, child:GetHeight() - (self:GetHeight() or 0))
-		self:SetVerticalScroll(math.max(0, math.min(most, self:GetVerticalScroll() - delta * ROW * 3)))
-		Thumb()
-	end)
-	win.thumb = win:CreateTexture(nil, "OVERLAY")
-	win.thumb:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
-	win.thumb:SetWidth(2)
-	win.thumb:Hide()
+	scroll, child = Window.Scroll(win, WIDTH - 12, ROW)
 	win.empty = Text(win, "GameFontHighlightSmall", MUTED_RGB)
 	win.empty:SetPoint("TOP", scroll, "TOP", 0, -24)
 
@@ -980,9 +908,9 @@ local function MakeWindow()
 	line:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD, FOOT - 2)
 	line:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, FOOT - 2)
 	line:SetColorTexture(1, 1, 1, 0.06)
-	win.buyTab = Word("buy", function() ShowPage("buy") end)
+	win.buyTab = Word(win, "buy", function() ShowPage("buy") end)
 	win.buyTab:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD - 3, 9)
-	win.backTab = Word("buyback", function() ShowPage("buyback") end, function(tooltip)
+	win.backTab = Word(win, "buyback", function() ShowPage("buyback") end, function(tooltip)
 		tooltip:AddLine("Buy back", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "What you sold him, for what he paid|r", nil, nil, nil, true)
 	end)
@@ -990,13 +918,13 @@ local function MakeWindow()
 	win.money = Text(win, "GameFontHighlightSmall", SOFT)
 	win.money:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD, 13)
 	-- (drawn again a moment later: the new cost comes from the server)
-	win.repair = Word("", function() Repair() C_Timer.After(0.5, Draw) end, function(tooltip)
+	win.repair = Word(win, "", function() Repair() C_Timer.After(0.5, Draw) end, function(tooltip)
 		tooltip:AddLine("Repair everything", SOFT[1], SOFT[2], SOFT[3])
 		if ns.On("repairGuild") and Clean(Safe(G("CanGuildBankRepair"))) then
 			tooltip:AddLine(MUTED .. "With the guild's money, if it allows|r", nil, nil, nil, true)
 		end
 	end)
-	win.junk = Word("", function(self) Sell(self.items or {}) end, function(tooltip)
+	win.junk = Word(win, "", function(self) Sell(self.items or {}) end, function(tooltip)
 		tooltip:AddLine("Sell the junk", SOFT[1], SOFT[2], SOFT[3])
 		tooltip:AddLine(MUTED .. "Greys, and what you put in the bags' Junk section|r", nil, nil, nil, true)
 	end)
@@ -1046,16 +974,7 @@ end
 
 -- Events -------------------------------------------------------------------------------------------------------------
 
-local ticker = CreateFrame("Frame")
-ticker:Hide()
-ticker:SetScript("OnUpdate", function(self)
-	self:Hide()
-	Draw()
-end)
-
-local function Soon()
-	if win and win:IsShown() then ticker:Show() end
-end
+local Soon = Window.Soon(Draw, function() return win end)
 
 local function OnEvent(_, event, kind)
 	if event == "MERCHANT_SHOW" then

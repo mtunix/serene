@@ -29,13 +29,12 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- BagRoom.lua; the small menu: BagMenu.lua; what is remembered, and the tooltips' counts: Inventory.lua.)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local INK, SOFT, MUTED_RGB = ns.INK, ns.SOFT_RGB, ns.MUTED_RGB
+local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local GOLD = { 1, 0.82, 0.35 }
 local SIZE, GAP, PAD = 34, 4, 12      -- a cell, the room between cells, the room inside the glass
 local HEAD, SECTION, SECTION_GAP = 30, 18, 8
 local FOOT = 50
 local GLOW_TIME = 3                   -- seconds a new item glows
-local GLASS = 0.9
 local JUNK_ALPHA = 0.5
 
 -- (reading the bags and what an item is, its section and its price: Items.lua)
@@ -61,6 +60,8 @@ local glowUntil = 0            -- (no glow after this: nothing to animate)
 local bagsByBank = false       -- the bags opened because a banker was spoken to (closed with the bank)
 local Refresh, PutDown, Aside  -- (below)
 local Menu = ns.BagMenu        -- (the small menu: whose bags, an item's section; BagMenu.lua)
+local Window = ns.Window       -- (what Serene's windows share: Window.lua)
+local Text = Window.Text
 
 -- Reading the bags ----------------------------------------------------------------------------------------------------
 
@@ -526,13 +527,6 @@ end
 
 -- The windows -------------------------------------------------------------------------------------------------------
 
-local function Text(parent, font, color)
-	local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-	text:SetJustifyH("LEFT")
-	if color then text:SetTextColor(color[1], color[2], color[3]) end
-	return text
-end
-
 -- (each from the corner Place anchors it by: the bags bottom right, the bank top left)
 local function SavePosition(win)
 	local key = win.kind == "bags" and "bagsPos" or "bankPos"
@@ -599,33 +593,13 @@ local function Drags(frame, win)
 	end)
 end
 
--- A word in the header or foot: muted, white under the mouse, a tooltip with what a click does.
+-- A word in the header or foot (Window.lua's), taking a drop and a drag like the glass around it.
 local function Word(win, text, onClick, tip)
-	local word = CreateFrame("Button", nil, win)
-	word:SetHeight(18)
-	word:RegisterForClicks("AnyUp")
-	word.text = Text(word, "GameFontHighlightSmall", MUTED_RGB)
-	word.text:SetPoint("CENTER")
-	function word:SetWords(words)
-		self.text:SetText(words)
-		self:SetWidth(math.ceil(Clean(Safe(self.text.GetStringWidth, self.text)) or 30) + 6)
-	end
-	word:SetWords(text)
-	word:SetScript("OnClick", function(self, button)
+	local word = Window.Word(win, text, function(self, button)
 		if GetTime() - (win.droppedAt or 0) < 0.2 then return end -- (the end of a drag)
 		if PutDown(win) then return end -- (an item clicked onto the word: put down, not a click)
 		onClick(self, button)
-	end)
-	word:SetScript("OnEnter", function(self)
-		self.text:SetTextColor(1, 1, 1)
-		if tip and ns.ShowTip then
-			ns.ShowTip(self, function(tooltip) tip(tooltip) end, "ANCHOR_TOP")
-		end
-	end)
-	word:SetScript("OnLeave", function(self)
-		self.text:SetTextColor(MUTED_RGB[1], MUTED_RGB[2], MUTED_RGB[3])
-		if ns.HideTip then ns.HideTip() end
-	end)
+	end, tip)
 	Drags(word, win)
 	return word
 end
@@ -708,14 +682,7 @@ local function MakeWindow(kind)
 	win.holders, win.buttons, win.offline, win.headers, win.slots = {}, {}, {}, {}, {}
 	Drags(win, win)
 
-	local ground = win:CreateTexture(nil, "BACKGROUND", nil, -8)
-	ground:SetAllPoints()
-	ground:SetColorTexture(INK[1], INK[2], INK[3], GLASS)
-	local rule = win:CreateTexture(nil, "BORDER")
-	rule:SetHeight(1)
-	rule:SetPoint("TOPLEFT")
-	rule:SetPoint("TOPRIGHT")
-	rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+	Window.Glass(win)
 
 	-- the header: whose, and (bags) the bank; a quiet cross
 	win.who = Word(win, "", function(self) CharacterMenu(win, self) end, function(tooltip)
@@ -1200,7 +1167,7 @@ end
 
 ns.BagsSections = Sections -- (tests)
 -- (the windows' measures and words, for what is drawn in them by other files: BagSlots.lua, BagRoom.lua)
-ns.bags = { PAD = PAD, HEAD = HEAD, GAP = GAP, SIZE = SIZE, GLASS = GLASS, Text = Text, Word = Word, Drags = Drags,
+ns.bags = { PAD = PAD, HEAD = HEAD, GAP = GAP, SIZE = SIZE, Word = Word, Drags = Drags,
 	Refresh = function(win) return Refresh(win) end, Window = function() return bags end, Kept = Kept, Keep = Keep,
 	SpecialKind = SpecialKind }
 

@@ -14,7 +14,8 @@ local SLOT = 26                       -- a bag slot in the row
 local SLOTS_ROW = SLOT + 10
 local TABS_ROW = 22                   -- the tabs as words: how full each is
 local bags = ns.bags                  -- (the windows' measures, and their words: Bags.lua)
-local PAD, HEAD, GAP, Text = bags.PAD, bags.HEAD, bags.GAP, bags.Text
+local PAD, HEAD, GAP = bags.PAD, bags.HEAD, bags.GAP
+local Text = ns.Window.Text           -- (Window.lua)
 
 local Items = ns.Items
 local Container = C_Container or {}
