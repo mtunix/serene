@@ -683,16 +683,21 @@ local NUMBERS = {
 	columns = { "bagColumns", 6, 16, help = "cells in a row in the bags and bank (%d)", said = "bags: %d cells in a row" },
 }
 
--- /serene debug <word>: one module's larger dump, by the name of its function (given the word after it).
-local DEBUG = { menu = "MenuDebug", totems = "TotemsDebug", mouse = "AuraMouseDump", auras = "AuraProbe",
-	glow = "BarsGlowDump", units = "UnitsDump" }
+-- The debug words, looked up when asked (the modules load after Core; one that isn't there is left out).
+-- /serene debug <word>: one module's larger dump (given the word after it).
+local function Dumps()
+	return { menu = ns.MenuDebug, totems = ns.TotemsDebug, mouse = ns.AuraMouseDump, auras = ns.AuraProbe,
+		glow = ns.BarsGlowDump, units = ns.UnitsDump }
+end
 
--- /serene debug: every module's lines, in this order.
-local DEBUG_ALL = { "FadeDebug", "MinimapDebug", "ChatDebug", "HintDebug", "BarsDebug", "ReadyDebug", "CooldownsDebug",
-	"KeysDebug", "RanksDebug", "ReagentsDebug", "PingDebug", "BarSetsDebug", "SuppliesDebug", "BarUseDebug",
-	"BagOpenDebug", "TotemsDebug", "XPDebug", "SwingDebug", "VendorDebug", "MailDebug", "FlightDebug", "UnitsDebug",
-	"CastDebug", "AurasDebug", "AuraFrameDebug", "UnitAurasDebug", "PartyDebug", "PartyAurasDebug", "BagsDebug",
-	"MenuDebug", "TopDebug", "ToastsDebug" }
+-- /serene debug: every module's lines, in this order (a module not there leaves a hole: walked to the last index)
+local function Debugs()
+	return { ns.FadeDebug, ns.MinimapDebug, ns.ChatDebug, ns.HintDebug, ns.BarsDebug, ns.ReadyDebug, ns.CooldownsDebug,
+		ns.KeysDebug, ns.RanksDebug, ns.ReagentsDebug, ns.PingDebug, ns.BarSetsDebug, ns.SuppliesDebug, ns.BarUseDebug,
+		ns.BagOpenDebug, ns.TotemsDebug, ns.XPDebug, ns.SwingDebug, ns.VendorDebug, ns.MailDebug, ns.FlightDebug,
+		ns.UnitsDebug, ns.CastDebug, ns.AurasDebug, ns.AuraFrameDebug, ns.UnitAurasDebug, ns.PartyDebug,
+		ns.PartyAurasDebug, ns.BagsDebug, ns.MenuDebug, ns.TopDebug, ns.ToastsDebug }
+end
 
 local function OnOff(value) return value and "|cff80ff80on|r" or "|cffff8080off|r" end
 
@@ -753,6 +758,7 @@ SlashCmdList.SERENE = function(msg)
 	local words = {}
 	for word in strtrim(msg or ""):lower():gmatch("%S+") do words[#words + 1] = word end
 	local a, b, c = words[1], words[2], words[3]
+	local dump = a == "debug" and b and Dumps()[b] or nil
 	if (a == nil or a == "config" or a == "settings" or a == "options") and ns.OpenSettings then
 		return ns.OpenSettings()
 	elseif a == "help" then
@@ -777,11 +783,12 @@ SlashCmdList.SERENE = function(msg)
 		SetNumber(a, tonumber(b))
 	elseif a == "debug" and b == "taint" then
 		return ns.TaintProbe(c and strtrim(msg or ""):match("^%S+%s+%S+%s+(%S+)") or nil) -- (a frame's name as typed)
-	elseif a == "debug" and DEBUG[b] and ns[DEBUG[b]] then
-		return ns[DEBUG[b]](c)
+	elseif dump then
+		return dump(c)
 	elseif a == "debug" then
-		for _, name in ipairs(DEBUG_ALL) do
-			if ns[name] then ns[name]() end
+		local all = Debugs()
+		for index = 1, table.maxn(all) do
+			if all[index] then all[index]() end
 		end
 		return
 	elseif a == "sets" then
