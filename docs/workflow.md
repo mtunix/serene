@@ -2,10 +2,10 @@
 
 A change normally goes through three steps: the static check, the tests, and then the game itself. The first two run outside the game and catch errors and wrong logic. Neither can tell you whether something looks right, and both rely on a stub of the client, so anything visual or anything that depends on how the real client behaves is checked in game with `/reload`.
 
-Both tools need two Python packages. Install them outside the addon folder, since WoW scans everything under `AddOns/`:
+Both tools need two Python packages, at the versions GitHub uses (below). Install them outside the addon folder, since WoW scans everything under `AddOns/`:
 
 ```sh
-pip install --target ~/.cache/serene-tools/py lupa luaparser
+pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0
 ```
 
 ## The static check
@@ -63,7 +63,7 @@ The specs:
 
 When a test fails because the stub is too simple, improve the stub, or stub the missing piece at the top of the spec. When it fails because of the addon, fix the addon. A test's expectation should never be changed to match a bug. While working, run only the specs for the area you touched; run the whole suite and `check.py` once at the end.
 
-GitHub runs `check.py` and the whole suite on every push to `main` or `dev` and every pull request (`.github/workflows/check.yml`), with the versions of `lupa` and `luaparser` pinned there. It has no fixtures, so the tests that need them skip.
+GitHub runs `check.py` and the whole suite on every push to `main` or `dev` and every pull request (`.github/workflows/check.yml`), with the same versions of `lupa` and `luaparser`. It has no fixtures, so the tests that need them skip.
 
 ### Branches and releases
 

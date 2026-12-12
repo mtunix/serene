@@ -1,6 +1,6 @@
 """Serene's tests: the addon's Lua run outside the game, under Lua 5.1 (the game's), against a stub of the client.
 
-    pip install --target ~/.cache/serene-tools/py lupa luaparser   # once
+    pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0   # once
     python3 tools/test/run.py                  # every spec in tools/test/spec
     python3 tools/test/run.py loot bags        # specs whose file name has one of these words
     python3 tools/test/run.py -k "roll"        # only tests whose name has this
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.expanduser("~/.cache/serene-tools/py"))
 try:
     from lupa import lua51
 except ImportError:
-    sys.exit("lupa is missing: pip install --target ~/.cache/serene-tools/py lupa luaparser")
+    sys.exit("lupa is missing: pip install --target ~/.cache/serene-tools/py lupa==2.8 luaparser==4.2.0")
 
 
 def lua_string(text):
