@@ -126,6 +126,7 @@ local function Unmask(bar)
 		if mask then pcall(fill.RemoveMaskTexture, fill, mask) end
 	end
 end
+ns.Unmask = Unmask -- (the cards' bars too: Units.lua)
 
 -- The fill: flat, in the colour of what it shows ------------------------------------------------------------------
 
