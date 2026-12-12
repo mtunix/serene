@@ -169,7 +169,6 @@ ns.DEFAULTS = {
 -- this nor a setting is let go at login (a setting or a dump no file reads any more), so a new one goes here, on
 -- purpose; spec/settings.lua fails on a read that is neither.
 ns.STATE = {
-	ungrouped = true, topHover = true,                 -- migration flags (Core.lua)
 	toastAt = true,                                   -- where the toasts appear (Toasts.lua)
 	auraAt = true, auraDebuffFree = true, auraShortSpells = true, -- AuraFrame.lua
 	topPos = true, gold = true,                       -- TopBar.lua (gold: money per character)
@@ -483,12 +482,7 @@ loader:SetScript("OnEvent", function(self, event, name)
 			if ns.DEFAULTS[key] == nil and not ns.STATE[key] then SereneDB[key] = nil end
 		end
 		Fill(SereneDB, ns.DEFAULTS)
-		-- ("glow" isn't one of hintReveal's choices: the nearest is "none")
-		if SereneDB.hintReveal == "glow" then SereneDB.hintReveal = "none" end
-		-- (once: a name on every line reads clearer)
-		if not SereneDB.ungrouped then SereneDB.group, SereneDB.ungrouped = false, true end
-		-- (the top bar now rests like the rest of the interface: under the mouse only)
-		if not SereneDB.topHover then SereneDB.topShow, SereneDB.topHover = "hover", true end
+		-- (a word setting saved with a word that isn't one of its choices: its default)
 		if SereneDB.auraTime ~= "outline" and SereneDB.auraTime ~= "plate" and SereneDB.auraTime ~= "none" then SereneDB.auraTime = "outline" end
 		if SereneDB.unitBorder ~= "line" and SereneDB.unitBorder ~= "none" then SereneDB.unitBorder = "line" end
 		ns.db = SereneDB

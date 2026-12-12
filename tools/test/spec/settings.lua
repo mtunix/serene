@@ -250,11 +250,6 @@ end)
 -- Migrations ------------------------------------------------------------------------------------------------------------
 
 local MIGRATIONS = {
-	{ "an old glow reveal becomes none", { hintReveal = "glow" }, { hintReveal = "none" } },
-	{ "names grouped before 'ungrouped' existed: ungrouped once", { group = true }, { group = false, ungrouped = true } },
-	{ "after that, grouping is the player's choice", { group = true, ungrouped = true }, { group = true } },
-	{ "the top bar rests under the mouse once", { topShow = "always" }, { topShow = "hover", topHover = true } },
-	{ "after that, the top bar's choice stays", { topShow = "always", topHover = true }, { topShow = "always" } },
 	{ "an unknown aura time becomes outline", { auraTime = "bubble" }, { auraTime = "outline" } },
 	{ "a valid aura time stays", { auraTime = "plate" }, { auraTime = "plate" } },
 	{ "an unknown unit border becomes line", { unitBorder = "thick" }, { unitBorder = "line" } },
@@ -282,11 +277,13 @@ test("migration: the full-stack switch's old name, vendor, becomes buyStacks and
 end)
 
 test("saved keys no file reads any more are let go at login; settings and known state stay", function()
-	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, rest = 35, gold = { realm = {} },
-		probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })
+	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, ungrouped = true, topHover = true, rest = 35,
+		gold = { realm = {} }, probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })
 	eq(ns.db.taxiTimer, nil, "taxiTimer")
 	eq(ns.db.softEdge, nil, "softEdge")
 	eq(ns.db.probeHolder, nil, "probeHolder")
+	eq(ns.db.ungrouped, nil, "ungrouped")
+	eq(ns.db.topHover, nil, "topHover")
 	eq(ns.db.rest, 35, "rest")
 	ok(type(ns.db.gold) == "table", "gold")
 	eq(ns.db.probeMouse[1], "kept", "probeMouse")
@@ -308,7 +305,7 @@ test("logging in with your real saved settings (fixtures/saved_settings.lua)", f
 	wow.advance(2)
 	-- (every value the player chose survives login, but those a migration may rewrite and those no file reads)
 	for key, value in pairs(copy) do
-		if type(value) ~= "table" and key ~= "auraTime" and key ~= "unitBorder" and key ~= "hintReveal"
+		if type(value) ~= "table" and key ~= "auraTime" and key ~= "unitBorder"
 			and (ns.DEFAULTS[key] ~= nil or IsState(key)) then
 			eq(ns.db[key], value, "kept " .. key)
 		end
