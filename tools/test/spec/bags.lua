@@ -275,6 +275,33 @@ test("a bank with no tab yet: the game's own page shows at the banker, out of si
 	clean()
 end)
 
+test("the game's bank page set aside twice, its place read back a little off: shown again in the game's own place", function()
+	C_Bank.FetchPurchasedBankTabData = function() return {} end
+	C_Bank.PurchaseBankTab = function() end
+	wow.bags[6] = { size = 10 }
+	Login()
+	BankFrame:ClearAllPoints()
+	BankFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+	-- (the client reads the place aside back not quite at -10000)
+	local GetPoint = BankFrame.GetPoint
+	BankFrame.GetPoint = function(self, index)
+		local point, to, relative, x, y = GetPoint(self, index)
+		if x and x < -5000 then x = x + 0.25 end
+		return point, to, relative, x, y
+	end
+	BankFrame:Show()
+	wow.fire("BANKFRAME_OPENED")
+	wow.advance(0.2) -- (aside as it shows, and again a frame later)
+	ok(select(4, BankFrame:GetPoint(1)) < -5000, "aside")
+	SereneBank.Reveal()
+	eq(select(4, BankFrame:GetPoint(1)), 16, "in its own place, not where Serene put it")
+	eq(BankFrame:GetAlpha(), 1)
+	BankFrame.GetPoint = nil
+	wow.fire("BANKFRAME_CLOSED")
+	C_Bank.PurchaseBankTab = nil
+	clean()
+end)
+
 test("a bank remembered with room: its page away from the start, even before the game says it has tabs", function()
 	C_Bank.PurchaseBankTab = function() end
 	Login()

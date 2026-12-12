@@ -1018,36 +1018,9 @@ local function Stow()
 	frame:SetParent(NoTabYet() and UIParent or hidden)
 end
 
--- The game's bank page shown by the game but out of sight: no opacity, off the screen (clamping would pull it back),
--- or back where the game's panel layout put it. (The layout still keeps the left place for it during that visit.)
-local OFF_SCREEN = -10000
-local kept, clamped
-function Aside(away)
-	local frame = _G.BankFrame
-	if not frame then return end
-	if away then
-		local _, _, _, x = frame:GetPoint(1)
-		-- (already aside: the points kept are still the game's, not overwritten with these)
-		if x ~= OFF_SCREEN then
-			kept = {}
-			for index = 1, frame:GetNumPoints() do kept[index] = { frame:GetPoint(index) } end
-		end
-		if frame.IsClampedToScreen and frame:IsClampedToScreen() then
-			clamped = true
-			frame:SetClampedToScreen(false)
-		end
-		frame:SetAlpha(0)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
-	elseif kept then
-		frame:SetAlpha(1)
-		frame:ClearAllPoints()
-		for _, point in ipairs(kept) do frame:SetPoint(point[1], point[2], point[3], point[4], point[5]) end
-		kept = nil
-		if clamped then frame:SetClampedToScreen(true) end
-		clamped = nil
-	end
-end
+-- The game's bank page shown by the game but out of sight (Window.lua), or back where the game's panel layout put it.
+-- (The layout still keeps the left place for it during that visit.)
+Aside = function(away) ns.Window.Aside(_G.BankFrame, away) end
 
 -- (the page truly showing, and not to buy a tab: aside; again whenever the game's layout places its panels, and a
 -- frame later, should the game place it once more)
