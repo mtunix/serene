@@ -637,6 +637,20 @@ function Widget:GetReverseFill() return S(self).reverse or false end
 function Widget:GetThumbTexture() return S(self).thumb end
 function Widget:SetThumbTexture(t) S(self).thumb = type(t) == "table" and t or self:CreateTexture() end
 function Widget:SetCooldown(start, duration) S(self).cooldown = { start, duration } end
+-- (a duration object handed to a cooldown or to a status bar's timer: kept as given, for a test to look at, and
+-- the call remembered as an unknown verb's is: wow.calls)
+local function remember(widget, ...)
+	local calls = rawget(widget, "_calls")
+	if calls then calls[#calls + 1] = { ... } end
+end
+function Widget:SetCooldownFromDurationObject(duration, ...)
+	S(self).durationObject = duration
+	remember(self, "SetCooldownFromDurationObject", duration, ...)
+end
+function Widget:SetTimerDuration(duration, interpolation, direction)
+	S(self).timer = { duration, interpolation, direction }
+	remember(self, "SetTimerDuration", duration, interpolation, direction)
+end
 -- (in milliseconds, as the game gives them)
 function Widget:GetCooldownTimes() local c = S(self).cooldown if c then return c[1] * 1000, c[2] * 1000 end return 0, 0 end
 function Widget:GetCooldownDuration() local c = S(self).cooldown return c and c[2] * 1000 or 0 end
@@ -1640,6 +1654,7 @@ Enum = {
 	SpellBookSpellBank = { Player = 0, Pet = 1 },
 	SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
 	LuaCurveType = { Linear = 0, Step = 1 },
+	StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
 }
 
 -- Colours, fonts, misc globals -----------------------------------------------------------------------------------------
@@ -1674,10 +1689,51 @@ MAX_BATTLEFIELD_QUEUES = 3
 
 -- (objects whose every method is a quiet no-op, through the widgets' verbs)
 function CreateUnitHealPredictionCalculator() return setmetatable({}, WidgetMeta) end
+-- (a curve as the game samples it: a step holds each point's value until the next, linear runs between them)
+local Curve = {}
+Curve.__index = Curve
+function Curve:SetType(kind) self._s.kind = kind end
+function Curve:AddPoint(x, y)
+	table.insert(self._s.points, { x, y })
+	table.sort(self._s.points, function(a, b) return a[1] < b[1] end)
+end
+function Curve:ClearPoints() self._s.points = {} end
+function Curve:Evaluate(x)
+	local points = self._s.points
+	if #points == 0 then return 0 end
+	if x <= points[1][1] then return points[1][2] end
+	for index = 2, #points do
+		local a, b = points[index - 1], points[index]
+		if x < b[1] then
+			if self._s.kind == Enum.LuaCurveType.Step then return a[2] end
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+		end
+	end
+	return points[#points][2]
+end
 C_CurveUtil = {
-	CreateCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
+	CreateCurve = function() return setmetatable({ _s = { points = {}, kind = Enum.LuaCurveType.Linear } }, Curve) end,
 	CreateColorCurve = function() local c = setmetatable({}, WidgetMeta) rawset(c, "_s", { points = {} }) rawset(c, "_calls", {}) return c end,
 }
+-- The game's duration object for a time running from now (a cooldown, a totem, an aura): its time left read live as
+-- wow.now moves, and sampled through a curve as the game does. wow.duration(seconds, secret): with secret, as a fight
+-- hands one over, every answer secret but HasSecretValues. A spec hands these out from the calls it stubs
+-- (C_ActionBar.GetActionCooldownDuration...); wow.secretFight hides those it wraps.
+function wow.duration(seconds, secret)
+	local ends = wow.now + (seconds or 0)
+	local function Out(value) if secret then return wow.secret(value) end return value end
+	local function Left() return math.max(0, ends - wow.now) end
+	return {
+		HasSecretValues = function() return secret or false end,
+		IsZero = function() return Out(Left() <= 0) end,
+		GetRemainingDuration = function() return Out(Left()) end,
+		GetTotalDuration = function() return Out(seconds or 0) end,
+		GetEndTime = function() return Out(ends) end,
+		EvaluateRemainingDuration = function(_, curve) return Out(curve:Evaluate(Left())) end,
+		_left = Left, -- (for the stub: the same time, hidden)
+	}
+end
+
 AnchorUtil = { CreateGridLayout = function() return {} end, GridLayout = function() end, CreateAnchor = function(...) return { ... } end,
 	-- (the aura containers' flow layout: which way it grows, along which axis)
 	FlowDirection = { Left = "Left", Right = "Right", Up = "Up", Down = "Down" },
@@ -1904,7 +1960,8 @@ end
 --   * the player's auras: GetAuraDataByIndex / GetUnitAuras / GetAuraSlots give nothing,
 --     GetAuraDataByAuraInstanceID errors, UNIT_AURA's updateInfo fields are secret;
 --   * other units' auras: every field secret;
---   * other units' health and power, cast info, cooldowns, usability and range: secret.
+--   * other units' health and power, cast info, cooldowns, usability and range: secret (C_ActionBar's cooldown
+--     keeps isActive and isOnGCD; a duration object from wow.duration comes back hidden).
 -- wow.secretFight(false) ends it (PLAYER_REGEN_ENABLED) and puts the plain calls back.
 -- (An approximation: where the real client is unknown, it errs on the side of more secrets.)
 
@@ -1966,6 +2023,28 @@ function wow.secretFight(on)
 		end
 		local cooldown = C_Spell.GetSpellCooldown
 		swap(C_Spell, "GetSpellCooldown", function(...) return secretFields(cooldown(...), { isEnabled = true }) end)
+		-- (the duration objects a spec hands out: the same time, hidden)
+		local function hidden(fn)
+			return function(...)
+				local d = fn(...)
+				if type(d) == "table" and d._left then return wow.duration(d._left(), true) end
+				return d
+			end
+		end
+		if C_Spell.GetSpellCooldownDuration then swap(C_Spell, "GetSpellCooldownDuration", hidden(C_Spell.GetSpellCooldownDuration)) end
+		-- (the newer action calls, where a spec made them: the numbers secret, isActive and isOnGCD not)
+		local CAB = C_ActionBar
+		if CAB then
+			if CAB.GetActionCooldown then
+				local fn = CAB.GetActionCooldown
+				swap(CAB, "GetActionCooldown", function(...) return secretFields(fn(...), { isActive = true, isOnGCD = true }) end)
+			end
+			if CAB.GetActionCooldownDuration then swap(CAB, "GetActionCooldownDuration", hidden(CAB.GetActionCooldownDuration)) end
+			for _, name in ipairs({ "IsUsableAction", "IsActionInRange", "GetActionLossOfControlCooldownInfo" }) do
+				local fn = CAB[name]
+				if fn then swap(CAB, name, function(...) return secretAll(fn(...)) end) end
+			end
+		end
 		local usable, range = C_Spell.IsSpellUsable, C_Spell.IsSpellInRange
 		swap(C_Spell, "IsSpellUsable", function(...) return secretAll(usable(...)) end)
 		swap(C_Spell, "IsSpellInRange", function(...) return secretAll(range(...)) end)
