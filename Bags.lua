@@ -168,7 +168,8 @@ end
 -- What is remembered (Inventory.lua) -------------------------------------------------------------------------------------
 
 local Inventory = ns.Inventory
-local Me, Realm, Mine, Remember, Remembered = Inventory.Me, Inventory.Realm, Inventory.Mine, Inventory.Remember,
+local Me = ns.Me
+local Characters, Mine, Remember, Remembered = Inventory.Characters, Inventory.Mine, Inventory.Remember,
 	Inventory.Remembered
 local ClassHex = Inventory.ClassHex
 
@@ -636,14 +637,14 @@ end
 local function CharacterMenu(win, owner)
 	local _, me = Me()
 	local names = {}
-	for name in pairs(Realm()) do
+	for name in pairs(Characters()) do
 		if name ~= me then names[#names + 1] = name end
 	end
 	table.sort(names)
 	table.insert(names, 1, me)
 	local rows = { { text = win.kind == "bags" and "Whose bags" or "Whose bank" } }
 	for _, name in ipairs(names) do
-		local character = Realm()[name] or {}
+		local character = Characters()[name] or {}
 		rows[#rows + 1] = { text = ClassHex(character.class) .. name .. "|r", on = Viewing(win) == name,
 			action = function()
 				win.viewing = name ~= me and name or nil

@@ -74,7 +74,7 @@ for _, kind in ipairs(KINDS) do KIND[kind.key] = kind end
 -- One of your characters. (On Forever a name is only whole with its surname; a mail may give the first name alone.)
 local function Own(sender)
 	if type(sender) ~= "string" or not ns.Inventory then return false end
-	for name in pairs(ns.Inventory.Realm()) do
+	for name in pairs(ns.Inventory.Characters()) do
 		if type(name) == "string" and (name == sender or name:match("^(%S+)") == sender) then return true end
 	end
 	return false
