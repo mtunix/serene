@@ -9,8 +9,7 @@ TooltipDataProcessor.AddLinePostCall = function(kind, fn) linePost[kind] = fn en
 local ns = wow.load()
 local SELL = Enum.TooltipDataLineType.SellPrice
 
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[745] = { name = "Marshal McBride's Documents", quality = 1, classID = 12 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function L(index) return _G["GameTooltipTextLeft" .. index] end
 local function R(index) return _G["GameTooltipTextRight" .. index] end

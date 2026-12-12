@@ -5,13 +5,8 @@ for index = 1, NUM_CONTAINER_FRAMES do _G["ContainerFrame" .. index]:Hide() end
 function OpenAllBags() ContainerFrameCombinedBags:Show() end
 function CloseAllBags() ContainerFrameCombinedBags:Hide() end
 
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 local ns = wow.load()
-
-wow.items[5523] = { name = "Small Barnacled Clam", quality = 1, stack = 10, sell = 1, classID = 15 }
-wow.items[805] = { name = "Small Red Pouch", quality = 1, sell = 25, classID = 1 }
-wow.items[4632] = { name = "Ornate Bronze Lockbox", quality = 1, sell = 10, classID = 15 }
-wow.items[5503] = { name = "Clam Meat", quality = 1, stack = 20, sell = 1, classID = 7 }
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
 
 local CLAMS = { id = 5523, count = 3, loot = true, gives = { 5503 } }
 
