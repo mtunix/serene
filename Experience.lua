@@ -10,7 +10,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 local SHOW = 5                          -- seconds the bar stays after experience is gained
 local GOLD_IN, HOLD, SWEEP = 0.9, 0.6, 1.2 -- seconds: the gold running in, staying, the bar's colour sweeping over it
 local GLOW_OUT = 1.1                    -- seconds: the tip's glow (and any gold still showing) fading once the bar is there
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local CONTAINERS = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
 	"StatusTrackingBarManager", "MainMenuExpBar" }
 

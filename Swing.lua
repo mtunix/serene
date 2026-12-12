@@ -21,7 +21,7 @@ local LINGER = 1.5           -- seconds the lines stay after the last swing (whi
 local FADE_IN, FADE_OUT = 0.15, 0.6
 local CAST = 0.5             -- Auto Shot's own cast at the end of each turn
 local RETRY = 5              -- seconds between two looks for the game's frames while they aren't all found
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local SOFT = ns.SOFT_RGB
 local INK = ns.INK
 local COLOURS = { main = { SOFT[1], SOFT[2], SOFT[3], 0.9 }, off = { SOFT[1], SOFT[2], SOFT[3], 0.6 },

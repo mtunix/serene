@@ -206,6 +206,7 @@ ns.SOFT = "|cffe8e4da"          -- the words themselves: a warm white
 ns.GOLD_TEXT = "|cffffd100"     -- the game's own gold, for what matters
 ns.MUTED_RGB = { 0.56, 0.56, 0.56 }
 ns.SOFT_RGB = { 0.91, 0.894, 0.855 }
+ns.GOLD_RGB = { 1, 0.82, 0.35 } -- the game's gold, softened (the hairlines' gold at full strength)
 ns.INK = { 0.035, 0.04, 0.05 }  -- the glass
 
 -- A class's colour as a text colour ("|cff..."), from its token ("MAGE"); warm white for a class not known. (An

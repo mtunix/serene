@@ -41,7 +41,7 @@ local LATER = 0.3     -- what changed is looked at once, this long after (auras 
 local DISC = "Interface\\AddOns\\Serene\\Media\\AuraDisc"
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 -- (the game's options that draw its own icons on the tiles)
 local GAME_ICONS = { "raidFramesDisplayBuffs", "raidFramesDisplayDebuffs" }
 -- How many of each kind a lane shows, on a tile and a card alike (on a tile, as many as fit, up to these); "other"

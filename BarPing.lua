@@ -11,7 +11,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   (Settings > Action bars > Cooldowns)
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local CHECK_EVERY = 0.1
 local GLOW_SCALE = 1.6       -- Glow.tga over the button (its line sits on the button's edge)
 local RING_AT = 36 / 128     -- GlowRound.tga's line, out from its middle, over its size

@@ -8,7 +8,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- reload: a button says so).
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
-local GOLD = { 1, 0.82, 0.35 }
+local GOLD = ns.GOLD_RGB
 local TEXT = { 0.92, 0.91, 0.88 }
 local MUTED = ns.MUTED_RGB
 local INK = ns.INK
