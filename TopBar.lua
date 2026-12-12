@@ -210,36 +210,38 @@ local LFG_CATEGORIES = { "LE_LFG_CATEGORY_LFD", "LE_LFG_CATEGORY_RF", "LE_LFG_CA
 	"LE_LFG_CATEGORY_LFR", "LE_LFG_CATEGORY_FLEXRAID", "LE_LFG_CATEGORY_WORLDPVP", "LE_LFG_CATEGORY_BATTLEFIELD" }
 local LFG_STATE = { queued = "searching", rolecheck = "role check", proposal = "ready", suspended = "paused" }
 
--- Every queue you are in: { name, state, ready, waited, estimate } (seconds).
-local function Queues()
-	local list, grouped = {}, false
-	-- (the dungeon finder and its kin)
-	if GetLFGMode then
-		local seen = {}
-		for _, key in ipairs(LFG_CATEGORIES) do
-			local category = _G[key]
-			if type(category) == "number" and not seen[category] then
-				seen[category] = true
-				local mode = Clean(Safe(GetLFGMode, category))
-				if mode == "lfgparty" or mode == "abandonedInDungeon" then grouped = true end
-				local state = LFG_STATE[mode]
-				if state then
-					local entry = { name = "Group finder", state = state, ready = mode == "proposal" }
-					if mode == "queued" and GetLFGQueueStats then
-						-- (hasData ... instanceName 11, averageWait 12, ... myWait 16, queuedTime 17)
-						local stats = { Safe(GetLFGQueueStats, category) }
-						local name, average, mine, since = Clean(stats[11]), Clean(stats[12]), Clean(stats[16]), Clean(stats[17])
-						if type(name) == "string" and name ~= "" then entry.name = name end
-						if type(since) == "number" and since > 0 then entry.waited = GetTime() - since end
-						local wait = type(mine) == "number" and mine > 0 and mine or average
-						if type(wait) == "number" and wait > 0 then entry.estimate = wait end
-					end
-					list[#list + 1] = entry
+-- The dungeon finder and its kin: its queues into the list; whether you are in a group it made.
+local function Finder(list)
+	if not GetLFGMode then return false end
+	local grouped, seen = false, {}
+	for _, key in ipairs(LFG_CATEGORIES) do
+		local category = _G[key]
+		if type(category) == "number" and not seen[category] then
+			seen[category] = true
+			local mode = Clean(Safe(GetLFGMode, category))
+			if mode == "lfgparty" or mode == "abandonedInDungeon" then grouped = true end
+			local state = LFG_STATE[mode]
+			if state then
+				local entry = { name = "Group finder", state = state, ready = mode == "proposal" }
+				if mode == "queued" and GetLFGQueueStats then
+					-- (hasData ... instanceName 11, averageWait 12, ... myWait 16, queuedTime 17)
+					local stats = { Safe(GetLFGQueueStats, category) }
+					local name, average, mine, since = Clean(stats[11]), Clean(stats[12]), Clean(stats[16]), Clean(stats[17])
+					if type(name) == "string" and name ~= "" then entry.name = name end
+					if type(since) == "number" and since > 0 then entry.waited = GetTime() - since end
+					local wait = type(mine) == "number" and mine > 0 and mine or average
+					if type(wait) == "number" and wait > 0 then entry.estimate = wait end
 				end
+				list[#list + 1] = entry
 			end
 		end
 	end
-	-- (battlegrounds)
+	return grouped
+end
+
+-- Battlegrounds: their queues into the list; whether you are in one.
+local function Battlegrounds(list)
+	local grouped = false
 	local most = Clean(Safe(GetMaxBattlefieldID)) or MAX_BATTLEFIELD_QUEUES or 0
 	for index = 1, (type(most) == "number" and most or 0) do
 		local status, map = Safe(GetBattlefieldStatus, index)
@@ -256,24 +258,34 @@ local function Queues()
 			grouped = true
 		end
 	end
-	-- (the group finder's listings: your own group listed, or groups you asked to join)
+	return grouped
+end
+
+-- The group finder's listings into the list: your own group listed, or groups you asked to join.
+local function Listings(list)
 	local lfg = C_LFGList
-	if lfg then
-		if Clean(Safe(lfg.HasActiveEntryInfo)) then list[#list + 1] = { name = "Your group", state = "listed" } end
-		local applications = Clean(Safe(lfg.GetApplications))
-		if type(applications) == "table" then
-			local applied, invited = 0, 0
-			for _, id in ipairs(applications) do
-				local _, status = Safe(lfg.GetApplicationInfo, id)
-				status = Clean(status)
-				if status == "applied" then applied = applied + 1 elseif status == "invited" then invited = invited + 1 end
-			end
-			if invited > 0 then list[#list + 1] = { name = "Group finder", state = "invited", ready = true } end
-			if applied > 0 then
-				list[#list + 1] = { name = "Group finder", state = applied == 1 and "applied" or (applied .. " applied") }
-			end
-		end
+	if not lfg then return end
+	if Clean(Safe(lfg.HasActiveEntryInfo)) then list[#list + 1] = { name = "Your group", state = "listed" } end
+	local applications = Clean(Safe(lfg.GetApplications))
+	if type(applications) ~= "table" then return end
+	local applied, invited = 0, 0
+	for _, id in ipairs(applications) do
+		local _, status = Safe(lfg.GetApplicationInfo, id)
+		status = Clean(status)
+		if status == "applied" then applied = applied + 1 elseif status == "invited" then invited = invited + 1 end
 	end
+	if invited > 0 then list[#list + 1] = { name = "Group finder", state = "invited", ready = true } end
+	if applied > 0 then
+		list[#list + 1] = { name = "Group finder", state = applied == 1 and "applied" or (applied .. " applied") }
+	end
+end
+
+-- Every queue you are in: { name, state, ready, waited, estimate } (seconds).
+local function Queues()
+	local list = {}
+	local grouped = Finder(list)
+	grouped = Battlegrounds(list) or grouped
+	Listings(list)
 	-- (the eye shown, the game's reason unknown here; not when it is only for a group you are in already)
 	if #list == 0 and not grouped and ns.QueueShown and ns.QueueShown() then
 		list[#list + 1] = { name = "Group finder", state = "searching" }
