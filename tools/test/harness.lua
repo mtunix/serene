@@ -4,9 +4,13 @@
 --   eq(actual, expected, [what])   deep equality (tables compared by their contents)
 --   ok(value, [what])              truthy
 --   no(value, [what])              falsy
+--   near(actual, expected, tolerance, [what])   a number no further than tolerance from expected
 --   raises(fn, [pattern])          fn errors (and its message has the pattern)
 --   skip(reason)                   leave the test without a verdict (reported as skipped)
 --   clean()                        no errors caught in the addon's scripts, timers or hooks so far
+--
+--   said(pattern)                  the first line printed in a chat window with the (Lua) pattern, or nil
+--   tipLines([tooltip])            a tooltip's lines (GameTooltip's), each { left, right }
 --
 -- Every test runs in a fresh Lua with a fresh stub of the game: a spec's top level (loading the addon, filling
 -- wow.items...) runs again before each test, so tests can't leak into each other.
@@ -61,12 +65,36 @@ function no(value, what)
 	if value then error((what or "expected a false value") .. " (got " .. show(value) .. ")", 2) end
 end
 
+function near(actual, expected, tolerance, what)
+	if type(actual) ~= "number" or math.abs(actual - expected) > tolerance then
+		error((what and (what .. ": ") or "") .. "expected about " .. expected .. ", got " .. tostring(actual), 2)
+	end
+end
+
 function raises(fn, pattern)
 	local good, problem = pcall(fn)
 	if good then error("expected an error" .. (pattern and (" matching " .. pattern) or ""), 2) end
 	if pattern and not tostring(problem):find(pattern) then
 		error("expected an error matching " .. pattern .. ", got: " .. tostring(problem), 2)
 	end
+end
+
+function said(pattern)
+	for _, line in ipairs(wow.printed) do
+		if type(line) == "string" and line:find(pattern) then return line end
+	end
+end
+
+-- ("" for a side with no words; the right side only when it is shown)
+function tipLines(tooltip)
+	tooltip = tooltip or GameTooltip
+	local lines = {}
+	for index = 1, tooltip:NumLines() do
+		local left = _G[tooltip:GetName() .. "TextLeft" .. index]
+		local right = _G[tooltip:GetName() .. "TextRight" .. index]
+		lines[index] = { left and left:GetText() or "", right and right:IsShown() and right:GetText() or "" }
+	end
+	return lines
 end
 
 -- Leave the test without a verdict (e.g. a fixture not captured yet): reported as skipped, not failed.
