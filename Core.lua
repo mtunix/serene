@@ -182,7 +182,7 @@ ns.DEFAULTS = {
 	unitBorder = "line", -- "line": a hairline of the game's gold around the card and the portrait; "none": glass only
 	menuBar = true,    -- the micro menu and the bag bar made calm (MenuBar.lua; a reload to switch)
 	barEmpty = false,  -- empty slots shown too (off: see-through, shown faintly while dragging)
-	vendor = true,   -- merchants: a "Stack" button and Alt-click to buy a full stack (Merchant.lua)
+	buyStacks = true, -- merchants: a "Stack" button and Alt-click to buy a full stack (Stacks.lua)
 	card = true,     -- a player's card on hover over their name in the chat
 	chatArrows = true, -- the line to write in: arrow keys move in it (Ctrl: by word), Up/Down bring back what you sent
 	chatRoom = true,   -- the line to write in's room used by the messages while nobody writes; they glide up as you write
@@ -212,7 +212,7 @@ ns.DEFAULTS = {
 	bagCats = {},      -- sections of your own, in order
 	bagKeep = {},      -- itemID -> true: never suggested by "make room" (its "keep", or Alt-right-click)
 	inv = {},          -- remembered bags and banks: realm -> name -> { class, money, bags, bank, ... }
-	merchant = true,       -- Serene's merchant window (Vendor.lua)
+	merchant = true,       -- Serene's merchant window (Vendor.lua), and the how-many popup in glass (Stacks.lua)
 	merchantAt = "bags",   -- where it opens: "bags" (beside Serene's bags) or "game" (where the game's window opens)
 	merchantCounts = true, -- each item: how many you have (bags, bank)
 	merchantSearch = true, -- a search and "usable only" over the list
@@ -497,6 +497,9 @@ local function Fill(into, from)
 	end
 end
 
+-- Settings given a new name: old -> new.
+local RENAMED = { vendor = "buyStacks" }
+
 ns.modules = {} -- { init = fn, refresh = fn } in load order
 
 local loader = CreateFrame("Frame")
@@ -508,6 +511,10 @@ loader:SetScript("OnEvent", function(self, event, name)
 		-- (nothing saved yet: Serene's first login on this account, and the setup opens)
 		ns.fresh = type(SereneDB) ~= "table"
 		SereneDB = type(SereneDB) == "table" and SereneDB or {}
+		-- (a setting under its old name: its value kept under the new one, before the old is let go below)
+		for old, renamed in pairs(RENAMED) do
+			if SereneDB[old] ~= nil and SereneDB[renamed] == nil then SereneDB[renamed] = SereneDB[old] end
+		end
 		-- (what no file reads any more only takes room)
 		for key in pairs(SereneDB) do
 			if ns.DEFAULTS[key] == nil and not ns.STATE[key] then SereneDB[key] = nil end

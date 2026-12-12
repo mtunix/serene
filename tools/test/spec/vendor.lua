@@ -1,4 +1,4 @@
--- Vendor.lua and Merchant.lua: the junk sold and the repair at every merchant, Serene's merchant window, a full
+-- Vendor.lua and Stacks.lua: the junk sold and the repair at every merchant, Serene's merchant window, a full
 -- stack bought with Alt-click.
 
 local ns = wow.load()
@@ -355,7 +355,7 @@ test("usable only: what you can't use hidden", function()
 	clean()
 end)
 
--- A full stack (Merchant.lua) ----------------------------------------------------------------------------------------
+-- A full stack (Stacks.lua) ------------------------------------------------------------------------------------------
 
 local function Bought()
 	local list = {}
@@ -432,9 +432,9 @@ test("Alt-click: nothing for gear (stacks of one) or with no money", function()
 	ok(Said("not enough money for one more"))
 end)
 
-test("Alt-click: the vendor switch off, nothing bought", function()
+test("Alt-click: the full-stack switch off, nothing bought", function()
 	wow.merchant.items = { { id = 159, price = 25, stack = 1 } }
-	Login({ vendor = false })
+	Login({ buyStacks = false })
 	Visit()
 	ns.MerchantBuyStack(1)
 	eq(Bought(), {})

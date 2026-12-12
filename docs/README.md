@@ -17,7 +17,7 @@ After that, read the page for the area you're working on:
 | [units.md](units.md) | Units, UnitHeals, Party, CastBar, Swing, Regen, Experience |
 | [auras.md](auras.md) | Auras, AuraFrame, UnitAuras, PartyAuras |
 | [action-bars.md](action-bars.md) | Actions, ActionBars, Hints, Ready, BarCooldowns, BarKeys, BarPages, Ranks, Reagents, BarPing, BarSets, BarSupplies, BarUse, Totems |
-| [bags-merchant.md](bags-merchant.md) | Items, Inventory, Window, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Merchant |
+| [bags-merchant.md](bags-merchant.md) | Items, Inventory, Window, BagMenu, Bags, BagSlots, BagRoom, BagOpen, Vendor, Stacks |
 | [mail.md](mail.md) | Mail, MailSend |
 | [flight.md](flight.md) | Flight, FlightTimes |
 | [shell.md](shell.md) | Fade, Modes, TopBar, MenuBar, Minimap, Tracker, Names, Settings, Setup |
@@ -96,7 +96,7 @@ Modules initialise in TOC order, which is the order of this table.
 | `TopBar.lua` | Draws the band at the top: zone, experience, money, bags, durability, performance and the clock. |
 | `Tracker.lua` | Hides the quest tracker and brings it back with a key. |
 | `Names.lua` | Hides or shows the names over heads with one key. |
-| `Merchant.lua` | Buys full stacks (Alt-click or the Stack button) and restyles the game's stack-split popup. |
+| `Stacks.lua` | Buys full stacks (Alt-click or the Stack button, switched by `buyStacks`) and restyles the game's stack-split popup (with `merchant`). |
 | `Vendor.lua` | Draws Serene's merchant window, sells junk and repairs at every merchant. |
 | `Mail.lua` | Draws Serene's mail window: every mail in one list, the money in them, collecting and locks. |
 | `MailSend.lua` | The mail window's send page: to whom, the letter, the items and money sent with it. |
@@ -115,8 +115,6 @@ Modules initialise in TOC order, which is the order of this table.
 | `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals and dead code. |
 | `tools/test/` | Runs the addon's logic outside the game against a stub of the client ([workflow.md](workflow.md)). |
 | `.github/workflows/check.yml` | Runs the check and the tests on GitHub for every push to `main` and every pull request. |
-
-Two names are easy to mix up. `Vendor.lua` is the merchant window and is switched by the setting `merchant`; `Merchant.lua` buys full stacks and is switched by the setting `vendor`.
 
 ## Writing these docs
 

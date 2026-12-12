@@ -275,6 +275,12 @@ for _, m in ipairs(MIGRATIONS) do
 	end)
 end
 
+test("migration: the full-stack switch's old name, vendor, becomes buyStacks and is let go", function()
+	wow.login({ vendor = false })
+	eq(ns.db.buyStacks, false, "buyStacks")
+	eq(ns.db.vendor, nil, "vendor")
+end)
+
 test("saved keys no file reads any more are let go at login; settings and known state stay", function()
 	wow.login({ taxiTimer = true, softEdge = 2, probeHolder = { "old" }, rest = 35, gold = { realm = {} },
 		probeMouse = { "kept" }, bagPins = { [6948] = "Keys" } })

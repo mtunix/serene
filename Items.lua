@@ -2,7 +2,7 @@ local _, ns = ...
 local Safe, Clean = ns.Safe, ns.Clean
 
 -- Items in your bags, read and sorted in one place for Bags.lua (the windows, "make room"), Vendor.lua (the junk
--- sold, the merchant's window), Merchant.lua and Tooltip.lua (prices). Only reading: nothing here moves an item.
+-- sold, the merchant's window), Stacks.lua and Tooltip.lua (prices). Only reading: nothing here moves an item.
 --   ns.Items.Bags(), NumSlots(bag)    your bags' ids (with the reagent bag and the keyring, where the game has them)
 --   BankBags(), BankTabs()            the bank's containers (its tabs, or its own slots and bags); its tabs
 --   FreeSlots(bag)                    the room left in a bag, and its family (what kind of bag it is)
