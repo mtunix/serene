@@ -35,7 +35,7 @@ body:
     attributes:
       label: Serene's version
       description: The version of the zip or of the CurseForge app's entry.
-      placeholder: "1.4.1"
+      placeholder: "1.4.2"
     validations:
       required: true
   - type: input
