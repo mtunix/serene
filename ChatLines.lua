@@ -209,7 +209,6 @@ local function OnAdded(frame, text)
 		Dirty(frame)
 	end
 end
-ns.ChatOnAdded = OnAdded -- (tests)
 
 -- The copy box ------------------------------------------------------------------------------------------------------
 
@@ -524,7 +523,6 @@ local function Hold(frame, event, ...)
 	if #list > HELD_MOST then table.remove(list, 1) end
 	return true
 end
-ns.ChatHold = Hold -- (tests)
 
 -- The fight over: each window's waiting lines, through the game's own handling (its filters, its look).
 local function Replay()
@@ -539,8 +537,6 @@ local function Replay()
 	replaying = false
 	wipe(held)
 end
-ns.ChatReplay = Replay -- (tests)
-function ns.ChatFighting(value) fighting = value end -- (tests)
 
 -- Start -----------------------------------------------------------------------------------------------------------
 
