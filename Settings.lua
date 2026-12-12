@@ -148,7 +148,7 @@ local function Toggle(column, text, path, opts)
 	end)
 	row:SetScript("OnClick", function(self)
 		Set(path, not Get(path))
-		if opts.reload then needsReload = true end
+		if ns.RELOAD[path] then needsReload = true end
 		if opts.after then opts.after() end
 		Apply()
 	end)
@@ -182,6 +182,7 @@ local function Choice(column, text, path, options, opts)
 		x = x + width + 4
 		chip:SetScript("OnClick", function()
 			Set(path, chip.value)
+			if ns.RELOAD[path] then needsReload = true end
 			if opts.after then opts.after() end
 			Apply()
 		end)
@@ -398,7 +399,7 @@ local PAGES = {
 
 	{ "chat", "Chat", function(left, right)
 		Header(left, "Chat")
-		Toggle(left, "Chat in glass", "chat", { note = "reload", reload = true })
+		Toggle(left, "Chat in glass", "chat", { note = "reload" })
 		Slider(left, "Messages stay", "lineTime", 5, 300, 5, Seconds, { depends = { "chat" } })
 		Toggle(left, "Short channel tags  [G] [1]", "tags", { depends = { "chat" } })
 		Toggle(left, "One speaker's lines together", "group", { depends = { "chat" } })
@@ -419,7 +420,7 @@ local PAGES = {
 
 	{ "map", "Map and top bar", function(left, right)
 		Header(left, "Compass")
-		Toggle(left, "Serene's compass", "minimap", { note = "reload", reload = true })
+		Toggle(left, "Serene's compass", "minimap", { note = "reload" })
 		Choice(left, "Its edge", "edge", { { "round", "Round" }, { "square", "Square" } },
 			{ depends = { "minimap" }, after = function() if ns.MinimapEdge then Safe(ns.MinimapEdge) end end })
 		Choice(left, "It shows", "compass", { { "hover", "On hover only" }, { "world", "Out in the world" } },
@@ -439,17 +440,17 @@ local PAGES = {
 		Note(right, "Right click it: what it shows.  Shift and drag: move it.", { depends = { "top" } })
 
 		Header(right, "Menu and bags")
-		Toggle(right, "The menu and bags as words", "menuBar", { note = "reload", reload = true })
+		Toggle(right, "The menu and bags as words", "menuBar", { note = "reload" })
 		Note(right, "Under the top bar, shown when the mouse comes to it.", { depends = { "menuBar" } })
 	end },
 
 	{ "bars", "Action bars", function(left, right)
 		Header(left, "Action bars")
-		Toggle(left, "Serene's action bars", "actionBars", { note = "reload", reload = true })
+		Toggle(left, "Serene's action bars", "actionBars", { note = "reload" })
 		Toggle(left, "Keys on the buttons", "barKeys", { depends = { "actionBars" } })
 		Toggle(left, "Macro names", "barNames", { depends = { "actionBars" } })
 		Toggle(left, "Show empty slots", "barEmpty", { note = "off: see-through", depends = { "actionBars" } })
-		Toggle(left, "The totem bar", "barTotems", { note = "shamans; reload", reload = true, depends = { "actionBars" } })
+		Toggle(left, "The totem bar", "barTotems", { note = "shamans; reload", depends = { "actionBars" } })
 		Note(left, "Where they sit and how big: the game's Edit Mode.", { depends = { "actionBars" } })
 
 		local ready = { "barReady" }
@@ -543,7 +544,7 @@ local PAGES = {
 
 	{ "units", "Unit frames", function(left, right)
 		Header(left, "Unit frames")
-		Toggle(left, "Serene's unit frames", "units", { note = "reload", reload = true })
+		Toggle(left, "Serene's unit frames", "units", { note = "reload" })
 		Toggle(left, "Portraits", "unitPortraits", { note = "round", depends = { "units" } })
 		Toggle(left, "Elite and rare dragon", "unitElite", { note = "the game's art", depends = { "units", "unitPortraits" } })
 		Choice(left, "Edge", "unitBorder", { { "line", "Hairline of gold" }, { "none", "Glass only" } },
@@ -552,8 +553,8 @@ local PAGES = {
 		Note(left, "You, pet, target, focus.  Where they sit: Edit Mode.", { depends = { "units" } })
 
 		Header(left, "Party and raid")
-		Toggle(left, "Serene's party and raid frames", "party", { note = "reload", reload = true })
-		Toggle(left, "Their auras", "partyAuras", { note = "Serene's; reload", reload = true, depends = { "party" } })
+		Toggle(left, "Serene's party and raid frames", "party", { note = "reload" })
+		Toggle(left, "Their auras", "partyAuras", { note = "Serene's; reload", depends = { "party" } })
 		Toggle(left, "What they lack of yours", "partyGhosts", { note = "faint; click: cast",
 			depends = { "party", "partyAuras" } })
 		Toggle(left, "A second row when full", "partyAuraWrap", { note = "off: as many as fit",
@@ -565,7 +566,7 @@ local PAGES = {
 		Note(left, "Portraits or raid-style, size, power bars, icon sizes: Edit Mode.", { depends = { "party" } })
 
 		Header(right, "Cast bar")
-		Toggle(right, "Your cast bar made calm", "castBar", { note = "reload", reload = true })
+		Toggle(right, "Your cast bar made calm", "castBar", { note = "reload" })
 		Slider(right, "Height", "castHeight", 4, 24, 1, function(v) return ("%d"):format(v) end, { depends = { "castBar" } })
 		Slider(right, "Width", "castWidth", ns.CAST_WIDTH_GAME, 400, 10, function(v)
 			return v <= ns.CAST_WIDTH_GAME and "Edit Mode's" or ("%d"):format(v)
@@ -591,9 +592,9 @@ local PAGES = {
 		local step = { "auras", "auraFrame=serene", "auraTiers" }
 		local function Secs(v) return Seconds(v) end
 		Header(left, "Your buffs")
-		Toggle(left, "Serene's buffs and debuffs", "auras", { note = "reload", reload = true })
+		Toggle(left, "Serene's buffs and debuffs", "auras", { note = "reload" })
 		Choice(left, "Shown in", "auraFrame", { { "serene", "Serene's frame" }, { "game", "The game's, restyled" } },
-			{ depends = on, after = function() needsReload = true end }) -- (a Choice has no reload option)
+			{ depends = on })
 		Slider(left, "Size", "auraSize", 20, 48, 1, function(v) return ("%d"):format(v) end, { depends = own })
 		Slider(left, "In a row", "auraPerRow", 4, 20, 1, function(v) return ("%d"):format(v) end, { depends = own })
 		Choice(left, "Icons", "auraShape", { { "round", "Round" }, { "square", "Square" } }, { depends = on })
@@ -647,15 +648,14 @@ local PAGES = {
 		Note(right, "The game's tooltip.  Right click: cancel.", { depends = own })
 
 		Header(right, "Others' auras")
-		Toggle(right, "Target and focus", "auraUnits", { note = "reload", reload = true, depends = on })
-		Toggle(right, "Nameplates", "auraPlates", { note = "your debuffs on enemies; reload", reload = true,
-			depends = on })
+		Toggle(right, "Target and focus", "auraUnits", { note = "reload", depends = on })
+		Toggle(right, "Nameplates", "auraPlates", { note = "your debuffs on enemies; reload", depends = on })
 		Toggle(right, "The game's fold arrow on hover only", "auraArrow", { depends = { "auras", "auraFrame=game" } })
 	end },
 
 	{ "bags", "Bags", function(left, right)
 		Header(left, "Bags and bank")
-		Toggle(left, "Serene's bags and bank", "bags", { note = "reload", reload = true })
+		Toggle(left, "Serene's bags and bank", "bags", { note = "reload" })
 		Slider(left, "Cells in a row", "bagColumns", 6, 16, 1, function(v) return tostring(v) end, { depends = { "bags" } })
 		Toggle(left, "Counts in item tooltips", "bagCounts", { note = "bank, alts", depends = { "bags" } })
 		Choice(left, "The bank opens", "bankAt", { { "bags", "Beside the bags" }, { "free", "Where you put it" } },
@@ -690,7 +690,7 @@ local PAGES = {
 		Toggle(left, "Vendor price on items", "tipvendor", { note = "the whole stack" })
 
 		Header(right, "Toasts")
-		Toggle(right, "Recipes and achievements", "toast", { note = "reload", reload = true })
+		Toggle(right, "Recipes and achievements", "toast", { note = "reload" })
 		Actions(right, "Where toasts appear", {
 			{ "Place them", function() if ns.ToastMove then ns.ToastMove() end end },
 			{ "The game's place", function() if ns.ToastReset then ns.ToastReset() end end },
