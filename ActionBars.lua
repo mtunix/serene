@@ -777,6 +777,18 @@ function ns.BarsEach(fn)
 	for button in pairs(dressed) do pcall(fn, button, barOf[button]) end
 end
 
+-- A step curve the game samples on a duration object, so a value follows the time left without Serene reading it
+-- (BarCooldowns.lua: the last seconds' numbers; Totems.lua: a totem's last seconds). points: { time left, value }
+-- pairs in order. Nil when this client can't make one.
+function ns.StepCurve(points)
+	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then return nil end
+	local ok, made = pcall(C_CurveUtil.CreateCurve)
+	if not ok or not made then return nil end
+	if Enum.LuaCurveType and Enum.LuaCurveType.Step then pcall(made.SetType, made, Enum.LuaCurveType.Step) end
+	for _, point in ipairs(points) do pcall(made.AddPoint, made, point[1], point[2]) end
+	return made
+end
+
 -- A quiet button over the bars (Ranks.lua, BarSets.lua): gold words on glass in a hairline, PILL_GAP above one side
 -- ("LEFT" or "RIGHT") of a button, white under the mouse, its tooltip built by tip(tooltip). pill:Say(words) shows
 -- it as wide as its words. On UIParent, not the bar: seen while the bars are faded.

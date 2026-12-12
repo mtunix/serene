@@ -74,7 +74,7 @@ All of Serene's glows breathe on one shared sine wave (`Breathe`: from full to 0
 
 The game's cast animations (`SpellCastAnimFrame`, `InterruptDisplay`, `TargetReticleAnimFrame`) are left to the game. On Glass and Round, `CastShape` gives the cast fill, the interrupt sweep and the reticle's light a mask in Serene's shape and hides the square frames the game draws around the button. Classic gets the game's masks back.
 
-Exports: `ns.BarStyleOf(button)`; `ns.BarsEach(fn)`, called with each dressed button and its bar key; `ns.BarsKey(button)`, which BarKeys uses to re-apply a key label's colour and visibility; `ns.BarsOwnGlow(button)`; `ns.BarPill(name, button, side, tip)`, the quiet button over the bars that Ranks and BarSets show (gold words on glass in a hairline, its tooltip one of Serene's own, with its clicks under Shift). Slash: `/serene barstyle classic|glass|round`.
+Exports: `ns.BarStyleOf(button)`; `ns.BarsEach(fn)`, called with each dressed button and its bar key; `ns.BarsKey(button)`, which BarKeys uses to re-apply a key label's colour and visibility; `ns.BarsOwnGlow(button)`; `ns.BarPill(name, button, side, tip)`, the quiet button over the bars that Ranks and BarSets show (gold words on glass in a hairline, its tooltip one of Serene's own, with its clicks under Shift); `ns.StepCurve(points)`, the step curve BarCooldowns and Totems hand the game to sample on a duration. Slash: `/serene barstyle classic|glass|round`.
 
 ## Hints.lua
 
