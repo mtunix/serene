@@ -281,7 +281,9 @@ listener:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
-ns.modules[#ns.modules + 1] = { init = function()
+local function Init()
+	-- (what is remembered only ever shows on the card, which only the chat in glass asks for)
+	if not ns.On("chat") then return end
 	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED",
 		"GROUP_ROSTER_UPDATE", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "PLAYER_GUILD_UPDATE" }) do
 		pcall(listener.RegisterEvent, listener, event)
@@ -291,4 +293,6 @@ ns.modules[#ns.modules + 1] = { init = function()
 	if C_GuildInfo and C_GuildInfo.GuildRoster then Safe(C_GuildInfo.GuildRoster)
 	elseif GuildRoster then Safe(GuildRoster) end
 	Safe(FromGroup)
-end }
+end
+
+table.insert(ns.modules, { init = Init })

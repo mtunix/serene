@@ -118,7 +118,7 @@ When the game raises `CHAT_MSG_LOOT`, it runs the message filters once for each 
 
 `ns.PlayerCard(owner, link)` shows a small card when the mouse is over a player's name in the chat (setting `card`): level, race and class with the name in its class colour, guild and rank, where they are, and whether they're a friend, in your guild or in your group. Nothing is requested from the server on hover. The card is built from the sender's GUID on the chat line, the live group, guild roster and friends list, and `known`, a session memory keyed by `Key(name)` that a listener fills from your target, the unit under the mouse, nameplates, the group, /who answers and chat senders. A level remembered more than `OLD` (10 minutes) ago says how long ago it was seen.
 
-The listener registers its events in `init` whether or not the chat is on. It does a little work for every message on the 14 player-chat events, where `FromGUID` reads the sender's GUID into `known`.
+The listener registers its events in `init` only when `chat` is on at login: what it remembers only ever shows on the card, and only the chat in glass asks for the card. It does a little work for every message on the 14 player-chat events, where `FromGUID` reads the sender's GUID into `known`.
 
 ## ChatShell.lua
 
