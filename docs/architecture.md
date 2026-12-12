@@ -1,6 +1,6 @@
 # Architecture
 
-Serene is about forty Lua files that share one namespace. Most of them take a piece of the game's interface (the chat, the unit frames, the action bars) and restyle it in place; a few build windows of their own (bags, bank, merchant, mailbox, the menu band, the buff frame). This page covers what all of them have in common: how they load, how settings and saved data work, the helpers in `Core.lua`, the usual shape of a module, and the handful of techniques you'll see in nearly every file. The area pages assume you've read it, and it assumes you've read [forever-client.md](forever-client.md), which explains the client these techniques work around.
+Serene is nearly sixty Lua files that share one namespace. Most of them take a piece of the game's interface (the chat, the unit frames, the action bars) and restyle it in place; a few build windows of their own (bags, bank, merchant, mailbox, the menu band, the buff frame). This page covers what all of them have in common: how they load, how settings and saved data work, the helpers in `Core.lua`, the usual shape of a module, and the handful of techniques you'll see in nearly every file. The area pages assume you've read it, and it assumes you've read [forever-client.md](forever-client.md), which explains the client these techniques work around.
 
 ## Files and the namespace
 
