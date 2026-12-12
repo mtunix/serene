@@ -24,7 +24,7 @@ local CHOSEN_FOR = 15               -- seconds a destination picked on the map w
 local TICK = 0.25                   -- seconds between two looks at whether you fly
 local CONTINENT = 2                 -- (Enum.UIMapType.Continent)
 
-local function G(name) return rawget(_G, name) end
+local G = ns.G
 
 local routes = {}  -- the flight map's destinations, by its slots: { name, points, key, byName }
 local chosen       -- picked on the map, the flight not begun: { route, at }

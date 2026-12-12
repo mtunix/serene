@@ -11,7 +11,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- The game's own sending underneath: what is attached, the postage, its confirmations.
 
 local mail = ns.mail -- (the window's measures: Mail.lua)
-local G = mail.G
+local G = ns.G
 local Window = ns.Window -- (what Serene's windows share: Window.lua)
 local Word, Text, HideTooltip = Window.Word, Window.Text, Window.HideTooltip
 local PAD, WIDTH = mail.PAD, mail.WIDTH

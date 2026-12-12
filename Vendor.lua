@@ -30,7 +30,7 @@ local MAX_COSTS = 3             -- tokens and items a price may ask
 local SELL_DELAY = 0.15         -- seconds between two items sold, as the server expects
 local MAX_SELL = 120            -- slots of junk sold in one go, at most
 
-local function G(name) return rawget(_G, name) end
+local G = ns.G
 
 local Window = ns.Window -- (what Serene's windows share: Window.lua)
 local Text, Word, HideTooltip = Window.Text, Window.Word, Window.HideTooltip

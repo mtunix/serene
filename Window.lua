@@ -26,7 +26,7 @@ local GOLD = ns.GOLD_RGB
 local GLASS = 0.9
 local OFF_SCREEN = -10000 -- (the game's window this far left: open, out of sight)
 
-local function G(name) return rawget(_G, name) end
+local G = ns.G
 
 -- Serene's windows ---------------------------------------------------------------------------------------------------
 
