@@ -1,10 +1,7 @@
 -- Mail.lua: Serene's mail window, the money in the mails, collecting (money, collect, all), locks.
 
 local ns = wow.load()
-
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7 }
-wow.items[2592] = { name = "Wool Cloth", quality = 1, stack = 20, sell = 33, classID = 7 }
-wow.items[2488] = { name = "Gladius", quality = 1, sell = 100, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function Sale(money) return { sender = "Stormwind Auction House", subject = "Auction successful: Linen Cloth", money = money } end
 
@@ -36,12 +33,6 @@ local function Takes()
 	local list = {}
 	for _, call in ipairs(wow.mailCalls) do list[#list + 1] = call[1] end
 	return table.concat(list, " ")
-end
-
-local function Said(pattern)
-	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
-	end
 end
 
 -- (the list's rows shown, in their order)
@@ -225,7 +216,7 @@ test("full bags: the money is taken, the items wait, and a line says so", functi
 	Collected("collect")
 	eq(wow.money, 123456 + 5000)
 	eq(#wow.mail, 1, "the cloth waits")
-	ok(Said("bags are full"), "said")
+	ok(said("bags are full"), "said")
 	no(Takes():find("item"), "no item taken with no room")
 	clean()
 end)
@@ -320,10 +311,10 @@ test("/serene debug: a line for the mailbox, at one or not", function()
 	wow.mail = { Sale(100) }
 	Login()
 	wow.slash("/serene debug")
-	ok(Said("mail: no mailbox open"), "away")
+	ok(said("mail: no mailbox open"), "away")
 	Visit()
 	wow.slash("/serene debug")
-	ok(Said("mail: at a mailbox; 1 of 1 mails"), "at one")
+	ok(said("mail: at a mailbox; 1 of 1 mails"), "at one")
 	clean()
 end)
 

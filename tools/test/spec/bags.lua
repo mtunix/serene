@@ -10,15 +10,7 @@ function OpenBackpack() ContainerFrameCombinedBags:Show() end
 function ToggleBackpack() ToggleAllBags() end
 
 local ns = wow.load()
-
-wow.items[2589] = { name = "Linen Cloth", quality = 1, stack = 20, sell = 13, classID = 7, subclassID = 5 }
-wow.items[2592] = { name = "Wool Cloth", quality = 1, stack = 20, sell = 33, classID = 7, subclassID = 5 }
-wow.items[4865] = { name = "Ruined Pelt", quality = 0, stack = 10, sell = 5, classID = 15 }
-wow.items[25] = { name = "Worn Shortsword", quality = 1, sell = 7, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[15] = { name = "Shiny Blade", quality = 2, sell = 70, classID = 2, equipLoc = "INVTYPE_WEAPONMAINHAND" }
-wow.items[159] = { name = "Refreshing Spring Water", quality = 1, stack = 20, sell = 1, classID = 0 }
-wow.items[745] = { name = "Marshal McBride's Documents", quality = 1, classID = 12 }
-wow.items[2512] = { name = "Rough Arrow", quality = 1, stack = 200, sell = 1, classID = 6 }
+dofile(wow.root .. "/tools/test/spec/lib/items.lua")
 
 local function Entries()
 	local list = {}
@@ -433,12 +425,6 @@ end)
 
 local function Click(word) word:GetScript("OnClick")(word, "LeftButton") end
 
-local function Printed(pattern)
-	for _, line in ipairs(wow.printed) do
-		if type(line) == "string" and line:find(pattern) then return line end
-	end
-end
-
 test("make room: the stack a vendor pays least for; skip: the next; keep: never again", function()
 	-- (linen 13 x5 = 65, water 1 x3 = 3, the sword 7, the quest papers nothing)
 	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 }, [2] = { id = 159, count = 3 }, [3] = { id = 25 },
@@ -480,10 +466,10 @@ test("make room's delete: the slot read again first; changed meanwhile, nothing 
 	Click(SereneBags.roomWord)
 	wow.bags[0][2].count = 2 -- (one drunk since)
 	Click(SereneBagsRoom.delete)
-	eq(Printed("deleted"), nil, "not deleted, nothing said")
+	eq(said("deleted"), nil, "not deleted, nothing said")
 	eq(ns.BagRoom.Suggested(), "0:2", "suggested again, as it is now")
 	Click(SereneBagsRoom.delete)
-	ok(Printed("^.-deleted |c"), "deleted, and said so with its link")
+	ok(said("^.-deleted |c"), "deleted, and said so with its link")
 	no(SereneBagsRoom:IsShown(), "the glass closed")
 	clean()
 end)
