@@ -1,0 +1,45 @@
+name: Bug report
+description: Something of Serene's looks wrong, doesn't work, or raises a Lua error
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. A screenshot helps for anything visual.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: Where you were and what you did (in a fight or not, in a group, at a merchant...).
+      placeholder: |
+        1. Target a mob
+        2. Enter a fight
+        3. ...
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua error
+      description: The full error text, from BugSack or the game's own error window (`/console scriptErrors 1`).
+      render: text
+  - type: textarea
+    id: debug
+    attributes:
+      label: /serene debug
+      description: The lines `/serene debug` prints in chat, if they seem related.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Serene's version
+      description: The version of the zip or of the CurseForge app's entry.
+      placeholder: "1.4.1"
+    validations:
+      required: true
+  - type: input
+    id: addons
+    attributes:
+      label: Other addons
+      description: Any other interface or bag addons you run (Questie, Bartender, ...).
