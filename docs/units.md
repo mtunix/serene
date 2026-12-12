@@ -22,7 +22,7 @@ The frame tree differs between client versions and isn't documented, so nothing 
 
 `PutAway(region)` sets a region's alpha to 0 and hooks `SetAlpha`, `Show` and `SetShown` to put it back to 0 whenever the game changes it. It's applied to the keys in `ART`, the old globals in `OLD_ART` (only those starting with the frame's own name), any texture keyed Reputation or NameBackground, and any texture whose atlas ends in `-type`, the reaction-colour strip. The game re-shows the reputation band in ways the hooks don't catch, so `KeepAway` runs on the 0.25 s tick and zeroes anything that got through.
 
-The level badge has no reliable key on this client, so `FindBadges` finds it by shape once, at the first layout: anything with "level" in its atlas, or a small, nearly square texture under the level text or on the portrait. `KEEP` lists the icons it must not touch (PvP, leader, rest, role and similar). If it takes the wrong thing, `/serene debug units <frame>` shows what each region is.
+The level badge has no reliable key on this client, so `FindBadges` finds it by shape once, at the first layout (`Measure`): anything with "level" in its atlas, or a small, nearly square texture under the level text or on the portrait. `KEEP` lists the icons it must not touch (PvP, leader, rest, role and similar). If it takes the wrong thing, `/serene debug units <frame>` shows what each region is.
 
 ### Bars
 
@@ -32,7 +32,7 @@ The level badge has no reliable key on this client, so `FindBadges` finds it by 
 
 `Layout(d)` anchors everything to the game's health bar. The power bar is re-anchored to the same edges, because the game's mana bar is wider than its health bar and would otherwise stick out.
 
-With `unitBorder = "line"`, the card is a piece of glass in a 1px hairline with the round portrait sitting on its end and a gold disc one pixel larger behind the portrait as its ring. Bar-coloured stubs (`Stubs`) extend each bar to the portrait's centre, so the bars seem to come out of the portrait instead of ending in a square edge. Target and focus fill in reverse, mirroring the player's card. With `unitBorder = "none"` there's no box: the glass is a capsule made of a slab and half of `Media\Disc` meeting at the portrait's centre. Those two must not overlap, or the seam shows darker.
+With `unitBorder = "line"` (`LayoutLined`), the card is a piece of glass in a 1px hairline with the round portrait sitting on its end and a gold disc one pixel larger behind the portrait as its ring. Bar-coloured stubs (`Stubs`) extend each bar to the portrait's centre, so the bars seem to come out of the portrait instead of ending in a square edge. Target and focus fill in reverse, mirroring the player's card. With `unitBorder = "none"` (`LayoutCapsule`) there's no box: the glass is a capsule made of a slab and half of `Media\Disc` meeting at the portrait's centre. Those two must not overlap, or the seam shows darker.
 
 `Layout` leaves its measures on the card, and the rows under it are placed from them: the target of target (`PlaceCompact`) and the cast bar (`LayoutCast`, then CastBar's `ns.LayoutUnitCast`). `d.below` is the lowest bar shown; `d.margin` how far the glass reaches beyond the bars (a pixel more in the hairline look); `d.top` the name row's height above the bars; `d.floor` how far the card's lowest edge is under its bars (the margin, and in the hairline look the portrait's rim reaching below the box); `d.spine` how far the portrait's middle is from the bars' end (the margin without a portrait); `d.size` the portrait's size, nil without one.
 
@@ -42,7 +42,7 @@ Fade fades a card through its frame's alpha, but the game applies that alpha to 
 
 ### Anchoring traps
 
-The pet's health bar is anchored to the pet's portrait, so anchoring the portrait to the bar would make a loop that makes the frame disappear (see [forever-client.md](forever-client.md)). Before the portrait is moved, the health bar is therefore re-hung from the frame at the offset it had (`d.healthAt`). Look for this kind of loop whenever you anchor one of the game's regions to another.
+The pet's health bar is anchored to the pet's portrait, so anchoring the portrait to the bar would make a loop that makes the frame disappear (see [forever-client.md](forever-client.md)). Before the portrait is moved, the health bar is therefore re-hung from the frame at the offset it had (`Unhang`, `d.healthAt`). Look for this kind of loop whenever you anchor one of the game's regions to another.
 
 The target of target is a secure unit frame, so it can only be moved out of combat. `MoveCompact` returns early in combat and sets `d.later`; `PLAYER_REGEN_ENABLED` marks those cards dirty and they're placed then. Its bars are protected in a fight too, and the game moves them now and then, which would start a layout: `Place` and `Size` leave a part alone while it reports `IsProtected` in combat, and `Layout` then sets `d.later` so the card is laid out again once the fight ends. It's anchored to TargetFrame itself rather than to anything Serene moves, since a protected frame must never hang from something that moves in a fight.
 

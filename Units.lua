@@ -797,6 +797,168 @@ function Edge(d, unit)
 	if d.ring then d.ring:SetVertexColor(color[1], color[2], color[3], color[4] or 1) end
 end
 
+-- (first, as the game drew it: which side the portrait is on, what sits around the level)
+local function Measure(d, pd, hx)
+	local health = d.health
+	d.measured = true
+	local px = d.portrait and Clean(Safe(d.portrait.GetCenter, d.portrait))
+	d.side = (px and px > hx) and "right" or "left"
+	FindBadges(d)
+	-- (the gap the game leaves between the bars, kept: 0 to 3)
+	local healthBottom = Clean(Safe(health.GetBottom, health))
+	local powerTop = d.power and Clean(Safe(d.power.GetTop, d.power))
+	d.barGap = (healthBottom and powerTop) and math.max(0, math.min(3, healthBottom - powerTop)) or 1
+	if d.compact then
+		d.side = pd.side -- (the same side as the target's: its little portrait under the big one)
+		d.barGap = 1
+	end
+end
+
+-- The portrait is about to be placed from the bars: bars still hanging from it (as the pet's do) would make a
+-- loop, and the game would leave the portrait nowhere (and the bars, the name and the glass with it). The bars
+-- hung from the frame instead, where the game drew them (looked at once, before the portrait first moves).
+local function Unhang(d)
+	local health = d.health
+	if not (d.portrait and OnPortrait(health, d.portrait)) then return end
+	if not d.healthAt then
+		local fl, ft = Clean(Safe(d.frame.GetLeft, d.frame)), Clean(Safe(d.frame.GetTop, d.frame))
+		local hl, ht = Clean(Safe(health.GetLeft, health)), Clean(Safe(health.GetTop, health))
+		if fl and ft and hl and ht then d.healthAt = { hl - fl, ht - ft } end
+	end
+	if d.healthAt then Place(health, { "TOPLEFT", d.frame, "TOPLEFT", d.healthAt[1], d.healthAt[2] }) end
+end
+
+-- The name row over the bars: the level at its end, the name from its start up to the level (or a party card's role).
+local function NameRow(d, nameGap)
+	local health = d.health
+	if d.levelText then
+		Place(d.levelText, { "BOTTOMRIGHT", health, "TOPRIGHT", -1, nameGap })
+		pcall(d.levelText.SetJustifyH, d.levelText, "RIGHT")
+	end
+	if d.nameText then
+		local right = d.levelText and { "BOTTOMRIGHT", d.levelText, "BOTTOMLEFT", d.mark and -12 or -4, 0 }
+			or { "BOTTOMRIGHT", health, "TOPRIGHT", d.party and -(PARTY_ROLE + 3) or -1, nameGap }
+		Place(d.nameText, { "BOTTOMLEFT", health, "TOPLEFT", 1, nameGap }, right)
+		pcall(d.nameText.SetJustifyH, d.nameText, "LEFT")
+		pcall(d.nameText.SetWordWrap, d.nameText, false)
+	end
+end
+
+-- The hairline look: the box of glass around the name and the bars in a pixel of soft gold; the portrait a little
+-- taller, its middle on the box's end (the box's corners behind it), in a pixel-thin rim of the same. (dy: the
+-- portrait's middle from the health bar's)
+local function LayoutLined(d, portrait, size, below, top, margin, px, dy)
+	local health, box, ring = d.health, d.box, d.ring
+	box.lines:Fit()
+	d.glass.slab:Hide()
+	d.glass.cap:Hide()
+	box:Show()
+	if not portrait then
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
+		if ring then ring:Hide() end
+		d:Unreverse()
+		return
+	end
+	d.size = size
+	-- (right at the bars' end: they come out of it)
+	if d.side == "right" then
+		Place(portrait, { "LEFT", health, "RIGHT", 0, dy })
+	else
+		Place(portrait, { "RIGHT", health, "LEFT", 0, dy })
+	end
+	Size(portrait, size, size)
+	Round(d)
+	if d.side == "right" then
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", size / 2, -margin)
+	else
+		box:SetPoint("TOPLEFT", health, "TOPLEFT", -size / 2, top + margin)
+		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
+	end
+	if ring then
+		ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
+		ring:SetSize(size + 2 * px, size + 2 * px)
+		ring:Show()
+	end
+	-- (each bar reaches on behind the portrait to its middle: where the circle curves away from the bar's
+	-- end, the bar seems to come out of it)
+	for _, bar in ipairs({ health, Shown(d.power) and d.power or false }) do
+		local stub = bar and d.stubs[bar]
+		if stub then
+			stub:ClearAllPoints()
+			if d.side == "right" then
+				stub:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
+				stub:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 0, 0)
+			else
+				stub:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
+				stub:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", 0, 0)
+			end
+			stub:SetWidth(size / 2)
+			stub.placed = true
+			if d.side == "right" and bar.SetReverseFill then
+				-- (the target's bars fill toward its portrait, on the right, and empty away from it: a mirror
+				-- of yours)
+				pcall(bar.SetReverseFill, bar, true)
+				d.reversed = true
+			end
+		end
+	end
+	if d.reversed then d:Segments() end -- (its heal prediction mirrored with it)
+end
+
+-- The glass capsule: the portrait flush beside the bars, as tall as the name row and the bars; the glass
+-- rounded around it.
+local function LayoutCapsule(d, portrait, size, below, top)
+	local health, slab, cap, ring = d.health, d.glass.slab, d.glass.cap, d.ring
+	d:Unreverse()
+	d.box:Hide()
+	if ring then ring:Hide() end
+	slab:Show()
+	if not portrait then
+		slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
+		slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
+		cap:Hide()
+		return
+	end
+	d.size = size
+	if d.side == "right" then
+		Place(portrait, { "TOPLEFT", health, "TOPRIGHT", INNER, top }, { "BOTTOMLEFT", below, "BOTTOMRIGHT", INNER, 0 })
+	else
+		Place(portrait, { "TOPRIGHT", health, "TOPLEFT", -INNER, top }, { "BOTTOMRIGHT", below, "BOTTOMLEFT", -INNER, 0 })
+	end
+	Size(portrait, size)
+	Round(d)
+	cap:SetWidth(size / 2 + PAD)
+	if d.side == "left" then
+		slab:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
+		slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
+		cap:SetPoint("TOPRIGHT", portrait, "TOP", 0, PAD)
+		cap:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetTexCoord(0, 0.5, 0, 1)
+	else
+		slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
+		slab:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
+		cap:SetPoint("BOTTOMLEFT", portrait, "BOTTOM", 0, -PAD)
+		cap:SetTexCoord(0.5, 1, 0, 1)
+	end
+	cap:Show()
+end
+
+-- (the glass under the bars and under the portrait both; the ring over the portrait)
+local function StackLevels(d, portrait)
+	local level = Clean(Safe(d.health.GetFrameLevel, d.health)) or 2
+	local holder = portrait and Safe(portrait.GetParent, portrait)
+	local portraitLevel = holder and Clean(Safe(holder.GetFrameLevel, holder))
+	for _, other in ipairs({ d.power and Clean(Safe(d.power.GetFrameLevel, d.power)) or false, portraitLevel or false }) do
+		if other and other < level then level = other end
+	end
+	pcall(d.glass.SetFrameLevel, d.glass, math.max(0, level - 1))
+	pcall(d.box.SetFrameLevel, d.box, math.max(0, level - 1))
+	pcall(d.ringFrame.SetFrameLevel, d.ringFrame, (portraitLevel or level) + 2)
+end
+
 local function Layout(d)
 	local health = d.health
 	local hx = Clean(Safe(health.GetCenter, health))
@@ -806,32 +968,8 @@ local function Layout(d)
 	d.dirty = false
 	d.later = false
 	blocked = false
-	-- (first, as the game drew it: which side the portrait is on, what sits around the level)
-	if not d.measured then
-		d.measured = true
-		local px = d.portrait and Clean(Safe(d.portrait.GetCenter, d.portrait))
-		d.side = (px and px > hx) and "right" or "left"
-		FindBadges(d)
-		-- (the gap the game leaves between the bars, kept: 0 to 3)
-		local healthBottom = Clean(Safe(health.GetBottom, health))
-		local powerTop = d.power and Clean(Safe(d.power.GetTop, d.power))
-		d.barGap = (healthBottom and powerTop) and math.max(0, math.min(3, healthBottom - powerTop)) or 1
-		if d.compact then
-			d.side = pd.side -- (the same side as the target's: its little portrait under the big one)
-			d.barGap = 1
-		end
-	end
-	-- The portrait is about to be placed from the bars: bars still hanging from it (as the pet's do) would make a
-	-- loop, and the game would leave the portrait nowhere (and the bars, the name and the glass with it). The bars
-	-- hung from the frame instead, where the game drew them (looked at once, before the portrait first moves).
-	if d.portrait and OnPortrait(health, d.portrait) then
-		if not d.healthAt then
-			local fl, ft = Clean(Safe(d.frame.GetLeft, d.frame)), Clean(Safe(d.frame.GetTop, d.frame))
-			local hl, ht = Clean(Safe(health.GetLeft, health)), Clean(Safe(health.GetTop, health))
-			if fl and ft and hl and ht then d.healthAt = { hl - fl, ht - ft } end
-		end
-		if d.healthAt then Place(health, { "TOPLEFT", d.frame, "TOPLEFT", d.healthAt[1], d.healthAt[2] }) end
-	end
+	if not d.measured then Measure(d, pd, hx) end
+	Unhang(d)
 	local lined = ns.db.unitBorder == "line"
 	local px = ns.Pixel(health)
 	local margin = lined and PAD + px or PAD -- (the glass beyond the bars)
@@ -854,19 +992,7 @@ local function Layout(d)
 		Place(d.power, { "TOPLEFT", health, "BOTTOMLEFT", 0, -d.barGap }, { "TOPRIGHT", health, "BOTTOMRIGHT", 0, -d.barGap })
 	end
 	local below = Shown(d.power) and d.power or health
-
-	-- the name row
-	if d.levelText then
-		Place(d.levelText, { "BOTTOMRIGHT", health, "TOPRIGHT", -1, nameGap })
-		pcall(d.levelText.SetJustifyH, d.levelText, "RIGHT")
-	end
-	if d.nameText then
-		local right = d.levelText and { "BOTTOMRIGHT", d.levelText, "BOTTOMLEFT", d.mark and -12 or -4, 0 }
-			or { "BOTTOMRIGHT", health, "TOPRIGHT", d.party and -(PARTY_ROLE + 3) or -1, nameGap }
-		Place(d.nameText, { "BOTTOMLEFT", health, "TOPLEFT", 1, nameGap }, right)
-		pcall(d.nameText.SetJustifyH, d.nameText, "LEFT")
-		pcall(d.nameText.SetWordWrap, d.nameText, false)
-	end
+	NameRow(d, nameGap)
 
 	-- the portrait and the glass
 	local barTop, healthBottom, barBottom
@@ -879,127 +1005,20 @@ local function Layout(d)
 		barBottom = Clean(Safe(below.GetBottom, below))
 	end
 	local content = (barTop and barBottom) and (barTop - barBottom + top) or (top + 30) -- (the name row and the bars)
-	local glass, slab, cap, box, ring = d.glass, d.glass.slab, d.glass.cap, d.box, d.ring
-	slab:ClearAllPoints()
-	cap:ClearAllPoints()
-	box:ClearAllPoints()
-	if ring then ring:ClearAllPoints() end
+	local size = portrait and PortraitSize(content, margin, lined, ringExtra)
+	d.glass.slab:ClearAllPoints()
+	d.glass.cap:ClearAllPoints()
+	d.box:ClearAllPoints()
+	if d.ring then d.ring:ClearAllPoints() end
 	if lined then
-		-- The hairline look: the box of glass around the name and the bars in a pixel of soft gold; the portrait a
-		-- little taller, its middle on the box's end (the box's corners behind it), in a pixel-thin rim of the same.
-		box.lines:Fit()
-		slab:Hide()
-		cap:Hide()
-		box:Show()
-		if portrait then
-			local size = PortraitSize(content, margin, lined, ringExtra)
-			d.size = size
-			local gap = 0 -- (the bars from the portrait's edge: they come out of it)
-			-- (its middle level with the middle of the name row and the bars)
-			local dy = (barTop and barBottom and healthBottom)
-				and ((barTop + top + barBottom) / 2 - (barTop + healthBottom) / 2) or 0
-			holding = true
-			pcall(portrait.ClearAllPoints, portrait)
-			pcall(portrait.SetSize, portrait, size, size)
-			if d.side == "right" then
-				pcall(portrait.SetPoint, portrait, "LEFT", health, "RIGHT", gap, dy)
-			else
-				pcall(portrait.SetPoint, portrait, "RIGHT", health, "LEFT", -gap, dy)
-			end
-			holding = false
-			Round(d)
-			if d.side == "right" then
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", gap + size / 2, -margin)
-			else
-				box:SetPoint("TOPLEFT", health, "TOPLEFT", -(gap + size / 2), top + margin)
-				box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
-			end
-			if ring then
-				ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
-				ring:SetSize(size + 2 * px, size + 2 * px)
-				ring:Show()
-			end
-			-- (each bar reaches on behind the portrait to its middle: where the circle curves away from the bar's
-			-- end, the bar seems to come out of it)
-			for _, bar in ipairs({ health, Shown(d.power) and d.power or false }) do
-				local stub = bar and d.stubs[bar]
-				if stub then
-					stub:ClearAllPoints()
-					if d.side == "right" then
-						stub:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
-						stub:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 0, 0)
-					else
-						stub:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
-						stub:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", 0, 0)
-					end
-					stub:SetWidth(gap + size / 2)
-					stub.placed = true
-					if d.side == "right" and bar.SetReverseFill then
-						-- (the target's bars fill toward its portrait, on the right, and empty away from it: a mirror
-						-- of yours)
-						pcall(bar.SetReverseFill, bar, true)
-						d.reversed = true
-					end
-				end
-			end
-			if d.reversed then d:Segments() end -- (its heal prediction mirrored with it)
-		else
-			box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
-			box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
-			if ring then ring:Hide() end
-			d:Unreverse()
-		end
+		-- (the portrait's middle level with the middle of the name row and the bars)
+		local dy = (barTop and barBottom and healthBottom)
+			and ((barTop + top + barBottom) / 2 - (barTop + healthBottom) / 2) or 0
+		LayoutLined(d, portrait, size, below, top, margin, px, dy)
 	else
-		-- The glass capsule: the portrait flush beside the bars, as tall as the name row and the bars; the glass
-		-- rounded around it.
-		d:Unreverse()
-		box:Hide()
-		if ring then ring:Hide() end
-		slab:Show()
-		if portrait then
-			local size = PortraitSize(content, margin, lined, ringExtra)
-			d.size = size
-			if d.side == "right" then
-				Place(portrait, { "TOPLEFT", health, "TOPRIGHT", INNER, top }, { "BOTTOMLEFT", below, "BOTTOMRIGHT", INNER, 0 })
-			else
-				Place(portrait, { "TOPRIGHT", health, "TOPLEFT", -INNER, top }, { "BOTTOMRIGHT", below, "BOTTOMLEFT", -INNER, 0 })
-			end
-			holding = true
-			pcall(portrait.SetWidth, portrait, size)
-			holding = false
-			Round(d)
-			cap:SetWidth(size / 2 + PAD)
-			if d.side == "left" then
-				slab:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
-				slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
-				cap:SetPoint("TOPRIGHT", portrait, "TOP", 0, PAD)
-				cap:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetTexCoord(0, 0.5, 0, 1)
-			else
-				slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
-				slab:SetPoint("BOTTOMRIGHT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetPoint("TOPLEFT", portrait, "TOP", 0, PAD)
-				cap:SetPoint("BOTTOMLEFT", portrait, "BOTTOM", 0, -PAD)
-				cap:SetTexCoord(0.5, 1, 0, 1)
-			end
-			cap:Show()
-		else
-			slab:SetPoint("TOPLEFT", health, "TOPLEFT", -PAD, top + PAD)
-			slab:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", PAD, -PAD)
-			cap:Hide()
-		end
+		LayoutCapsule(d, portrait, size, below, top)
 	end
-	-- (the glass under the bars and under the portrait both; the ring over the portrait)
-	local level = Clean(Safe(health.GetFrameLevel, health)) or 2
-	local holder = portrait and Safe(portrait.GetParent, portrait)
-	local portraitLevel = holder and Clean(Safe(holder.GetFrameLevel, holder))
-	for _, other in ipairs({ d.power and Clean(Safe(d.power.GetFrameLevel, d.power)) or false, portraitLevel or false }) do
-		if other and other < level then level = other end
-	end
-	pcall(glass.SetFrameLevel, glass, math.max(0, level - 1))
-	pcall(box.SetFrameLevel, box, math.max(0, level - 1))
-	pcall(d.ringFrame.SetFrameLevel, d.ringFrame, (portraitLevel or level) + 2)
+	StackLevels(d, portrait)
 	d.below = below
 	-- (what the rows under the card are placed from: how far its lowest edge is under its bars, where its portrait's
 	-- middle is from the bars' end)
