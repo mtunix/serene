@@ -1692,6 +1692,8 @@ Enum = {
 	UnitAuraSortRule = { Default = 0, BigDefensive = 1, Expiration = 2, Name = 3 },
 	UnitAuraSortDirection = { Normal = 0, Reverse = 1 },
 	AuraButtonDispelTypeTextureStyle = { None = 0, Color = 1 },
+	-- (an aura container's ring coloured by the debuff's kind: the asset kept, its colour the game's)
+	CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 0 },
 	SpellBookSpellBank = { Player = 0, Pet = 1 },
 	SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
 	LuaCurveType = { Linear = 0, Step = 1 },
