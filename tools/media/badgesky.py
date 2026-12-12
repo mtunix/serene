@@ -1,4 +1,5 @@
-import struct, sys, math, os
+import sys, math, os
+import tga
 # The calendar's button (Minimap.lua), larger than the other round buttons, white on alpha, tinted in the game:
 #   CalendarRim: its rim, BadgeRim's ring at 128 texels, so at its larger size it is still as fine a line.
 #   BadgeSky:  the sky in the badge's glass, inside its rim: strongest at the bottom (a horizon), gone above the
@@ -8,26 +9,13 @@ import struct, sys, math, os
 # Each texel is sampled SS x SS times for a smooth edge. Written into Media/, or a folder given as the argument:
 #   python3 tools/media/badgesky.py
 SS = 4
-folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', '..', 'Media')
+folder = sys.argv[1] if len(sys.argv) > 1 else tga.MEDIA
 
 
-def write(name, size, alpha):
-    out = bytearray()
-    for y in range(size):
-        for x in range(size):
-            s = 0.0
-            for sy in range(SS):
-                for sx in range(SS):
-                    s += alpha(x + (sx + 0.5) / SS, y + (sy + 0.5) / SS)
-            out += bytes((255, 255, 255, int(round(255 * s / (SS * SS)))))
-    # (an uncompressed 32-bit TGA, type 2: descriptor 40 is 8 alpha bits, rows from the top)
-    hdr = struct.pack('<BBBHHBHHHHBB', 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 40)
-    open(os.path.join(folder, name + '.tga'), 'wb').write(hdr + out)
-    # (a rough picture of it in the terminal)
-    step = size // 16
-    for y in range(0, size, step):
-        print(''.join(' .:-=+*#%@'[min(9, out[(y * size + x) * 4 + 3] * 10 // 256)] for x in range(0, size, step // 2 or 1)))
-    print()
+def write(name, size, cover):
+    alpha = tga.supersample(size, size, cover, SS)
+    tga.write(os.path.join(folder, name + '.tga'), size, size, alpha)
+    tga.picture(size, size, alpha)
 
 
 def smooth(t):
