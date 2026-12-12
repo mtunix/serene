@@ -518,7 +518,6 @@ local function AlignAll()
 		end
 	end
 end
-ns.ChatAlign = AlignAll -- (tests)
 
 -- The tabs ----------------------------------------------------------------------------------------------------------
 -- Docked tabs live in the game's dock: the dock fades as one, under the mouse. A window of its own has its tab
@@ -790,7 +789,6 @@ local function ShortChannel(frame, _, text, author, language, channel, target, f
 	if not matched then return false end
 	return false, text, author, language, short, target, flags, zoneID, index, base, ...
 end
-ns.ChatShortChannel = ShortChannel -- (tests)
 
 -- Polish ------------------------------------------------------------------------------------------------------------
 
@@ -840,7 +838,6 @@ local function QuietSystem(_, _, text, ...)
 	end
 	return false
 end
-ns.ChatQuietSystem = QuietSystem -- (tests)
 
 local polished = {}
 Polish = function(frame)
