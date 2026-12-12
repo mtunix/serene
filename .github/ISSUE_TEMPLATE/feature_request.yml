@@ -1,0 +1,16 @@
+name: Idea
+description: Something Serene could do, or do more calmly
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you'd like to see in game, and when it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How it is now
+      description: What you do today instead, or what gets in the way. A screenshot helps.

@@ -2,6 +2,11 @@
 
 # Serene
 
+[![CurseForge downloads](https://img.shields.io/curseforge/dt/1831290?label=CurseForge&color=c9a45c)](https://www.curseforge.com/wow/addons/serene-ui)
+[![Latest release](https://img.shields.io/github/v/release/mtunix/serene?color=c9a45c)](https://github.com/mtunix/serene/releases/latest)
+[![Check and tests](https://github.com/mtunix/serene/actions/workflows/check.yml/badge.svg?branch=dev)](https://github.com/mtunix/serene/actions/workflows/check.yml)
+[![License: GPL-3.0](https://img.shields.io/github/license/mtunix/serene?color=5a6270)](LICENSE)
+
 A calm interface for World of Warcraft's **Forever** client.
 
 Serene keeps the game's own frames and restyles them: dark glass, flat colour, quiet text and a 1px hairline of the
@@ -62,6 +67,15 @@ fight, cast, or move the mouse over it.
 
 - **The minimap as a compass**, plus restyled toasts, a swing timer and more.
 
+## Install
+
+- **CurseForge**: install [Serene UI](https://www.curseforge.com/wow/addons/serene-ui) with the CurseForge app, which
+  keeps it up to date.
+- **By hand**: download the zip of the [latest release](https://github.com/mtunix/serene/releases/latest) and unzip it
+  into `World of Warcraft/_forever_/Interface/AddOns/`, so that you end up with `AddOns/Serene/Serene.toc`.
+
+Serene is made for the Forever client only.
+
 ## Getting started
 
 On your first login a short setup asks how much Serene you want: all of it, its look with nothing fading, or a light
@@ -69,3 +83,17 @@ touch that only calms the chat, the tooltips and the map. Each page after that i
 you can step through it or skip to the end. `/serene setup` opens it again, and `/serene` opens the settings.
 
 ![The setup window](docs/screenshots/setup.jpg)
+
+## Feedback
+
+Found a bug or missing something? [Open an issue](https://github.com/mtunix/serene/issues/new/choose). For a Lua
+error, the error text (from BugSack, or `/console scriptErrors 1`) helps most; for something that looks wrong, a
+screenshot and the output of `/serene debug`.
+
+## For developers
+
+How Serene works, what this client allows, and how it is checked and tested: [docs/](docs/README.md).
+
+## License
+
+[GPL-3.0](LICENSE)
