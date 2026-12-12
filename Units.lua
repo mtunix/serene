@@ -125,7 +125,7 @@ local BAR_TEXTS = { "TextString", "LeftText", "RightText", "CenterText" } -- (th
 --     bars), floor (its lowest edge under the bars), spine (from the bars' end to the portrait's middle);
 --   flags: dirty (to be laid out again), pending (a layout waiting for the next frame), later (once the fight is
 --     over), edgeColor (a party card's edge);
---   d:Stubs(), d:Unreverse(); d:Segments() (UnitHeals.lua).
+--   d:Segments(), UnitHeals.lua's.
 local dressed = {}
 local away = {}      -- region -> true while put away
 local holding = false -- (Serene's own calls, not heard by its hooks)
@@ -797,6 +797,39 @@ function Edge(d, unit)
 	if d.ring then d.ring:SetVertexColor(color[1], color[2], color[3], color[4] or 1) end
 end
 
+-- The stubs in the bar's colour while the bar is filled at the portrait's end (the target's bars fill toward it).
+local function Stubs(d)
+	local lined = ns.db.unitBorder == "line" and ns.On("unitPortraits") and d.portrait
+	for bar, stub in pairs(d.stubs) do
+		local show = lined and stub.placed and Shown(bar) and bar.sereneColor
+		if show then
+			local fill = Safe(bar.GetStatusBarTexture, bar)
+			local width = fill and Clean(Safe(fill.GetWidth, fill))
+			local shownFill = fill and Clean(Safe(fill.IsShown, fill)) ~= false
+			if type(width) == "number" then -- (unreadable in a fight: taken as filled)
+				show = shownFill and width > 0.5
+			end
+		end
+		if show then
+			local c = bar.sereneColor
+			stub:SetVertexColor(c[1], c[2], c[3], 1)
+			stub:Show()
+		else
+			stub:Hide()
+		end
+	end
+end
+
+-- (the bars filling the game's way again, its heal prediction with them)
+local function Unreverse(d)
+	if not d.reversed then return end
+	for _, bar in ipairs({ d.health, d.power or false }) do
+		if bar and bar.SetReverseFill then pcall(bar.SetReverseFill, bar, false) end
+	end
+	d.reversed = false
+	d:Segments()
+end
+
 -- (first, as the game drew it: which side the portrait is on, what sits around the level)
 local function Measure(d, pd, hx)
 	local health = d.health
@@ -857,7 +890,7 @@ local function LayoutLined(d, portrait, size, below, top, margin, px, dy)
 		box:SetPoint("TOPLEFT", health, "TOPLEFT", -margin, top + margin)
 		box:SetPoint("BOTTOMRIGHT", below, "BOTTOMRIGHT", margin, -margin)
 		if ring then ring:Hide() end
-		d:Unreverse()
+		Unreverse(d)
 		return
 	end
 	d.size = size
@@ -911,7 +944,7 @@ end
 -- rounded around it.
 local function LayoutCapsule(d, portrait, size, below, top)
 	local health, slab, cap, ring = d.health, d.glass.slab, d.glass.cap, d.ring
-	d:Unreverse()
+	Unreverse(d)
 	d.box:Hide()
 	if ring then ring:Hide() end
 	slab:Show()
@@ -1237,16 +1270,13 @@ local function Colour(d)
 	-- (the game may put its own mask back: Serene's disc again)
 	if d.portrait and ns.On("unitPortraits") then Round(d) end
 	PaintMark(d)
-	d:Stubs()
+	Stubs(d)
 	ns.UnitHeals.Overheal(d, unit) -- (the game's own update heard too, below; this the look that catches the rest)
 end
 
-local function Dress(frame, name)
-	local health = HealthBar(frame)
-	if not IsRegion(health) or not health.SetStatusBarTexture then return end
-	local d = { frame = frame, name = name, health = health, power = PowerBar(frame), art = {}, portraits = {},
-		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil, party = IN_PARTY[name] }
-	if d.power and not d.power.SetStatusBarTexture then d.power = nil end
+-- The game's art put away (its frame, flashes, the band behind the name...), and its PvP crest taken to be moved.
+local function FindArt(d)
+	local frame, name, health = d.frame, d.name, d.health
 	for _, region in ipairs(Each(frame, ART)) do d.art[#d.art + 1] = region end
 	if d.party then
 		for _, region in ipairs(Each(frame, PARTY_ART)) do d.art[#d.art + 1] = region end
@@ -1285,6 +1315,11 @@ local function Dress(frame, name)
 		AddEmblem(d, First(frame, { "PrestigeBadge" }), true)
 		d.lookFor = 2
 	end
+end
+
+-- The portrait, the name and the level.
+local function FindParts(d)
+	local frame, name = d.frame, d.name
 	local seen = {}
 	for _, portrait in ipairs(Each(frame, PORTRAITS)) do
 		if not seen[portrait] then
@@ -1302,31 +1337,33 @@ local function Dress(frame, name)
 		or (name == "PlayerFrame" and _G.PlayerLevelText) or _G[name .. "TextureFrameLevelText"] or nil
 	if not IsRegion(d.nameText) then d.nameText = nil end
 	if not IsRegion(d.levelText) then d.levelText = nil end
-	HookBar(health)
-	if d.power then HookBar(d.power) end
-	if d.party then
-		-- (the game's numbers on both bars away: Serene's one number instead)
-		for _, bar in ipairs({ health, d.power or false }) do
-			for _, key in ipairs(bar and BAR_TEXTS or {}) do PutAway(rawget(bar, key)) end
-		end
-		d.leaders = Each(frame, { "LeaderIcon", "GuideIcon" })
-		d.role = First(frame, { "RoleIcon" })
-		d.absent = First(frame, { "NotPresentIcon" })
-		d.words = CreateFrame("Frame", nil, frame)
-		d.words:SetAllPoints(frame)
-		d.words:EnableMouse(false)
-		d.number = d.words:CreateFontString(nil, "OVERLAY")
-		local font = d.nameText and Clean((Safe(d.nameText.GetFont, d.nameText))) or "Fonts\\FRIZQT__.TTF"
-		d.number:SetFont(font, PARTY_TEXT, "")
-		d.number:SetJustifyH("RIGHT")
-		d.number:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
-		d.number:SetShadowColor(0, 0, 0, 0.9)
-		d.number:SetShadowOffset(1, -1)
-	else
-		QuietTexts(health)
-		QuietTexts(d.power)
+end
+
+-- A party card's own: its crown, its role and the "not here" sign found, and one number of Serene's in its bar.
+local function MakeNumber(d)
+	local frame = d.frame
+	-- (the game's numbers on both bars away: Serene's one number instead)
+	for _, bar in ipairs({ d.health, d.power or false }) do
+		for _, key in ipairs(bar and BAR_TEXTS or {}) do PutAway(rawget(bar, key)) end
 	end
-	Quiet(d.nameText)
+	d.leaders = Each(frame, { "LeaderIcon", "GuideIcon" })
+	d.role = First(frame, { "RoleIcon" })
+	d.absent = First(frame, { "NotPresentIcon" })
+	d.words = CreateFrame("Frame", nil, frame)
+	d.words:SetAllPoints(frame)
+	d.words:EnableMouse(false)
+	d.number = d.words:CreateFontString(nil, "OVERLAY")
+	local font = d.nameText and Clean((Safe(d.nameText.GetFont, d.nameText))) or "Fonts\\FRIZQT__.TTF"
+	d.number:SetFont(font, PARTY_TEXT, "")
+	d.number:SetJustifyH("RIGHT")
+	d.number:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+	d.number:SetShadowColor(0, 0, 0, 0.9)
+	d.number:SetShadowOffset(1, -1)
+end
+
+-- The glass: the capsule's slab and cap, and the hairline look's box with the bars' stubs.
+local function MakeGlass(d)
+	local frame = d.frame
 	local glass = CreateFrame("Frame", nil, frame)
 	glass:SetAllPoints(frame) -- (only a holder: its two parts are anchored to the card's)
 	glass:EnableMouse(false)
@@ -1346,48 +1383,21 @@ local function Dress(frame, name)
 	d.box.lines = ns.Hairline(d.box)
 	d.box:Hide()
 	d.stubs = {}
-	for _, bar in ipairs({ health, d.power or false }) do
+	for _, bar in ipairs({ d.health, d.power or false }) do
 		if bar then
 			d.stubs[bar] = d.box:CreateTexture(nil, "ARTWORK")
 			d.stubs[bar]:SetTexture(FLAT)
 			d.stubs[bar]:Hide()
 			-- (an empty bar loses its stub, a filling one gets it back)
-			bar:HookScript("OnValueChanged", function() if d.Stubs then d:Stubs() end end)
+			bar:HookScript("OnValueChanged", function() Stubs(d) end)
 		end
 	end
-	function d:Unreverse()
-		if not self.reversed then return end
-		for _, bar in ipairs({ self.health, self.power or false }) do
-			if bar and bar.SetReverseFill then pcall(bar.SetReverseFill, bar, false) end
-		end
-		self.reversed = false
-		self:Segments()
-	end
-	ns.UnitHeals.Dress(d)
-	-- The stubs in the bar's colour while the bar is filled at the portrait's end (the target's bars fill toward it).
-	function d:Stubs()
-		local lined = ns.db.unitBorder == "line" and ns.On("unitPortraits") and self.portrait
-		for bar, stub in pairs(self.stubs) do
-			local show = lined and stub.placed and Shown(bar) and bar.sereneColor
-			if show then
-				local fill = Safe(bar.GetStatusBarTexture, bar)
-				local width = fill and Clean(Safe(fill.GetWidth, fill))
-				local shownFill = fill and Clean(Safe(fill.IsShown, fill)) ~= false
-				if type(width) == "number" then -- (unreadable in a fight: taken as filled)
-					show = shownFill and width > 0.5
-				end
-			end
-			if show then
-				local c = bar.sereneColor
-				stub:SetVertexColor(c[1], c[2], c[3], 1)
-				stub:Show()
-			else
-				stub:Hide()
-			end
-		end
-	end
-	d.ringFrame = CreateFrame("Frame", nil, frame) -- (above the portrait: the elite mark)
-	d.ringFrame:SetAllPoints(frame)
+end
+
+-- The rim behind the portrait, drawn by the portrait's holder (returned: the rim's hole is made there).
+local function MakeRing(d)
+	d.ringFrame = CreateFrame("Frame", nil, d.frame) -- (above the portrait: the elite mark)
+	d.ringFrame:SetAllPoints(d.frame)
 	d.ringFrame:EnableMouse(false)
 	local holder = d.portrait and Safe(d.portrait.GetParent, d.portrait)
 	if holder and holder.CreateTexture then
@@ -1398,7 +1408,11 @@ local function Dress(frame, name)
 		d.ring:SetVertexColor(ns.LINE[1], ns.LINE[2], ns.LINE[3], ns.LINE[4])
 		d.ring:Hide()
 	end
-	-- (the holes under the portrait, one per frame the carved parts belong to: placed by Carve)
+	return holder
+end
+
+-- (the holes under the portrait, one per frame the carved parts belong to: placed by Carve)
+local function MakeHoles(d, holder)
 	d.holes = {}
 	local function Hole(owner, textures)
 		if not (owner and owner.CreateMaskTexture) then return end
@@ -1406,11 +1420,33 @@ local function Dress(frame, name)
 		mask:SetTexture(HOLE, "CLAMP", "CLAMP")
 		d.holes[#d.holes + 1] = { mask = mask, textures = textures, on = false }
 	end
-	Hole(glass, { glass.slab, glass.cap })
+	Hole(d.glass, { d.glass.slab, d.glass.cap })
 	local inBox = { d.box.ground, d.box.lines.top, d.box.lines.bottom, d.box.lines.left, d.box.lines.right }
 	for _, stub in pairs(d.stubs) do inBox[#inBox + 1] = stub end
 	Hole(d.box, inBox)
 	if d.ring then Hole(holder, { d.ring }) end
+end
+
+local function Dress(frame, name)
+	local health = HealthBar(frame)
+	if not IsRegion(health) or not health.SetStatusBarTexture then return end
+	local d = { frame = frame, name = name, health = health, power = PowerBar(frame), art = {}, portraits = {},
+		badges = {}, dirty = true, compact = PARENT_OF[name] ~= nil, party = IN_PARTY[name] }
+	if d.power and not d.power.SetStatusBarTexture then d.power = nil end
+	FindArt(d)
+	FindParts(d)
+	HookBar(health)
+	if d.power then HookBar(d.power) end
+	if d.party then
+		MakeNumber(d)
+	else
+		QuietTexts(health)
+		QuietTexts(d.power)
+	end
+	Quiet(d.nameText)
+	MakeGlass(d)
+	ns.UnitHeals.Dress(d)
+	MakeHoles(d, MakeRing(d))
 	if CLASSIFIED[name] then
 		Mark(d)
 		Dragon(d)
