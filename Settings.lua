@@ -672,7 +672,7 @@ local PAGES = {
 		Toggle(right, "Sell the junk", "sellJunk", { note = "greys, the bags' Junk" })
 		Toggle(right, "Repair everything", "autoRepair")
 		Toggle(right, "With the guild's money first", "repairGuild", { depends = { "autoRepair" } })
-		Toggle(right, "Buy a full stack", "vendor", { note = "Alt-click" })
+		Toggle(right, "Buy a full stack", "buyStacks", { note = "Alt-click" })
 		Note(right, "Right click: buy one.  Shift-click: how many.")
 		Note(right, "Shift held when opening: nothing sold or repaired.")
 		Header(right, "Mail")

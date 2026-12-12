@@ -1,21 +1,21 @@
 # Bags, bank and merchant
 
-Ten files work together here. `Items.lua` reads the bags and the bank's containers and decides what an item is; `Inventory.lua` remembers what every character carries; `Window.lua` holds what Serene's own windows share (here and in [mail.md](mail.md)); `Bags.lua` draws the bags and bank windows, `BagSlots.lua` the rows of bag slots and bank tabs under their headers, `BagRoom.lua` "make room" above the bags, `BagMenu.lua` the small menu they open and `BagOpen.lua` the opening of containers from it; `Vendor.lua` draws the merchant window and sells junk and repairs at every merchant; `Merchant.lua` buys full stacks and restyles the game's how-many popup.
+Ten files work together here. `Items.lua` reads the bags and the bank's containers and decides what an item is; `Inventory.lua` remembers what every character carries; `Window.lua` holds what Serene's own windows share (here and in [mail.md](mail.md)); `Bags.lua` draws the bags and bank windows, `BagSlots.lua` the rows of bag slots and bank tabs under their headers, `BagRoom.lua` "make room" above the bags, `BagMenu.lua` the small menu they open and `BagOpen.lua` the opening of containers from it; `Vendor.lua` draws the merchant window and sells junk and repairs at every merchant; `Stacks.lua` buys full stacks and restyles the game's how-many popup.
 
-The file names and their settings are crossed:
+The merchant's two files and their settings:
 
 | File | Part | Switched by |
 |---|---|---|
 | `Vendor.lua` | Serene's merchant window | `merchant` |
 | | junk selling, repairs | `sellJunk`, `autoRepair` (with or without the window) |
-| `Merchant.lua` | full-stack buying, the "Alt-click" hint | `vendor` |
+| `Stacks.lua` | full-stack buying, the "Alt-click" hint | `buyStacks` |
 | | the restyled stack-split popup | `merchant` |
 
 The bags, bank and merchant are Serene's own windows. The game's windows still exist and open and close as the game decides, only out of sight; [architecture.md](architecture.md) describes how each is put away.
 
 ## Items.lua
 
-`ns.Items` is the one place that answers "what is in this slot and where does it belong". Bags, Vendor, Merchant and Tooltip all go through it.
+`ns.Items` is the one place that answers "what is in this slot and where does it belong". Bags, Vendor, Stacks and Tooltip all go through it.
 
 `Items.Bags()` lists the player's containers: bags 0 to `NUM_BAG_SLOTS`, plus the reagent bag and the keyring where the client has them. `Items.FreeSlots(bag)` gives the room left in a bag and its family (what kind of bag it is). `Items.Room()` adds up the room for any item in the ordinary bags and lists the special ones (a quiver, a soul bag) on their own; TopBar's and MenuBar's bag words use it. `Items.BankTabs()` lists the character's purchased bank tabs, and `Items.BankBags()` every container of the bank: the tabs, or on a bank of the older kind its own slots and its bags.
 
@@ -165,7 +165,7 @@ With `repairGuild` on, `Repair` uses the guild's money when the guild allows rep
 
 `merchantNoted` records that the one-time note about another merchant window (Wanderer's) has been checked; Bags.lua does the same for other bag addons with `bagsNoted`.
 
-## Merchant.lua: full stacks
+## Stacks.lua: full stacks
 
 `Plan(index)` works out what "a full stack" of a merchant item means: the item's max stack size, limited by what the player can pay and by the merchant's supply, rounded down to whole lots. It returns nil for items paid with tokens or other items, and for items that don't stack; those keep the game's normal buying. `Purchase` then buys the count in parts of `GetMerchantItemMaxStack`, because a merchant sells at most that many in one call, and says so when money or supply cut the stack short. A stack that costs `MERCHANT_HIGH_PRICE_COST` or more goes through `Confirm`, Serene's popup `SERENE_MERCHANT_STACK`. On accept it checks the merchant still offers the same item at that index and plans the stack again before buying.
 

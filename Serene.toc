@@ -50,7 +50,7 @@ Regen.lua
 TopBar.lua
 Tracker.lua
 Names.lua
-Merchant.lua
+Stacks.lua
 Vendor.lua
 Mail.lua
 MailSend.lua

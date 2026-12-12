@@ -321,7 +321,7 @@ local function Most(o)
 	return math.max(0, most)
 end
 
--- Shift-click: the game's popup to choose how many (Merchant.lua adds its "Stack" to it).
+-- Shift-click: the game's popup to choose how many (Stacks.lua adds its "Stack" to it).
 local function HowMany(row, o)
 	local most = Most(o)
 	if most <= o.lot then return end
@@ -636,7 +636,7 @@ local function Row(index)
 	row:SetPoint("RIGHT", child, "RIGHT", 0, 0)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:RegisterForDrag("LeftButton")
-	row.sereneMerchantRow = true -- (Merchant.lua: its "Stack" in the popup for these too)
+	row.sereneMerchantRow = true -- (Stacks.lua: its "Stack" in the popup for these too)
 	row.light = row:CreateTexture(nil, "BACKGROUND")
 	row.light:SetAllPoints()
 	row.light:SetColorTexture(SOFT[1], SOFT[2], SOFT[3], 0.06)
@@ -690,7 +690,7 @@ end
 
 local function Fill(row, e)
 	row.entry = e
-	row:SetID(e.index) -- (the game's popup and Merchant.lua read the index from it)
+	row:SetID(e.index) -- (the game's popup and Stacks.lua read the index from it)
 	row.icon:SetTexture(e.icon)
 	row.count:SetText(e.lot > 1 and e.lot or "")
 	local dim = e.reason ~= nil or e.available == 0
