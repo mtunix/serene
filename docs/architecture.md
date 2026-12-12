@@ -26,15 +26,15 @@ On `PLAYER_LOGIN`, Core calls each module's `init` in TOC order, each inside `pc
 
 ## Anatomy of a module
 
-CastBar.lua is a small, typical restyle, and most files follow its shape.
+CastBar.lua is a typical restyle, about 800 lines, and most files follow its shape.
 
 The header comment says what the player sees, which settings exist and which `/serene` words apply. Below it come constants (sizes, colours, the candidate frame names in `NAMES`) and the file's own state: `dressed`, a table mapping each game cast bar to the parts Serene made for it; `holding`, the guard described below; `hidden`, a frame that is never shown, used as a parking place for the game's art; and `active`, set once the module has started.
 
 `Init` returns at once if the module's setting (`castBar`) is off, which is why that setting needs a reload. Otherwise it calls `DressAll`, which looks for the bars by name and through Edit Mode's registry, and registers `PLAYER_ENTERING_WORLD` so a pet's or vehicle's bar that appears later gets dressed too.
 
-`Dress(bar)` does the real work, once per bar. It finds the bar's icon, text and fill, moves the game's art onto `hidden`, adds Serene's glass, hairline and spark, and records all of it in `dressed[bar]`. Then it hooks the game's setters on the bar (`SetStatusBarColor`, `SetStatusBarTexture`, `SetSize`, `SetWidth`...) so that whenever the game repaints or resizes the bar, Serene's `Paint` and `Layout` run straight after it, and the game's own methods for ending a cast so the flash and the fade follow them. An `OnUpdate` hook moves the spark with the fill and writes the time. From then on the game drives everything; Serene only reacts.
+`Dress(bar)` does the real work, once per bar. It finds the bar's icon, text and fill, then goes through its steps: `Tuck` moves the game's art onto `hidden`, `MakeParts` adds Serene's glass, hairline, spark, time, lag and flash, and `FindFades` finds the fading parts of the game's own fade animations, so `Retime` can give them Serene's pace. With all of it recorded in `dressed[bar]`, `HookGame` hooks the game's setters on the bar (`SetStatusBarColor`, `SetStatusBarTexture`, `SetSize`, `SetWidth`...) so that whenever the game repaints or resizes the bar, Serene's `Paint` and `Layout` run straight after it, and the game's own methods for ending a cast so the flash follows them. Its `OnUpdate` hook calls `Tick`, which moves the spark with the fill and writes the time. From then on the game drives everything; Serene only reacts.
 
-`Refresh` re-runs `Paint` and `Layout` on every dressed bar, which is how settings like the height and width apply without a reload. `ns.CastDebug` prints which bars were found for `/serene debug`, and the file ends with the `table.insert(ns.modules, ...)` line.
+`Refresh` re-runs `Paint`, `Layout` and `Retime` on every dressed bar, which is how settings like the height and width apply without a reload. `ns.CastDebug` prints which bars were found for `/serene debug`, and the file ends with the `table.insert(ns.modules, ...)` line.
 
 Larger files add more of the same pieces: an events frame that schedules a scan for the next frame, a polling ticker for changes the game doesn't announce, a `pending` flag for work that has to wait until a fight ends. The sections below explain each.
 
