@@ -536,6 +536,46 @@ test("an item button born clean: nothing kept", function()
 	clean()
 end)
 
+-- The live button of a slot, if one was made.
+local function LiveAt(bag, slot)
+	for index = 1, 200 do
+		local button = rawget(_G, "SereneBagsItem" .. index)
+		if button and button.sereneBag == bag and button.sereneSlot == slot then return button end
+	end
+end
+
+test("every slot's button made out of a fight, the bags still closed: opened in one, the game's buttons", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 } }
+	Login()
+	ok(LiveAt(0, 1) and LiveAt(0, 16), "made at login, an empty slot's too")
+	wow.fight(true)
+	OpenAllBags()
+	wow.advance(0.2)
+	ok(LiveAt(0, 1):IsShown(), "the item: its game's button")
+	wow.fight(false)
+	SereneBags:Hide()
+	clean()
+end)
+
+test("bags first opened in a fight: no button made in it; the items drawn plain, the game's buttons after it", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 } }
+	wow.combat = true
+	Login()
+	OpenAllBags()
+	wow.advance(0.2)
+	eq(LiveAt(0, 1), nil, "no button made in the fight")
+	local plain
+	for _, child in ipairs({ SereneBags:GetChildren() }) do
+		if child:IsShown() and child.sereneCell and child.sereneCell.first.id == 2589 then plain = child end
+	end
+	ok(plain and plain.sereneBag == nil, "the item drawn plain")
+	wow.fight(false)
+	wow.advance(0.2)
+	ok(LiveAt(0, 1) and LiveAt(0, 1):IsShown(), "after it: the game's button")
+	SereneBags:Hide()
+	clean()
+end)
+
 test("bags switched off: no bags made, the game's untouched", function()
 	wow.login({ bags = false })
 	wow.advance(1)

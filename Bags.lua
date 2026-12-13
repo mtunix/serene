@@ -334,8 +334,8 @@ end
 local OnItemClick -- (below)
 
 -- A button born with the game's own parts written by an addon: said in chat and kept in `probeButtons` (the last 20),
--- with the time, whether in a fight and the code that made it. (Food from such a button was refused now and then,
--- "forbidden UNKNOWN()", until a reload made the buttons again; a button born clean has these the game's.)
+-- with the time, whether in a fight and the code that made it. (One made in a fight is born so, and food from it is
+-- refused, "forbidden UNKNOWN()", until a reload makes it again; one made out of a fight has these the game's.)
 local BORN = { "SetItem", "PostOnLoad", "UpdateTooltip", "OnClick", "GetBagID" }
 local function Born(button, name)
 	local secure = ns.G("issecurevariable")
@@ -360,7 +360,9 @@ local function LiveButton(win, bag, slot)
 	win.buttons[bag] = win.buttons[bag] or {}
 	local button = win.buttons[bag][slot]
 	if button then return button end
-	if protectedButtons and InCombatLockdown() then return nil end
+	-- (never in a fight: a button made then is born with the game's parts Serene's, and the game refuses it food and
+	-- the like till a reload. `Warm` makes them all beforehand.)
+	if InCombatLockdown() then return nil end
 	made = made + 1
 	local holder = Holder(win, bag)
 	local name = "SereneBagsItem" .. made
@@ -376,12 +378,20 @@ local function LiveButton(win, bag, slot)
 	-- (read once, from the first button: the rest are the same)
 	if made == 1 then protectedButtons = Clean(Safe(button.IsProtected, button)) and true or false end
 	Dress(button)
-	-- (after the click, never on it: a hook on OnClick puts Serene's code into the game's click, and using an item
-	-- the game guards is then refused, "forbidden UNKNOWN()". The template has no PostClick of its own.)
+	-- (after the click, never on it: the game's click stays the game's alone. The template has no PostClick of its
+	-- own.)
 	button:SetScript("PostClick", OnItemClick)
 	button.sereneBag, button.sereneSlot = bag, slot
 	win.buttons[bag][slot] = button
 	return button
+end
+
+-- Every slot of the bags you carry with its button, made out of a fight, so bags first opened in one have them.
+local function Warm()
+	if not bags or InCombatLockdown() then return end
+	for _, bag in ipairs(BagIDs()) do
+		for slot = 1, NumSlots(bag) do LiveButton(bags, bag, slot) end
+	end
 end
 
 local function Cooldown(button, bag, slot)
@@ -850,7 +860,14 @@ local function LaySections(win, sections, live, columns, width, used)
 			if live then
 				button = LiveButton(win, cell.live.bag, cell.live.slot)
 				if button then PaintLive(button, cell) end
-			else
+			end
+			if live and not button then
+				-- (a slot with no button yet, in a fight: drawn plain, and laid again after it)
+				win.pending = true
+				offlineIndex = offlineIndex + 1
+				button = OfflineButton(win, offlineIndex)
+				PaintOffline(button, cell)
+			elseif not live then
 				offlineIndex = offlineIndex + 1
 				button = OfflineButton(win, offlineIndex)
 				PaintOffline(button, cell)
@@ -892,6 +909,7 @@ local function LayFoot(win, view, used)
 		used[freeButton] = true
 		win.ghost:Hide()
 	else
+		if view.live and free.bag then win.pending = true end -- (its button not made in a fight: after it)
 		win.ghost.text:SetText(free.count > 0 and free.count or "")
 		win.ghost:Show()
 	end
@@ -1089,6 +1107,7 @@ ticker:SetScript("OnUpdate", function(self)
 			local entries, free, special = Scan(BagIDs())
 			Remember("bags", entries, free, special)
 		end
+		if win == bags then Warm() end
 	end
 end)
 
@@ -1130,7 +1149,7 @@ local function OnEvent(_, event)
 		if bagsByBank and bags:IsShown() then bags:Hide() end
 		bagsByBank = false
 	elseif event == "PLAYER_REGEN_ENABLED" then
-		if bags.pending then Dirty(bags) end
+		Dirty(bags) -- (the buttons of bags changed in the fight: Warm)
 		if bank.pending then Dirty(bank) end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		Dirty(bags)
