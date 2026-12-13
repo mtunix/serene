@@ -67,6 +67,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `namesSaved`, `namesKeyGiven`, `tipCompare`, `tipCompareDone`, `merchantNoted`, `bagsNoted` | Names, Tooltip, Vendor, Bags | one-time flags and values to give back |
 | `unitsDump`, `probeMouse`, `probeGlow`, `capture`, `capturing` | Units, Auras, ActionBars, Capture | debug dumps and captured test data |
 | `probeBlocked`, `probeTaint` | Core | the last actions the game blocked Serene from, and what `/serene debug taint` found ([workflow.md](workflow.md#testing-in-game)) |
+| `probeButtons` | Bags | the last bag item buttons born with the game's own parts written by an addon, with the code that made them ([workflow.md](workflow.md#testing-in-game)) |
 
 A character's name in these keys is `ns.Me`'s: the first name and the surname, since on Forever only the two together are one character ([forever-client.md](forever-client.md#things-only-this-client-has)). At login, before the modules' `init`, Core's `Adopt` moves an entry kept under the first name alone to the full name, unless the full name has one already, and drops the old entry, so another character with the same first name starts afresh. Of BarSets' entry only the named sets go along: its copy of the bars was each such character's in turn, so its `lost` would hold the other one's spells, and the copy is taken again at that login.
 

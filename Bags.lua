@@ -333,6 +333,29 @@ end
 
 local OnItemClick -- (below)
 
+-- A button born with the game's own parts written by an addon: said in chat and kept in `probeButtons` (the last 20),
+-- with the time, whether in a fight and the code that made it. (Food from such a button was refused now and then,
+-- "forbidden UNKNOWN()", until a reload made the buttons again; a button born clean has these the game's.)
+local BORN = { "SetItem", "PostOnLoad", "UpdateTooltip", "OnClick", "GetBagID" }
+local function Born(button, name)
+	local secure = ns.G("issecurevariable")
+	if type(secure) ~= "function" then return end
+	local written, by = {}, nil
+	for _, key in ipairs(BORN) do
+		local ok, isSecure, who = pcall(secure, button, key)
+		if ok and isSecure == false then written[#written + 1], by = key, by or who end
+	end
+	if not written[1] then return end
+	local stack = ns.G("debugstack")
+	stack = type(stack) == "function" and Safe(stack, 2, 20, 0)
+	local line = ("%s %s born with the game's parts written by %s%s: %s"):format(date("%H:%M:%S"), name,
+		tostring(by), InCombatLockdown() and " (in a fight)" or "", table.concat(written, ", "))
+	ns.db.probeButtons = type(ns.db.probeButtons) == "table" and ns.db.probeButtons or {}
+	table.insert(ns.db.probeButtons, type(stack) == "string" and (line .. "\n" .. stack) or line)
+	while #ns.db.probeButtons > 20 do table.remove(ns.db.probeButtons, 1) end
+	ns.Print(ns.MUTED .. line .. "|r")
+end
+
 local function LiveButton(win, bag, slot)
 	win.buttons[bag] = win.buttons[bag] or {}
 	local button = win.buttons[bag][slot]
@@ -347,12 +370,15 @@ local function LiveButton(win, bag, slot)
 	end
 	if not ok or not created then return nil end
 	button = created
+	Born(button, name)
 	button:SetID(slot)
 	if button.SetBagID and Clean(Safe(button.GetBagID, button)) ~= bag then Safe(button.SetBagID, button, bag) end
 	-- (read once, from the first button: the rest are the same)
 	if made == 1 then protectedButtons = Clean(Safe(button.IsProtected, button)) and true or false end
 	Dress(button)
-	button:HookScript("OnClick", OnItemClick)
+	-- (after the click, never on it: a hook on OnClick puts Serene's code into the game's click, and using an item
+	-- the game guards is then refused, "forbidden UNKNOWN()". The template has no PostClick of its own.)
+	button:SetScript("PostClick", OnItemClick)
 	button.sereneBag, button.sereneSlot = bag, slot
 	win.buttons[bag][slot] = button
 	return button

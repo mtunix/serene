@@ -17,7 +17,7 @@ local function Menu(slot)
 		if button and button.sereneBag == 0 and button.sereneSlot == slot then
 			ns.BagMenuHide()
 			wow.alt = true
-			button:_Fire("OnClick", "RightButton")
+			button:Click("RightButton")
 			wow.alt = nil
 			return
 		end

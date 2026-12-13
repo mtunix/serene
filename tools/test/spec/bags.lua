@@ -481,7 +481,7 @@ test("Alt-right-click an item: the menu of sections; a choice pins it there", fu
 	wow.advance(0.2)
 	local button = SereneBagsItem1
 	wow.alt = true
-	button:_Fire("OnClick", "RightButton")
+	button:Click("RightButton")
 	wow.alt = nil
 	ok(SereneBagsMenu:IsShown(), "the menu")
 	local consumables
@@ -492,6 +492,46 @@ test("Alt-right-click an item: the menu of sections; a choice pins it there", fu
 	consumables:GetScript("OnClick")(consumables)
 	eq(ns.db.bagPins[2589], "Consumables", "pinned")
 	no(SereneBagsMenu:IsShown(), "closed")
+	SereneBags:Hide()
+	clean()
+end)
+
+test("a live item's click is the game's alone: nothing of Serene's on its OnClick", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 } }
+	Login()
+	OpenAllBags()
+	wow.advance(0.2)
+	local look = wow.state(SereneBagsItem1)
+	eq(look.scripts.OnClick, nil, "no script set")
+	eq(look.hooks.OnClick, nil, "no hook")
+	SereneBags:Hide()
+	clean()
+end)
+
+test("an item button born with the game's own parts written by an addon: said and kept", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 } }
+	-- (the game's answer, as the stub has none: the template's keys Serene's)
+	issecurevariable = function(_, key) if key == "SetItem" then return false, "Serene" end return true end
+	Login()
+	OpenAllBags()
+	wow.advance(0.2)
+	local kept = SereneDB.probeButtons
+	ok(type(kept) == "table" and kept[1], "kept")
+	ok(kept[1]:find("SereneBagsItem1", 1, true) and kept[1]:find("SetItem", 1, true), "the button and its key named")
+	ok(said("born with the game's parts written by"), "said in chat")
+	issecurevariable = nil
+	SereneBags:Hide()
+	clean()
+end)
+
+test("an item button born clean: nothing kept", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 } }
+	issecurevariable = function() return true end
+	Login()
+	OpenAllBags()
+	wow.advance(0.2)
+	eq(SereneDB.probeButtons, nil)
+	issecurevariable = nil
 	SereneBags:Hide()
 	clean()
 end)

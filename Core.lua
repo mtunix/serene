@@ -197,6 +197,7 @@ ns.STATE = {
 	flightNow = true,                                 -- the flight under way, for a /reload on it (Flight.lua)
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
+	probeButtons = true,                              -- bag item buttons born with the game's parts tainted (Bags.lua)
 	capture = true, capturing = true,                 -- Capture.lua
 }
 

@@ -469,7 +469,7 @@ test("send: Shift-right-click attaches every stack of an item (never a bound one
 	end
 	ok(button, "the item's button in Serene's bags")
 	wow.shift = true
-	button:_Fire("OnClick", "RightButton")
+	button:Click("RightButton")
 	wow.shift = nil
 	eq({ wow.sendItems[1] and wow.sendItems[1].count, wow.sendItems[2] and wow.sendItems[2].count, wow.sendItems[3] },
 		{ 20, 7, nil })
