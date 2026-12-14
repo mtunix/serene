@@ -63,18 +63,8 @@ local WORLD = {
 local KEEP = {
 	[324] = true, [325] = true, [905] = true, [945] = true, [8134] = true, [10431] = true, [10432] = true, -- Lightning Shield
 }
--- What your class can remove, by the spell that does it (any rank; a pet's for the warlock's felhunter).
-local DISPELS = {
-	PRIEST = { { 527, "Magic" }, { 988, "Magic" }, { 528, "Disease" }, { 552, "Disease" } },
-	PALADIN = { { 1152, "Poison", "Disease" }, { 4987, "Magic", "Poison", "Disease" } },
-	DRUID = { { 2782, "Curse" }, { 8946, "Poison" }, { 2893, "Poison" } },
-	SHAMAN = { { 526, "Poison" }, { 2870, "Disease" } },
-	MAGE = { { 475, "Curse" } },
-	WARLOCK = { { 19505, "Magic", pet = true }, { 19731, "Magic", pet = true }, { 19734, "Magic", pet = true },
-		{ 19736, "Magic", pet = true } },
-}
-
-local AuraIcon = ns.AuraIcon -- (each icon's parts and its look, as the target's: Auras.lua)
+local AuraIcon = ns.AuraIcon -- (each icon's parts and its look, its colours, what you can remove: Auras.lua)
+local KindColors = AuraIcon.KindColors
 local active = false
 local problem               -- why Serene's frame couldn't be made, or a part of it (then the game's stays)
 local buffs, debuffs        -- the two containers (global names, for Fade.lua: SereneAuras, SereneDebuffs)
@@ -102,10 +92,7 @@ local function Num(key, fallback, low, high)
 	return math.max(low, math.min(high, math.floor(value + 0.5)))
 end
 
-local function Style()
-	return ns.AuraStyle and ns.AuraStyle.Look() or { round = true, ring = "all", width = 1, quiet = true,
-		time = "outline", on = false, font = 0, edge = true, dim = true }
-end
+local Style = ns.AuraStyle.Look
 
 -- (in a fight by either sign: your auras can't be read then, and secure frames can't be touched)
 local function Fighting()
@@ -136,8 +123,7 @@ local function Measure(kind, look)
 	elseif Debuff(kind) then
 		size = Num("auraDebuffSize", 34, 16, 64)
 	end
-	local ringed = look.ring == "all" or kind == "world" or (Debuff(kind) and look.ring == "debuffs")
-	if not ringed then width = 0 end
+	if kind ~= "world" and AuraIcon.Ring(look, Debuff(kind)) == 0 then width = 0 end
 	return size, width, timed and look.time ~= "none" and S("auraTimeWhen", "soon") ~= "never"
 end
 
@@ -169,23 +155,6 @@ local function TimeCurve(always)
 	return curve
 end
 
--- A debuff's ring in its kind's colour (the game colours it: the kind may be secret).
-local function KindColors(look)
-	local map = {}
-	local kinds = ns.AuraStyle and ns.AuraStyle.KINDS or {}
-	for _, kind in ipairs({ "Magic", "Curse", "Disease", "Poison", "Bleed", "Enrage", "None" }) do
-		local c
-		if look.quiet then
-			c = kinds[kind:lower()] or (ns.AuraStyle and ns.AuraStyle.DEBUFF) or { 0.82, 0.34, 0.3 }
-		else
-			local game = _G.DebuffTypeColor and (_G.DebuffTypeColor[kind] or _G.DebuffTypeColor.none)
-			c = game and { game.r, game.g, game.b } or { 0.8, 0.3, 0.3 }
-		end
-		map[kind] = CreateColor(c[1], c[2], c[3], 0.9)
-	end
-	return map
-end
-ns.AuraKindColors = KindColors -- (the target's and focus's debuffs too, UnitAuras.lua)
 
 -- (a debuff's ring coloured by its kind: one you can remove; any, when they aren't told apart)
 local function ByKind(kind)
@@ -195,7 +164,7 @@ end
 local function RingColor(kind)
 	if kind == "world" then return GOLD[1], GOLD[2], GOLD[3], 1 end
 	if kind == "enchant" then
-		local c = ns.AuraStyle and ns.AuraStyle.ENCHANT or { 0.7, 0.5, 0.92 }
+		local c = ns.AuraStyle.ENCHANT
 		return c[1], c[2], c[3], 0.9
 	end
 	if kind == "other" then return GREY[1], GREY[2], GREY[3], 0.9 end
@@ -723,36 +692,17 @@ end
 
 -- What you can remove; which buffs are short (learned out of a fight) ----------------------------------------------------
 
+-- (learned again: whether it changed)
 local function LearnDispels()
-	local before = {}
-	for kind in pairs(canRemove) do before[#before + 1] = kind end
-	canRemove = {}
-	local _, class = Safe(UnitClass, "player")
-	for _, def in ipairs(DISPELS[Clean(class) or ""] or {}) do
-		local id = def[1]
-		local known = def.pet and Clean(Safe(IsSpellKnown, id, true)) -- (true: the pet's spellbook)
-			or Clean(Safe(IsPlayerSpell, id)) or Clean(Safe(IsSpellKnown, id))
-		-- (by name: known at any rank, whatever that rank's id)
-		if not known and not def.pet and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellInfo then
-			local name = Clean(Safe(C_Spell.GetSpellName, id))
-			known = name and type(Clean(Safe(C_Spell.GetSpellInfo, name))) == "table"
-		end
-		if known then
-			for index = 2, #def do canRemove[def[index]] = true end
-		end
+	local function Listed(kinds)
+		local list = {}
+		for kind in pairs(kinds) do list[#list + 1] = kind end
+		table.sort(list)
+		return table.concat(list, ",")
 	end
-	local after = {}
-	for kind in pairs(canRemove) do after[#after + 1] = kind end
-	table.sort(before)
-	table.sort(after)
-	return table.concat(before, ",") ~= table.concat(after, ",")
-end
-
--- What you can remove, for the party's and the raid's debuffs too (PartyAuras.lua): learned now when this frame is
--- off, as it isn't learning then.
-function ns.AuraCanRemove()
-	if not active then LearnDispels() end
-	return canRemove
+	local before = Listed(canRemove)
+	canRemove = AuraIcon.Removable()
+	return Listed(canRemove) ~= before
 end
 
 -- (out of a fight your buffs can be read: each short one's spell remembered, so the small row leaves it out)

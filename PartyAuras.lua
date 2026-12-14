@@ -72,17 +72,8 @@ local sampleProblem    -- why a frame's samples couldn't be drawn (then its cont
 local canRemove = {}
 
 local IsRegion, IsSecret = ns.IsRegion, ns.IsSecret
-
-local function Look()
-	return ns.AuraStyle and ns.AuraStyle.Look() or { ring = "all", width = 1 }
-end
-
--- An icon's whole size: its picture and its ring.
-local function Element(size, harmful)
-	local look = Look()
-	local ring = (look.ring == "all" or (look.ring == "debuffs" and harmful)) and (look.width or 1) or 0
-	return size + 2 * ring * ns.Pixel(UIParent)
-end
+local AuraIcon = ns.AuraIcon -- (the plain icons and their look, what you can remove: Auras.lua)
+local Look, Element = ns.AuraStyle.Look, AuraIcon.Whole
 
 -- What each group lets through: what you can remove, the rest, your own short buffs.
 local function Filters(key)
@@ -97,16 +88,16 @@ local function Enabled(key)
 end
 
 local function Learn()
-	canRemove = ns.AuraCanRemove and ns.AuraCanRemove() or {}
+	canRemove = AuraIcon.Removable()
 end
 
 -- The containers ---------------------------------------------------------------------------------------------------------
 
--- An icon made: Serene's icon (UnitAuras.lua), sized; on a tile, clicks pass through it to the tile.
+-- An icon made: Auras.lua's plain icon, sized; on a tile, clicks pass through it to the tile.
 local function Maker(kind, size, onTile)
-	local make = ns.AuraIconMaker and ns.AuraIconMaker(kind, size, kind ~= "mine")
+	local make = AuraIcon.Maker(size, kind ~= "mine")
 	return function(button)
-		if make then make(button) end
+		make(button)
 		if onTile then
 			pcall(button.SetMouseClickEnabled, button, false)
 			pcall(button.SetPropagateMouseClicks, button, true)
@@ -359,13 +350,13 @@ end
 local function Arrange(lane, flow, across, down)
 	local s = lane.sereneSample
 	local look = Look()
-	local colors = ns.AuraKindColors and ns.AuraKindColors(look) or {}
+	local colors = AuraIcon.KindColors(look)
 	local step = s.element + s.gap
 	local x, y = across == "Right" and 1 or -1, down == "Up" and 1 or -1
 	for index, icon in ipairs(s.icons) do
-		if icon.p and ns.AuraIcon then
+		if icon.p then
 			local c = icon.kind and colors[icon.kind]
-			ns.AuraIcon.Sample(icon.p, ns.AuraIcon.Picture(icon.kind or "short", index), c and { c:GetRGBA() } or nil,
+			AuraIcon.Sample(icon.p, AuraIcon.Picture(icon.kind or "short", index), c and { c:GetRGBA() } or nil,
 				(index * 0.27) % 0.9)
 		end
 		icon.b:ClearAllPoints()
@@ -375,17 +366,17 @@ local function Arrange(lane, flow, across, down)
 	lane:SetSize(math.max(1, across_ * step - s.gap), math.max(1, rows * step - s.gap))
 end
 
--- A lane's sample: count icons of a kind (Serene's own, UnitAuras' make), per to a row.
+-- A lane's sample: count icons of a kind (Auras.lua's plain icons), per to a row.
 local function SampleLane(frame, kind, size, count, per, gap)
 	local lane = CreateFrame("Frame", nil, frame)
 	lane:SetFrameLevel((Clean(Safe(frame.GetFrameLevel, frame)) or 0) + 4)
 	local harmful = kind ~= "mine"
-	local make = ns.AuraIconMaker and ns.AuraIconMaker(kind, size, harmful)
+	local make = AuraIcon.Maker(size, harmful)
 	local kinds = harmful and SampleKinds(kind) or nil
 	local s = { element = Element(size, harmful), gap = gap, per = math.max(1, per), icons = {} }
 	for index = 1, count do
 		local b = CreateFrame("Frame", nil, lane)
-		s.icons[index] = { b = b, p = make and make(b), kind = kinds and kinds[(index - 1) % #kinds + 1] }
+		s.icons[index] = { b = b, p = make(b), kind = kinds and kinds[(index - 1) % #kinds + 1] }
 	end
 	lane.sereneSample = s
 	lane:Hide()
@@ -741,7 +732,7 @@ end
 
 local function Refresh()
 	if not active or InCombatLockdown() then return end
-	if ns.AuraIconsDress then ns.AuraIconsDress() end
+	AuraIcon.DressAll()
 	Ghosts() -- (and each frame placed: made again with the second row switched)
 end
 

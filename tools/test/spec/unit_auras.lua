@@ -25,7 +25,7 @@ CreateFrame = function(kind, ...)
 	return frame
 end
 
-local ns = wow.load({ "Core.lua", "Auras.lua", "AuraFrame.lua", "UnitAuras.lua" })
+local ns = wow.load({ "Core.lua", "Auras.lua", "UnitAuras.lua" })
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 

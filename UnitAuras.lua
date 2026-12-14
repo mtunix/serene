@@ -10,8 +10,6 @@ local _, ns = ...
 -- The game's own square icons are put out of sight. Under the mouse the game's tooltip.
 --   (on Serene's page: Buffs, "Target and focus"; a reload to switch)
 
-local RING = { 1, 0.82, 0.35, ns.LINE[4] or 0.8 } -- a buff's ring: the game's gold, soft
-local COUNT_AT = { 3, -2 }       -- the count from the icon's lower right
 local SMALL, LARGE = 18, 23      -- others' auras, and your own debuffs
 local GAP = 4
 local PER_ROW = 8                -- (about as wide as the card)
@@ -21,11 +19,11 @@ local MOST_DEBUFFS, MOST_BUFFS = 16, 32 -- (as many as the game shows)
 local UNITS = { target = "TargetFrame", focus = "FocusFrame" }
 local NAMES = { target = "SereneTargetAuras", focus = "SereneFocusAuras" }
 
-local AuraIcon = ns.AuraIcon     -- (each icon's parts and its look, as your own buffs': Auras.lua)
+local AuraIcon = ns.AuraIcon     -- (the plain icons and their look, as the party's: Auras.lua)
 local active = false
 local problem                    -- why a part couldn't be made (then the game's icons stay for that unit)
 local containers = {}            -- unit -> Serene's container
-local made = setmetatable({}, { __mode = "k" }) -- each icon the containers made -> its parts
+local made = setmetatable({}, { __mode = "k" }) -- each icon the containers made
 local pending = false            -- a look to apply once out of the fight
 
 local SORT_BY = _G.AuraContainerSortMethod and _G.AuraContainerSortMethod.Expiration or nil
@@ -41,77 +39,20 @@ local GROUPS = {
 	{ key = "buffs", filter = "HELPFUL", most = MOST_BUFFS },
 }
 
-local function Style()
-	return ns.AuraStyle and ns.AuraStyle.Look() or { round = true, ring = "all", width = 1, quiet = true, edge = true,
-		dim = true }
-end
-
 local function Harmful(kind) return kind ~= "buffs" end
 
--- How thick a ring is (pixels): a buff's, a debuff's.
-local function RingOf(harmful, look)
-	return (look.ring == "all" or (look.ring == "debuffs" and harmful)) and (look.width or 1) or 0
-end
+-- Each kind of icon: how large its picture, and the whole of it with its ring.
+local function Size(kind) return kind == "mine" and LARGE or SMALL end
+local function Element(kind) return AuraIcon.Whole(Size(kind), Harmful(kind)) end
 
--- Each kind of icon: how large its picture, how thick its ring (pixels).
-local function Measure(kind, look)
-	return kind == "mine" and LARGE or SMALL, RingOf(Harmful(kind), look)
-end
-
-local function Element(kind)
-	local size, width = Measure(kind, Style())
-	return size + 2 * width * ns.Pixel(UIParent)
-end
-
--- A debuff's ring in its kind's colour (as your own debuffs': AuraFrame.lua's colours), the game's to set.
-local function KindColors(look)
-	if ns.AuraKindColors then return ns.AuraKindColors(look) end
-	local map = {}
-	local kinds = ns.AuraStyle and ns.AuraStyle.KINDS or {}
-	for _, kind in ipairs({ "Magic", "Curse", "Disease", "Poison", "Bleed", "Enrage", "None" }) do
-		local c = kinds[kind:lower()] or (ns.AuraStyle and ns.AuraStyle.DEBUFF) or { 0.82, 0.34, 0.3 }
-		map[kind] = CreateColor(c[1], c[2], c[3], 0.9)
-	end
-	return map
-end
-
--- Each icon --------------------------------------------------------------------------------------------------------------
-
--- An icon laid out for the look chosen (when made, and again when the look changes, out of a fight): Auras.lua's
--- look for Serene's own icons. An icon of the party's or the raid's frames carries its own size and whether it is a
--- debuff (PartyAuras.lua).
-local function Dress(button, p)
-	local look = Style()
-	local size, width = Measure(p.kind, look)
-	if p.size then size, width = p.size, RingOf(p.harmful, look) end
-	local harmful = p.harmful
-	if harmful == nil then harmful = Harmful(p.kind) end
-	AuraIcon.Dress(button, p, look, size, width, { ring = RING, harmful = harmful, byKind = true,
-		colors = KindColors, dim = true, count = COUNT_AT })
-end
-
--- An icon the container just made: Serene's parts on it, handed to the game. (size, harmful: for others' containers.
--- The parts are given back, for an icon no container fills: Edit Mode's samples, PartyAuras.lua.)
-local function Maker(kind, size, harmful)
+-- An icon the container just made: Auras.lua's plain icon, of its kind's size.
+local function Maker(kind)
+	local make = AuraIcon.Maker(Size(kind), Harmful(kind))
 	return function(button)
-		local p = { kind = kind, size = size, harmful = harmful }
-		made[button] = p
-		AuraIcon.Make(button, p)
-		pcall(button.SetTooltipAnchorPoint, button, "ANCHOR_BOTTOMRIGHT")
-		local ok, why = pcall(Dress, button, p)
-		if not ok then problem = problem or ("an icon: " .. tostring(why)) end
-		return p
+		made[button] = true
+		return make(button)
 	end
 end
-
--- (the same icons on the party's and the raid's frames: PartyAuras.lua makes them through this, with their sizes)
-ns.AuraIconMaker = Maker
-
--- Every icon made through it laid out again for the look (out of a fight: the icons are sized).
-local function DressAll()
-	for button, p in pairs(made) do pcall(Dress, button, p) end
-end
-ns.AuraIconsDress = DressAll -- (PartyAuras.lua: its icons, with the target's and focus's off)
 
 -- The containers ------------------------------------------------------------------------------------------------------
 
@@ -205,7 +146,7 @@ local function Apply()
 		Place(c, _G[UNITS[unit]])
 		for order, g in ipairs(GROUPS) do pcall(c.SetAuraGroupLayout, c, g.key, Layout(g.key, order)) end
 	end
-	DressAll()
+	AuraIcon.DressAll()
 end
 
 local function Init()
@@ -247,15 +188,16 @@ end
 
 -- /serene debug: how the target's and focus's auras stand.
 function ns.UnitAurasDebug()
+	local why = problem or AuraIcon.Problem()
 	if not active then
-		return ns.Print("target auras: the game's" .. (problem and (" — " .. problem) or " (Serene's are off)"))
+		return ns.Print("target auras: the game's" .. (why and (" — " .. why) or " (Serene's are off)"))
 	end
 	local units, icons = {}, 0
 	for unit in pairs(containers) do units[#units + 1] = unit end
 	table.sort(units)
 	for _ in pairs(made) do icons = icons + 1 end
 	ns.Print(("target auras: the game's containers for %s; %d icons made%s"):format(table.concat(units, ", "), icons,
-		problem and (" — problem: " .. problem) or ""))
+		why and (" — problem: " .. why) or ""))
 end
 
 table.insert(ns.modules, { init = Init, refresh = Refresh })

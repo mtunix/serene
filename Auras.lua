@@ -1032,7 +1032,8 @@ local function Refresh()
 end
 
 -- Serene's own icons on the game's aura containers --------------------------------------------------------------
--- (AuraFrame.lua's, UnitAuras.lua's, and through UnitAuras the party's and the raid's: one look for all of them)
+-- (AuraFrame.lua's, UnitAuras.lua's and PartyAuras.lua's: one look for all of them, and what an icon is: its ring, its
+-- colours by kind, what you can remove, the plain icons the target's and the party's share)
 
 -- An icon a container just made: Serene's parts on it (the dark edge, the ring, the picture and its mask, the swirl,
 -- the count over them), the picture and the count handed to the game, which fills them from then on.
@@ -1158,7 +1159,100 @@ local function SampleIcon(p, picture, color, gone, count)
 	p.count:SetText(count and tostring(count) or "")
 end
 
-ns.AuraIcon = { Make = MakeIcon, Dress = DressIcon, Sample = SampleIcon, Picture = Picture }
+-- How thick an icon's ring is (pixels) for the look: every icon's, a debuff's only, or none.
+local function Ring(look, harmful)
+	return (look.ring == "all" or (look.ring == "debuffs" and harmful)) and (look.width or 1) or 0
+end
+
+-- An icon's whole size: its picture and its ring.
+local function Whole(size, harmful)
+	return size + 2 * Ring(Look(), harmful) * ns.Pixel(UIParent)
+end
+
+-- A debuff's ring in its kind's colour, the game's to set (the kind may be secret): Serene's quieter shades, or the
+-- game's own.
+local function KindColors(look)
+	local map = {}
+	for _, kind in ipairs({ "Magic", "Curse", "Disease", "Poison", "Bleed", "Enrage", "None" }) do
+		local c
+		if look.quiet then
+			c = KINDS[kind:lower()] or DEBUFF
+		else
+			local game = _G.DebuffTypeColor and (_G.DebuffTypeColor[kind] or _G.DebuffTypeColor.none)
+			c = game and { game.r, game.g, game.b } or { 0.8, 0.3, 0.3 }
+		end
+		map[kind] = CreateColor(c[1], c[2], c[3], 0.9)
+	end
+	return map
+end
+
+-- What your class can remove, by the spell that does it (any rank; a pet's for the warlock's felhunter).
+local DISPELS = {
+	PRIEST = { { 527, "Magic" }, { 988, "Magic" }, { 528, "Disease" }, { 552, "Disease" } },
+	PALADIN = { { 1152, "Poison", "Disease" }, { 4987, "Magic", "Poison", "Disease" } },
+	DRUID = { { 2782, "Curse" }, { 8946, "Poison" }, { 2893, "Poison" } },
+	SHAMAN = { { 526, "Poison" }, { 2870, "Disease" } },
+	MAGE = { { 475, "Curse" } },
+	WARLOCK = { { 19505, "Magic", pet = true }, { 19731, "Magic", pet = true }, { 19734, "Magic", pet = true },
+		{ 19736, "Magic", pet = true } },
+}
+
+-- The kinds of debuff you can remove now, learned afresh from your spells (and your pet's): kind -> true.
+local function Removable()
+	local kinds = {}
+	local _, class = Safe(UnitClass, "player")
+	for _, def in ipairs(DISPELS[Clean(class) or ""] or {}) do
+		local id = def[1]
+		local known = def.pet and Clean(Safe(IsSpellKnown, id, true)) -- (true: the pet's spellbook)
+			or Clean(Safe(IsPlayerSpell, id)) or Clean(Safe(IsSpellKnown, id))
+		-- (by name: known at any rank, whatever that rank's id)
+		if not known and not def.pet and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellInfo then
+			local name = Clean(Safe(C_Spell.GetSpellName, id))
+			known = name and type(Clean(Safe(C_Spell.GetSpellInfo, name))) == "table"
+		end
+		if known then
+			for index = 2, #def do kinds[def[index]] = true end
+		end
+	end
+	return kinds
+end
+
+-- The plain icons: the target's and focus's (UnitAuras.lua), the party's and the raid's (PartyAuras.lua). A size of
+-- their own, a buff's ring in soft gold, a debuff's in its kind's colour, the part of the time gone darkened.
+local PLAIN_RING = { 1, 0.82, 0.35, LINE[4] or 0.8 } -- the game's gold, soft
+local PLAIN_COUNT = { 3, -2 }                         -- the count from the icon's lower right
+local plain = setmetatable({}, { __mode = "k" })      -- each plain icon made -> its parts
+local iconProblem                                     -- why one couldn't be dressed, the first time
+
+local function DressPlain(button, p)
+	local look = Look()
+	DressIcon(button, p, look, p.size, Ring(look, p.harmful), { ring = PLAIN_RING, harmful = p.harmful, byKind = true,
+		colors = KindColors, dim = true, count = PLAIN_COUNT })
+end
+
+-- A container's initializeFrame for plain icons of this size (harmful: a debuff's). The parts are given back, for an
+-- icon no container fills: Edit Mode's samples, PartyAuras.lua.
+local function Maker(size, harmful)
+	return function(button)
+		local p = { size = size, harmful = harmful }
+		plain[button] = p
+		MakeIcon(button, p)
+		pcall(button.SetTooltipAnchorPoint, button, "ANCHOR_BOTTOMRIGHT")
+		local ok, why = pcall(DressPlain, button, p)
+		if not ok then iconProblem = iconProblem or tostring(why) end
+		return p
+	end
+end
+
+-- Every plain icon laid out again for the look (out of a fight: the icons are sized).
+local function DressAll()
+	for button, p in pairs(plain) do pcall(DressPlain, button, p) end
+end
+
+-- (the icon parts and their look, for every icon on Serene's own containers)
+ns.AuraIcon = { Make = MakeIcon, Dress = DressIcon, Sample = SampleIcon, Picture = Picture, Ring = Ring, Whole = Whole,
+	KindColors = KindColors, Removable = Removable, Maker = Maker, DressAll = DressAll,
+	Problem = function() return iconProblem end }
 
 -- Shared with Serene's own buff frame (AuraFrame.lua): the look chosen, the colours.
 function ns.SereneAuraFrame()

@@ -69,7 +69,7 @@ The time text is shrunk and muted. Serene can't read the remaining time, but the
 
 ### Exports
 
-Auras.lua also provides what the other files build on: `ns.AuraStyle` (`Look`, `KINDS`, `Quieter`...), `ns.AuraIcon` (`Make` and `Dress`: the parts and the look of an icon on Serene's own containers, the same for AuraFrame, UnitAuras and PartyAuras; each file passes its ring's colour, whether a debuff's ring takes its kind's colour, whether the swirl darkens and where the count sits; `Sample` and `Picture` for Edit Mode's samples, below), `ns.SereneAuraFrame()` (whether AuraFrame takes over the player's auras), `ns.AuraContainers(frame)` (the game's aura holders under a frame) and `ns.AURA_FONT_AUTO`. `/serene debug mouse`, which describes the frames under the mouse and dresses one that looks like an aura, lives here as well.
+Auras.lua also provides what the other files build on: `ns.AuraStyle` (`Look`, `KINDS`, `Quieter`...), `ns.AuraIcon`, everything about an icon on Serene's own containers, the same for AuraFrame, UnitAuras and PartyAuras: `Make` and `Dress`, its parts and its look (each file passes its ring's colour, whether a debuff's ring takes its kind's colour, whether the swirl darkens and where the count sits); `Ring(look, harmful)`, how thick a ring is for the look, and `Whole(size, harmful)`, an icon's size with it; `KindColors(look)`, the colours the game gives a debuff's ring by its kind (Serene's quieter shades in `KINDS`, or the game's own `DebuffTypeColor` with `auraColors = "game"`); `Removable()`, the kinds of debuff your class can remove, learned afresh from `DISPELS`, a hand-kept table of each class's cleansing spells (classic spell IDs, any rank, by name too, plus the warlock's felhunter from the pet's spellbook); `Maker(size, harmful)`, a container's `initializeFrame` for the plain icons the target's, the focus's, the party's and the raid's share (a soft gold ring on a buff, a debuff's by its kind, the swirl darkening; the parts handed back), kept in Auras.lua's weak table `plain`, and `DressAll()`, which lays every one of them out again when the look changes, whichever file made it; `Problem()`, why a plain icon couldn't be dressed; `Sample` and `Picture` for Edit Mode's samples, below. Each file that learns what you can remove keeps its own copy and compares, so two files learning on the same event never take each other's news. `ns.SereneAuraFrame()` (whether AuraFrame takes over the player's auras), `ns.AuraContainers(frame)` (the game's aura holders under a frame) and `ns.AURA_FONT_AUTO`. `/serene debug mouse`, which describes the frames under the mouse and dresses one that looks like an aura, lives here as well.
 
 ## AuraFrame.lua: your buffs and debuffs
 
@@ -115,7 +115,7 @@ Weapon enchants are added with `AddItemEnchantment` and laid out before the buff
 
 The small row needs the learned list because a container can't keep an aura out of one group just because another group shows it. "Full" can use the game's `maxDuration` filter, which works in combat, but there is no minimum-duration filter for "small". So "small" excludes every spell Serene has seen to be short, and `LearnShort` adds to that list out of combat. A short buff Serene has never seen can therefore show in both rows the first time. For the same reason a long buff stays in the small row as it runs out: the groups are decided by filters, not by reading durations.
 
-What you can remove comes from `DISPELS`, a hand-kept table of each class's cleansing spells (classic spell IDs, any rank, plus the warlock's felhunter) checked with `IsPlayerSpell`. The result is kept in `canRemove`.
+What you can remove comes from `ns.AuraIcon.Removable()` (Auras.lua); `LearnDispels` keeps it in `canRemove` and says whether it changed.
 
 ### Icons
 
@@ -179,13 +179,13 @@ It has three groups, in this order:
 | debuffs (18 px) | `HARMFUL\|!PLAYER\|INCLUDE_NAME_PLATE_ONLY` |
 | buffs (18 px) | `HELPFUL` |
 
-`INCLUDE_NAME_PLATE_ONLY` matches what the game itself shows on the target. If the client refuses the `!PLAYER` filter, `AddGroups` falls back to all debuffs, and your own then appear twice. Debuff rings are coloured by kind through `AddDispelTypeTexture` with `ns.AuraKindColors` from AuraFrame, icons are darkened by `SetDurationCooldown`, and there is no time text. Like AuraFrame, a layout change in a fight waits for `PLAYER_REGEN_ENABLED`.
+`INCLUDE_NAME_PLATE_ONLY` matches what the game itself shows on the target. If the client refuses the `!PLAYER` filter, `AddGroups` falls back to all debuffs, and your own then appear twice. Its icons are Auras.lua's plain icons (`ns.AuraIcon.Maker`), your debuffs on it at 23 and the rest at 18: debuff rings coloured by kind through `AddDispelTypeTexture`, icons darkened by `SetDurationCooldown`, and no time text. Like AuraFrame, a layout change in a fight waits for `PLAYER_REGEN_ENABLED`.
 
 A container only hears `UNIT_AURA` for its unit, so on `PLAYER_TARGET_CHANGED` and `PLAYER_FOCUS_CHANGED` the file calls `UpdateAllAuras()`. The game's own holder (`TargetFrameContent.TargetFrameContentContextual.Auras`, or the first holder `ns.AuraContainers` finds) is silenced the same way as the player's frames. Auras.lua still dresses that silenced holder and runs its secret-icon walk there, which costs a little and shows nothing.
 
 Because nameplates use the game's swirl and target and focus use UnitAuras, the draining ring (`auraDrain`) only appears on the player's buttons with `auraFrame = "game"`.
 
-UnitAuras' icon maker is shared: `ns.AuraIconMaker(kind, size, harmful)` makes an icon of any size, and `ns.AuraIconsDress()` lays every icon made through it out again when the look changes. Its `Apply` uses the same.
+Its `Apply` lays every plain icon out again through `ns.AuraIcon.DressAll()`.
 
 ## PartyAuras.lua: party and raid
 
@@ -197,7 +197,7 @@ The party's and the raid's auras go on containers of Serene's too, since the gam
 | other | `HARMFUL`, excluding those kinds when you can remove any | hanging from the end of those, smaller, up to 2 (5 alone) | the same, 14 px, 2 (5 alone) |
 | mine | `HELPFUL\|PLAYER`, `maxDuration` 60 | the foot's lane, from the right, 3 | the upper lane, 14 px, 3 |
 
-"Mine" is meant for heals over time and shields: your own buffs that last a minute or less, so a long Fortitude doesn't crowd a tile. What you can remove comes from AuraFrame's `DISPELS` through `ns.AuraCanRemove()`, which learns it there when AuraFrame itself is off. With nothing you can remove there is no "removable" lane and the others stand alone (`alone`, 5). On `SPELLS_CHANGED` or a new pet, `Filter` sets each container's candidate filters and enabled group again, out of a fight, and places each frame again, which makes its lanes again when what they hold changed.
+"Mine" is meant for heals over time and shields: your own buffs that last a minute or less, so a long Fortitude doesn't crowd a tile. What you can remove comes from `ns.AuraIcon.Removable()` (Auras.lua), learned again by `Learn` on the events above. With nothing you can remove there is no "removable" lane and the others stand alone (`alone`, 5). On `SPELLS_CHANGED` or a new pet, `Filter` sets each container's candidate filters and enabled group again, out of a fight, and places each frame again, which makes its lanes again when what they hold changed.
 
 ### Lanes
 
@@ -231,7 +231,7 @@ With `partyGhosts` on (it switches live), the class buffs you give others that a
 
 ### Edit Mode's samples
 
-While Edit Mode is open the game shows the party and raid frames with you on each of them, and fills the lanes' containers with its few samples of your auras. As AuraFrame does, `Sampling` puts every frame's containers and missing buffs away for as long as Edit Mode is open, and each frame shows its lanes full instead: `Samples` makes, from the frame's `Plan`, a frame of Serene's per lane holding as many icons as the lane may show (twice as many with the second row), made through UnitAuras' `ns.AuraIconMaker`, which hands back their parts. `Lane` places a sample lane exactly where it places the container (`TileLanes`, `CardLanes`), and `Arrange` lays its icons out from the same corner, rows as long as the container's, and sizes the lane to them, so "other" hangs from the end of "removable" as it does on the containers. Debuffs you can remove take those kinds' colours in turn, the others the rest (`SampleKinds`). The samples are made again when the plan changes (Edit Mode's sizes, the tile's width), as the containers are, and a fight ends them.
+While Edit Mode is open the game shows the party and raid frames with you on each of them, and fills the lanes' containers with its few samples of your auras. As AuraFrame does, `Sampling` puts every frame's containers and missing buffs away for as long as Edit Mode is open, and each frame shows its lanes full instead: `Samples` makes, from the frame's `Plan`, a frame of Serene's per lane holding as many icons as the lane may show (twice as many with the second row), made through Auras.lua's `ns.AuraIcon.Maker`, which hands back their parts. `Lane` places a sample lane exactly where it places the container (`TileLanes`, `CardLanes`), and `Arrange` lays its icons out from the same corner, rows as long as the container's, and sizes the lane to them, so "other" hangs from the end of "removable" as it does on the containers. Debuffs you can remove take those kinds' colours in turn, the others the rest (`SampleKinds`). The samples are made again when the plan changes (Edit Mode's sizes, the tile's width), as the containers are, and a fight ends them.
 
 Secure buttons can't be shown, hidden or given another unit in a fight, so the rings are drawn only out of one and put away on `PLAYER_REGEN_DISABLED` (`PutGhostsAway`). `Soon` folds what may change them into one look `LATER` (0.3 s) on: `UNIT_AURA`, `UNIT_HEALTH`, `UNIT_CONNECTION`, `UNIT_FLAGS` and `UNIT_DISPLAYPOWER` for a unit some frame shows (or you), a tile showing another member, the roster, your spells, mounting and the end of a fight. When a member's buffs can't be read, `MissingGroupBuffs` returns nil and the rings shown stay.
 

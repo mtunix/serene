@@ -265,13 +265,10 @@ The other exports:
 | `ns.Unmask` | CastBar | Units (the game's mask taken off a bar's fill) |
 | `ns.CAST_WIDTH_GAME`, `ns.CAST_FONT_AUTO` | CastBar | Settings |
 | `ns.AuraStyle` | Auras | AuraFrame, UnitAuras, PartyAuras (the aura look and its colours) |
-| `ns.AuraIcon` | Auras | AuraFrame, UnitAuras, PartyAuras (an icon's parts, made and dressed in that look; Edit Mode's samples on them) |
+| `ns.AuraIcon` | Auras | AuraFrame, UnitAuras, PartyAuras (an icon's parts, made and dressed in that look; its ring, the debuffs' colours by kind, what you can remove; the plain icons of the target's and the party's, made and dressed again; Edit Mode's samples on them) |
 | `ns.SereneAuraFrame` | Auras | AuraFrame |
 | `ns.AuraContainers` | Auras | UnitAuras |
 | `ns.AURA_FONT_AUTO` | Auras | AuraFrame, Settings |
-| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card; the maker hands back an icon's parts, for Edit Mode's samples) |
-| `ns.AuraKindColors` | AuraFrame | UnitAuras |
-| `ns.AuraCanRemove` | AuraFrame | PartyAuras |
 | `ns.AuraMove`, `ns.AuraReset` | AuraFrame | Settings; `AuraMove` also `/serene aurasmove` in Core |
 | `ns.PartyAurasTile`, `ns.PartyAurasPlace` | PartyAuras | Party (each tile it dresses, and lays out again) |
 | `ns.PartyFloor` | Party | PartyAuras (where a tile's health bar starts) |
