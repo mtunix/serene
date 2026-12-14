@@ -27,7 +27,7 @@ end
 -- BarKeys --------------------------------------------------------------------------------------------------------------
 
 test("a key clicked with the mouse comes up bright", function()
-	Start()
+	Start({ barKeysLearn = true })
 	eq(ns.KeyLook(ActionButton1), nil)
 	Click(ActionButton1)
 	eq(ns.KeyLook(ActionButton1), "bright")
@@ -35,7 +35,7 @@ test("a key clicked with the mouse comes up bright", function()
 end)
 
 test("pressed by its key again and again: known after 20 presses, the label away", function()
-	Start()
+	Start({ barKeysLearn = true })
 	for _ = 1, 19 do Key(ActionButton1) end
 	eq(ns.KeyLook(ActionButton1), nil)
 	Key(ActionButton1)
@@ -43,7 +43,7 @@ test("pressed by its key again and again: known after 20 presses, the label away
 end)
 
 test("a click halves what was learnt", function()
-	Start()
+	Start({ barKeysLearn = true })
 	for _ = 1, 25 do Key(ActionButton1) end
 	eq(ns.KeyLook(ActionButton1), "hidden")
 	Click(ActionButton1)
@@ -53,7 +53,7 @@ test("a click halves what was learnt", function()
 end)
 
 test("bright until the key has been pressed enough again", function()
-	Start()
+	Start({ barKeysLearn = true })
 	Click(ActionButton1)
 	Key(ActionButton1)
 	eq(ns.KeyLook(ActionButton1), "bright")
@@ -62,7 +62,7 @@ test("bright until the key has been pressed enough again", function()
 end)
 
 test("the key's way up is not a second press", function()
-	Start()
+	Start({ barKeysLearn = true })
 	for _ = 1, 20 do Key(ActionButton1, true) Key(ActionButton1, false) end
 	eq(ns.KeyLook(ActionButton1), "hidden")
 	ns.db.keyLearn[WHO].ActionButton1.score = 0.4
@@ -71,7 +71,7 @@ test("the key's way up is not a second press", function()
 end)
 
 test("a double click is one click; a right click counts, other buttons don't", function()
-	Start()
+	Start({ barKeysLearn = true })
 	ActionButton1:Click("LeftButton")
 	ActionButton1:Click("LeftButton")
 	eq(ns.db.keyLearn[WHO].ActionButton1.score, 0.2)
@@ -83,7 +83,7 @@ test("a double click is one click; a right click counts, other buttons don't", f
 end)
 
 test("a new key on the button starts over", function()
-	Start()
+	Start({ barKeysLearn = true })
 	for _ = 1, 25 do Key(ActionButton1) end
 	ActionButton1.HotKey:SetText("Q")
 	eq(ns.KeyLook(ActionButton1), nil)
@@ -93,7 +93,7 @@ test("a new key on the button starts over", function()
 end)
 
 test("under the mouse a known key shows again", function()
-	Start()
+	Start({ barKeysLearn = true })
 	for _ = 1, 25 do Key(ActionButton1) end
 	wow.hover(ActionButton1)
 	eq(ns.KeyLook(ActionButton1), nil)
@@ -102,7 +102,7 @@ test("under the mouse a known key shows again", function()
 end)
 
 test("no key (or the range dot) on the button: nothing to learn", function()
-	Start()
+	Start({ barKeysLearn = true })
 	Click(ActionButton2)
 	eq(ns.db.keyLearn[WHO].ActionButton2, nil)
 	RANGE_INDICATOR = "●"
@@ -111,8 +111,8 @@ test("no key (or the range dot) on the button: nothing to learn", function()
 	eq(ns.db.keyLearn[WHO].ActionButton2, nil)
 end)
 
-test("learning switched off: keys as always", function()
-	Start({ barKeysLearn = false })
+test("learning off (the default): keys as always", function()
+	Start()
 	Click(ActionButton1)
 	eq(ns.KeyLook(ActionButton1), nil)
 end)

@@ -3,15 +3,17 @@ local Safe, Clean, G = ns.Safe, ns.Clean, ns.G
 
 -- Layouts: arrangements of the screen, each put in place as an Edit Mode layout of the character's own called
 -- "Serene", offered as cards in the setup (/serene layout). Classic: the compass at the top right, your frame and the
--- target's at the top left, the bars along the bottom. The compass in the middle: the compass at the bottom's middle
--- with the bars in blocks either side of it, your frame, the target's and Action Bar 6 in a band above. Mirror: the
--- same compass and blocks, your frame and the target's level either side of the compass, one the other's reflection.
--- Healer: the same, with the party or raid between your frame and the target's, right over the compass. Horizon: all
--- of it low, between the chat and the compass in the bottom right corner.
+-- target's at the top left, the bars along the bottom. The compass in the middle: the compass small at the bottom's
+-- middle, its zone and time on its ring's foot, with the bars in blocks either side of it, your frame, the target's and
+-- Action Bar 6 in a band above. Mirror: the same compass and blocks, your frame and the target's on the blocks either
+-- side of the compass, one the other's reflection. Healer: the same, with the party or raid right over the compass.
+-- Horizon: all of it low, between the chat and the compass in the bottom right corner.
 -- A layout is built on the player's own: only what the template places moves, the rest stays as they had it. Their
--- own layout stays as it was, and so does where they had dragged the top bar and the buffs: Serene remembers both,
--- per character, and gives them back with the "Your own" card. Picking a layout shows it at once; a reload settles it
--- (Serene wrote the game's Edit Mode state, and the game's own code is then left reading what an addon wrote).
+-- own layout stays as it was, and so does where they had dragged the top bar and the buffs, and where the compass had
+-- its zone and time: Serene remembers them, per character, and gives them back with the "Your own" card. Picking a layout shows it at once, and leaves a reload
+-- owed, which the setup makes as you leave its page (putting a layout in place runs the game's Edit Mode code from
+-- Serene's call, and until a reload the game is left reading what an addon wrote: Edit Mode wouldn't open, and in a
+-- fight the bars and frames are refused). A fight before that reload is said as it starts.
 
 local NAME = "Serene"
 local CHAT_LEAST = 300 -- (narrower than this, the chat isn't worth having)
@@ -47,8 +49,10 @@ end
 local DEFAULT = "default"
 
 -- The measures the layouts are drawn to, in units at 2560x1440 (where the screen is 2133x1200 of them): a button 45
--- across at 100% and 36 at 80%, 2 apart; your frame's card about 190 by 65; the compass standing at 80, its ring about
--- 200 across with its N about 305 up, and its band of zone, coordinates and time hanging down to about 40.
+-- across at 100% and 36 at 80%, 2 apart; your frame about 236 by 108, its card about 190 by 65; the compass's map 198
+-- across at 100%, its middle 113 over the foot of the frame Edit Mode places (the game scales both with its Size), its
+-- letters about 113 from the middle; at 100% standing at 80, its N is about 305 up and its band of zone, coordinates
+-- and time under the ring hangs down to about 40.
 local BAR = { Orientation = 0, NumRows = 1, NumIcons = 12, IconSize = 5, IconPadding = 2 }
 local BLOCK = With(BAR, { NumRows = 2 })                  -- (six to a row)
 local SMALL = With(BAR, { NumRows = 3, IconSize = 3 })    -- (four to a row, at 80%)
@@ -59,105 +63,136 @@ local PLAYER = { CastBarUnderneath = 0, FrameSize = 0 }
 local TARGET = { BuffsOnTop = 1, FrameSize = 0 }
 local FOCUS = { BuffsOnTop = 0, UseLargerFrame = 0, FrameSize = 0 }
 local BUFFS = { Orientation = 0, IconWrap = 0, IconDirection = 0, IconLimitBuffFrame = 8, IconSize = 4, IconPadding = 5 }
+local BUFFS_UP = With(BUFFS, { IconWrap = 1 }) -- (over your frame: rows added upward, your buffs nearest it)
+-- Your buffs on your frame: the foot of the buff frame's box 4 over your frame's, their right edges level. (Edit Mode's
+-- box for your frame is 16 under the frame's top and 20 in from its right; the buff frame's right 15 is its collapse
+-- arrow, which its box leaves out.)
+local OVER_PLAYER = At("BOTTOMRIGHT", "TOPRIGHT", -5, -12, "PlayerFrame")
 local DEBUFFS = { Orientation = 0, IconWrap = 1, IconDirection = 0, IconLimitDebuffFrame = 8, IconSize = 4, IconPadding = 5 }
 local SWING = { Scale = 2, Width = 60, Height = 7 }
 local SWING_OFF = With(SWING, { Height = 2 })
 
 -- What the layouts round the middle share: the end caps away, the game's menu and bags (for those without Serene's
--- menu band) in the corner, the party up the left edge over the chat, the raid at the top left, the durability figure
--- on your frame's corner and the experience bar along the bottom.
+-- menu band) in the corner, the party up the left edge over the chat, held by its foot so taller frames grow up and
+-- clear of the chat's tabs (30 over its lines), the raid at the top left, the durability figure on your frame's corner
+-- and the experience bar along the bottom.
 local AROUND = {
 	P("MainActionBarEndCap", "EndCapLeft", nil, { Hidden = 1 }),
 	P("MainActionBarEndCap", "EndCapRight", nil, { Hidden = 1 }),
 	P("MicroMenu", nil, At("BOTTOM", "BOTTOMRIGHT", -16, 2), { Orientation = 1, Order = 0, Size = 0 }),
 	P("Bags", nil, At("BOTTOMRIGHT", "BOTTOMLEFT", -4, 0, "MicroMenuContainer")),
-	P("UnitFrame", "Party", At("TOPLEFT", "BOTTOMLEFT", 34, 700)),
+	P("UnitFrame", "Party", At("BOTTOMLEFT", "TOPLEFT", 0, 40, "ChatFrame1")),
 	P("UnitFrame", "Raid", At("TOPLEFT", "TOPLEFT", 27, 0)),
 	P("DurabilityFrame", nil, At("TOPLEFT", "TOPRIGHT", -16, -16, "PlayerFrame"), { Size = 3 }),
 	P("StatusTrackingBar", "StatusTrackingBar1", At("CENTER", "BOTTOM", 0, 14)),
 	P("StatusTrackingBar", "StatusTrackingBar2", At("TOP", "BOTTOM", 0, -2, "MainStatusTrackingBarContainer")),
 }
 
--- The compass at the bottom's middle, standing high enough for its band of words to clear the experience bar, and the
--- bars in blocks of six by two either side of it, 50 from its ring: Action Bars 1 and 3 on the left, 2 and 7 on the
--- right; 8 small further out on the left; the stance and totem bars over the left blocks; the chat at the bottom left.
+-- The compass at the bottom's middle at 90%, standing low enough that its zone and time, on the ring's foot (the
+-- templates' band), just clear the experience bar (its middle about 137 up, its N about 244); the bars in blocks of
+-- six by two either side of it, side by side, their inner ends 34 clear of its letters: Action Bars 1 and 3 on the
+-- left, 2 and 7 on the right; Action Bar 8 small on the left's outer block, the vehicle's leave button beside it; the
+-- chat at the bottom left, as wide as the blocks leave room for.
 local HUB = {
-	P("ChatFrame", nil, At("BOTTOMLEFT", "BOTTOMLEFT", 34, 34), CHAT),
-	P("Minimap", nil, At("BOTTOM", "BOTTOM", 0, 80), { HeaderUnderneath = 0, Size = 5 }),
-	P("ActionBar", "MainBar", At("BOTTOMRIGHT", "BOTTOM", -150, 28), With(BLOCK, { HideBarArt = 1, HideBarScrolling = 1 })),
-	P("ActionBar", "Bar3", At("BOTTOMRIGHT", "BOTTOM", -150, 124), BLOCK),
-	P("ActionBar", "Bar2", At("BOTTOMLEFT", "BOTTOM", 150, 28), BLOCK),
-	P("ActionBar", "ExtraBar2", At("BOTTOMLEFT", "BOTTOM", 150, 124), BLOCK),
-	P("ActionBar", "ExtraBar3", At("BOTTOMRIGHT", "BOTTOM", -440, 28), SMALL),
-	P("ActionBar", "StanceBar", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "MultiBarBottomRight"), { NumRows = 1 }),
-	P("TotemActionBar", nil, At("BOTTOMLEFT", "TOPLEFT", 0, 4, "MultiBarBottomRight")),
+	P("ChatFrame", nil, At("BOTTOMLEFT", "BOTTOMLEFT", 34, 34), With(CHAT, { WidthHundreds = 3, WidthTensAndOnes = 10 })),
+	P("Minimap", nil, At("BOTTOM", "BOTTOM", 0, 35), { HeaderUnderneath = 0, Size = 4 }),
+	P("ActionBar", "MainBar", At("BOTTOMRIGHT", "BOTTOM", -140, 28), With(BLOCK, { HideBarArt = 1, HideBarScrolling = 1 })),
+	P("ActionBar", "Bar3", At("BOTTOMRIGHT", "BOTTOM", -428, 28), BLOCK),
+	P("ActionBar", "Bar2", At("BOTTOMLEFT", "BOTTOM", 140, 28), BLOCK),
+	P("ActionBar", "ExtraBar2", At("BOTTOMLEFT", "BOTTOM", 428, 28), BLOCK),
+	P("ActionBar", "ExtraBar3", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "MultiBarBottomRight"), SMALL),
 	P("VehicleLeaveButton", nil, At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBarBottomRight")),
 }
 
--- The compass in the middle: Action Bar 6 in two rows between your frame and the target's, which hangs from its side,
--- the focus beyond; the swing timers over it and the cast bar over them, so nothing comes between the band and the
--- compass's ring; your buffs left of your frame with the debuffs over them, the pet under you; the pet's bar small,
--- right of the right blocks.
+-- The compass in the middle: Action Bar 6 in two rows over the compass, between your frame and the target's, which
+-- hangs from its side, the focus beyond; the cast bar right over it and the swing timers stacked over that, each hung
+-- from the one under it, so nothing comes between the band and the compass's ring and nothing reaches the target's
+-- buffs; your buffs left of your frame, their top level with its card's (the frame's top 16 is empty), with the debuffs
+-- over them; the pet under you and the totem bar over you; the stance and pet bars on the right's outer block, in one
+-- place (no class has both; the pet's in three rows). Action Bar 3 in four rows of three, so the chat beside it is
+-- 435 wide; Action Bar 8 on the right's inner block (on Action Bar 3, now taller, it would reach your buffs).
+-- (The cast bar's Edit Mode box reaches 12 under the bar, for its time.)
 local BAND = {
-	P("ActionBar", "ExtraBar1", At("TOPLEFT", "BOTTOM", -114, 406), With(BAR, { NumRows = 2, IconSize = 3 })),
-	P("CastBar", nil, At("TOPLEFT", "BOTTOM", -104, 479), CAST),
-	P("UnitFrame", "Player", At("TOPLEFT", "BOTTOM", -330, 414), PLAYER),
+	P("ChatFrame", nil, At("BOTTOMLEFT", "BOTTOMLEFT", 34, 34), With(CHAT, { WidthHundreds = 4, WidthTensAndOnes = 35 })),
+	P("ActionBar", "Bar3", At("BOTTOMRIGHT", "BOTTOM", -428, 28), With(BAR, { NumRows = 4 })),
+	P("ActionBar", "ExtraBar3", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "MultiBarBottomLeft"), SMALL),
+	P("ActionBar", "ExtraBar1", At("TOPLEFT", "BOTTOM", -114, 339), With(BAR, { NumRows = 2, IconSize = 3 })),
+	P("CastBar", nil, At("BOTTOM", "TOP", 0, 16, "MultiBar5"), CAST),
+	P("UnitFrame", "Player", At("TOPLEFT", "BOTTOM", -330, 347), PLAYER),
 	P("UnitFrame", "Target", At("BOTTOMLEFT", "BOTTOMRIGHT", -16, -18, "MultiBar5"), TARGET),
-	P("UnitFrame", "Focus", At("TOPLEFT", "BOTTOM", 306, 403), FOCUS),
+	P("UnitFrame", "Focus", At("TOPLEFT", "BOTTOM", 306, 336), FOCUS),
 	P("UnitFrame", "Pet", At("TOPLEFT", "TOPLEFT", 74, -79, "PlayerFrame")),
 	P("TotemActionBar", nil, At("BOTTOMLEFT", "TOPLEFT", 20, -12, "PlayerFrame")),
-	P("AuraFrame", "BuffFrame", At("TOPLEFT", "BOTTOM", -574, 358), BUFFS),
+	P("AuraFrame", "BuffFrame", At("TOPLEFT", "BOTTOM", -574, 331), BUFFS),
 	P("AuraFrame", "DebuffFrame", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "BuffFrame"), DEBUFFS),
-	P("SwingTimer", "MainHand", At("TOPLEFT", "BOTTOM", -96, 451), SWING),
-	P("SwingTimer", "OffHand", At("TOPLEFT", "BOTTOM", 104, 425), SWING_OFF),
-	P("SwingTimer", "Ranged", At("TOPLEFT", "BOTTOM", -96, 430), SWING),
-	P("ActionBar", "PetActionBar", At("BOTTOMLEFT", "BOTTOM", 440, 28), { NumRows = 3 }),
+	P("SwingTimer", "MainHand", At("BOTTOM", "TOP", 0, 4, "PlayerCastingBarFrame"), SWING),
+	P("SwingTimer", "OffHand", At("BOTTOM", "TOP", 0, 2, "SwingTimerMainHandFrame"), SWING_OFF),
+	P("SwingTimer", "Ranged", At("BOTTOM", "TOP", 0, 2, "SwingTimerOffHandFrame"), SWING),
+	P("ActionBar", "StanceBar", At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBar6"), { NumRows = 1 }),
+	P("ActionBar", "PetActionBar", At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBar6"), { NumRows = 3 }),
 }
 
--- Mirror and Healer: your frame and the target's either side of the middle, each the other's reflection: the pet's
--- frame outward of yours, the focus outward of the target's, your buffs over your frame as the target's are over its.
--- Action Bar 6 small right of the right blocks, mirroring 8, and the pet's bar over the right blocks, mirroring the
--- stance bar.
-local function Pair(x, top)
+-- Mirror and Healer: your frame and the target's on the inner blocks either side of the compass, each the other's
+-- reflection, their feet 16 over the blocks (room for the row the target of target hangs in, under the target's card):
+-- the pet's frame outward of yours, the focus outward of the target's, your buffs over your frame as the target's are
+-- over its (growing up from it, the debuffs over them).
+-- Action Bar 6 small on the right's outer block, mirroring 8.
+local function Pair(x, foot)
 	return {
-		P("UnitFrame", "Player", At("TOPRIGHT", "BOTTOM", -x, top), PLAYER),
-		P("UnitFrame", "Target", At("TOPLEFT", "BOTTOM", x, top), TARGET),
+		P("UnitFrame", "Player", At("BOTTOMRIGHT", "BOTTOM", -x, foot), PLAYER),
+		P("UnitFrame", "Target", At("BOTTOMLEFT", "BOTTOM", x, foot), TARGET),
 		P("UnitFrame", "Pet", At("TOPRIGHT", "TOPLEFT", -12, 0, "PlayerFrame")),
 		P("UnitFrame", "Focus", At("TOPLEFT", "TOPRIGHT", 12, 0, "TargetFrame"), FOCUS),
-		P("AuraFrame", "BuffFrame", At("BOTTOMRIGHT", "TOPRIGHT", 0, 6, "PlayerFrame"), BUFFS),
+		P("AuraFrame", "BuffFrame", OVER_PLAYER, BUFFS_UP),
 		P("AuraFrame", "DebuffFrame", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "BuffFrame"), DEBUFFS),
-		P("ActionBar", "ExtraBar1", At("BOTTOMLEFT", "BOTTOM", 440, 28), SMALL),
-		P("ActionBar", "PetActionBar", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "MultiBar6"), { NumRows = 1 }),
+		P("ActionBar", "ExtraBar1", At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBar6"), SMALL),
 	}
 end
 
--- Mirror: the frames' inner ends over the blocks' inner ends; between them, over the compass, the swing timers and
--- the cast bar over them.
-local MIRROR = Join(Pair(150, 340), {
-	P("SwingTimer", "Ranged", At("BOTTOM", "BOTTOM", 0, 318), SWING),
-	P("SwingTimer", "MainHand", At("BOTTOM", "BOTTOM", 0, 339), SWING),
-	P("SwingTimer", "OffHand", At("BOTTOM", "BOTTOM", 0, 360), SWING_OFF),
-	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 384), CAST),
+-- Over the compass, just clear of its N: the stance, totem and pet bars in one place (no class has more than one).
+local function Over(y)
+	return {
+		P("ActionBar", "StanceBar", At("BOTTOM", "BOTTOM", 0, y), { NumRows = 1 }),
+		P("ActionBar", "PetActionBar", At("BOTTOM", "BOTTOM", 0, y), { NumRows = 1 }),
+		P("TotemActionBar", nil, At("BOTTOM", "BOTTOM", 0, y)),
+	}
+end
+
+-- Mirror: the frames' inner ends over the blocks' inner ends; between them, over the compass, the stance, totem and
+-- pet bars, the swing timers over them and the cast bar on top.
+local MIRROR = Join(Pair(140, 136), Over(249), {
+	P("SwingTimer", "Ranged", At("BOTTOM", "BOTTOM", 0, 287), SWING),
+	P("SwingTimer", "MainHand", At("BOTTOM", "BOTTOM", 0, 308), SWING),
+	P("SwingTimer", "OffHand", At("BOTTOM", "BOTTOM", 0, 329), SWING_OFF),
+	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 353), CAST),
 })
 
--- Healer: the party in a row of the game's raid-style frames, or the raid in rows of five, right over the compass,
--- growing upward from there (the game shrinks the raid's frame to the groups there are); your frame and the target's
--- either side of it, their feet on its line; the cast bar between it and the compass; the swing timers under your frame.
-local HEALER = Join(Pair(200, 411), {
-	P("UnitFrame", "Party", At("BOTTOM", "BOTTOM", 0, 346), { UseRaidStylePartyFrames = 1, UseHorizontalGroups = 1 }),
-	P("UnitFrame", "Raid", At("BOTTOM", "BOTTOM", 0, 346),
-		{ RaidGroupDisplayType = "RaidGroupDisplayType.SeparateGroupsHorizontal" }),
-	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 318), CAST),
-	P("SwingTimer", "MainHand", At("TOPLEFT", "BOTTOMLEFT", 0, -6, "PlayerFrame"), SWING),
-	P("SwingTimer", "Ranged", At("TOPLEFT", "BOTTOMLEFT", 0, -27, "PlayerFrame"), SWING),
-	P("SwingTimer", "OffHand", At("TOPLEFT", "BOTTOMLEFT", 0, -48, "PlayerFrame"), SWING_OFF),
+-- Healer: over the compass the stance, totem and pet bars, the cast bar, then the party in a row of the game's
+-- raid-style frames, or the raid in rows of five, growing upward from there (the game shrinks the raid's frame to the
+-- groups there are); your frame and the target's further out than Mirror's, so your buffs, which start from your
+-- frame's inner end, keep clear of the tiles; the swing timers stacked on Action Bar 6.
+-- The tiles' width and size are the layout's: five of them are 400 across, and any wider would run under your buffs
+-- and the target's.
+local TILES = { FrameWidth = 8, FrameSize = 0 } -- (80 across: the slider's units over its least, 72; at 100%)
+local HEALER = Join(Pair(190, 136), Over(249), {
+	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 293), CAST),
+	P("UnitFrame", "Party", At("BOTTOM", "BOTTOM", 0, 321),
+		With(TILES, { UseRaidStylePartyFrames = 1, UseHorizontalGroups = 1 })),
+	P("UnitFrame", "Raid", At("BOTTOM", "BOTTOM", 0, 321),
+		With(TILES, { RaidGroupDisplayType = "RaidGroupDisplayType.SeparateGroupsHorizontal" })),
+	P("SwingTimer", "MainHand", At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBar5"), SWING),
+	P("SwingTimer", "OffHand", At("BOTTOMRIGHT", "TOPRIGHT", 0, 2, "SwingTimerMainHandFrame"), SWING_OFF),
+	P("SwingTimer", "Ranged", At("BOTTOMRIGHT", "TOPRIGHT", 0, 2, "SwingTimerOffHandFrame"), SWING),
 })
 
 -- Horizon: as low as it goes. Action Bars 1 and 2 side by side along the bottom; over them Action Bar 3 with your
--- frame and the target's either side, the pet's frame and the focus outward of them; the cast bar, swing timers and
--- the stance, totem and pet bars in a column over the middle; Action Bars 4 to 8 standing up the right edge, small;
--- the compass in the bottom right corner, its band's foot level with the chat's, the chat a little narrower to keep
--- clear of the pet's frame; the game's menu and bags in the top right corner.
+-- frame and the target's either side, and outward of those Action Bars 4 and 5 as small blocks, the pet's frame on the
+-- one and the focus on the other; the stance, totem and pet bars right over Action Bar 3, the cast bar and swing timers
+-- in a column over them; your buffs over your frame, lifted clear of the pet's frame (Serene's row of them is wider
+-- than your frame and reaches over it); Action Bars 6 to 8 standing up the right edge, small; the compass in the bottom
+-- right corner, its band's foot level with the chat's, the tooltip left of it, its foot over the focus; the chat a
+-- little narrower to keep clear of Action Bar 4; the game's menu and bags in the top right corner.
+-- (Your frame's and the target's outer 20 are outside their cards, so the blocks hang from their very edges.)
 local UPRIGHT_SMALL = With(UPRIGHT, { IconSize = 3 })
 local HORIZON = {
 	P("ActionBar", "MainBar", At("BOTTOMRIGHT", "BOTTOM", -6, 28), With(BAR, { HideBarArt = 1, HideBarScrolling = 1 })),
@@ -165,28 +200,29 @@ local HORIZON = {
 	P("ActionBar", "Bar3", At("BOTTOM", "BOTTOM", 0, 79), BAR),
 	P("UnitFrame", "Player", At("BOTTOMRIGHT", "BOTTOM", -293, 79), PLAYER),
 	P("UnitFrame", "Target", At("BOTTOMLEFT", "BOTTOM", 293, 79), TARGET),
-	P("UnitFrame", "Pet", At("TOPRIGHT", "TOPLEFT", -12, 0, "PlayerFrame")),
-	P("UnitFrame", "Focus", At("TOPLEFT", "TOPRIGHT", 12, 0, "TargetFrame"), FOCUS),
-	P("AuraFrame", "BuffFrame", At("BOTTOMRIGHT", "TOPRIGHT", 0, 6, "PlayerFrame"), BUFFS),
+	P("ActionBar", "RightBar1", At("BOTTOMRIGHT", "BOTTOMLEFT", 0, 0, "PlayerFrame"), SMALL),
+	P("ActionBar", "RightBar2", At("BOTTOMLEFT", "BOTTOMRIGHT", 0, 0, "TargetFrame"), SMALL),
+	P("UnitFrame", "Pet", At("BOTTOMRIGHT", "TOPRIGHT", 0, 4, "MultiBarRight")),
+	P("UnitFrame", "Focus", At("BOTTOMLEFT", "TOPLEFT", -20, -14, "MultiBarLeft"), FOCUS),
+	P("AuraFrame", "BuffFrame", At("BOTTOMRIGHT", "TOPRIGHT", -5, 60, "PlayerFrame"), BUFFS_UP),
 	P("AuraFrame", "DebuffFrame", At("BOTTOMLEFT", "TOPLEFT", 0, 4, "BuffFrame"), DEBUFFS),
-	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 136), CAST),
-	P("SwingTimer", "Ranged", At("BOTTOM", "BOTTOM", 0, 160), SWING),
-	P("SwingTimer", "MainHand", At("BOTTOM", "BOTTOM", 0, 181), SWING),
-	P("SwingTimer", "OffHand", At("BOTTOM", "BOTTOM", 0, 202), SWING_OFF),
 	-- (one place for the three: no class has more than one of them)
-	P("ActionBar", "StanceBar", At("BOTTOM", "BOTTOM", 0, 226), { NumRows = 1 }),
-	P("ActionBar", "PetActionBar", At("BOTTOM", "BOTTOM", 0, 226), { NumRows = 1 }),
-	P("TotemActionBar", nil, At("BOTTOM", "BOTTOM", 0, 226)),
+	P("ActionBar", "StanceBar", At("BOTTOM", "TOP", 0, 4, "MultiBarBottomRight"), { NumRows = 1 }),
+	P("ActionBar", "PetActionBar", At("BOTTOM", "TOP", 0, 4, "MultiBarBottomRight"), { NumRows = 1 }),
+	P("TotemActionBar", nil, At("BOTTOM", "TOP", 0, 4, "MultiBarBottomRight")),
+	P("CastBar", nil, At("BOTTOM", "BOTTOM", 0, 176), CAST),
+	P("SwingTimer", "Ranged", At("BOTTOM", "BOTTOM", 0, 200), SWING),
+	P("SwingTimer", "MainHand", At("BOTTOM", "BOTTOM", 0, 221), SWING),
+	P("SwingTimer", "OffHand", At("BOTTOM", "BOTTOM", 0, 242), SWING_OFF),
 	P("VehicleLeaveButton", nil, At("BOTTOMLEFT", "BOTTOMRIGHT", 6, 0, "MultiBarBottomLeft")),
-	P("ActionBar", "RightBar1", At("RIGHT", "RIGHT", -5, 100), UPRIGHT_SMALL),
-	P("ActionBar", "RightBar2", At("RIGHT", "LEFT", -2, 0, "MultiBarRight"), UPRIGHT_SMALL),
-	P("ActionBar", "ExtraBar1", At("RIGHT", "LEFT", -2, 0, "MultiBarLeft"), UPRIGHT_SMALL),
+	P("ActionBar", "ExtraBar1", At("RIGHT", "RIGHT", -5, 100), UPRIGHT_SMALL),
 	P("ActionBar", "ExtraBar2", At("RIGHT", "LEFT", -2, 0, "MultiBar5"), UPRIGHT_SMALL),
 	P("ActionBar", "ExtraBar3", At("RIGHT", "LEFT", -2, 0, "MultiBar6"), UPRIGHT_SMALL),
 	P("Minimap", nil, At("BOTTOMRIGHT", "BOTTOMRIGHT", -10, 73), { HeaderUnderneath = 0, Size = 5 }),
+	P("HudTooltip", nil, At("BOTTOMRIGHT", "BOTTOMRIGHT", -248, 256)),
 	P("MicroMenu", nil, At("TOPRIGHT", "TOPRIGHT", -4, -4), { Orientation = 0, Order = 0, Size = 0 }),
 	P("Bags", nil, At("TOPRIGHT", "BOTTOMRIGHT", 0, -4, "MicroMenuContainer")),
-	P("ChatFrame", nil, At("BOTTOMLEFT", "BOTTOMLEFT", 34, 34), With(CHAT, { WidthHundreds = 3, WidthTensAndOnes = 60 })),
+	P("ChatFrame", nil, At("BOTTOMLEFT", "BOTTOMLEFT", 34, 34), With(CHAT, { WidthHundreds = 3, WidthTensAndOnes = 40 })),
 }
 
 -- The classic corners, every bar placed (the game's own places for Action Bars 6 to 8 are at the top of the screen,
@@ -229,30 +265,30 @@ local CLASSIC = {
 }
 
 -- (wing: where the group in the middle ends on the left, from the middle; on a screen too narrow for the chat beside
--- it, the chat narrows)
+-- it, the chat narrows. band: where the compass has its zone and time, compassBand; without one, the player's own)
 local TEMPLATES = {
 	{ key = "classic", name = "Classic",
 		text = "The compass at the top right, your frame and the target's at the top left, the bars along the bottom and up the right edge: the arrangement the game has always had.",
 		place = CLASSIC },
 	{ key = "compass", name = "The compass in the middle",
 		text = "The compass at the bottom in the middle with the action bars either side of it, and the band of your frame, the target's and the cast bar above.",
-		wing = -604,
+		wing = -579, band = "foot",
 		place = Join(AROUND, HUB, BAND) },
 	{ key = "mirror", name = "Mirror",
 		text = "The compass in the middle with the bars either side, your frame and the target's level beside it, each the other's reflection.",
-		wing = -600,
+		wing = -720, band = "foot",
 		place = Join(AROUND, HUB, MIRROR) },
 	{ key = "healer", name = "Healer",
 		text = "The compass in the middle with the bars either side, your party or raid right above it as tiles, your frame and the target's either side of them.",
-		wing = -600,
+		wing = -720, band = "foot",
 		place = Join(AROUND, HUB, HEALER) },
 	{ key = "horizon", name = "Horizon",
 		text = "Everything low and level along the bottom, the chat at one end and the compass at the other, the screen above left free.",
-		wing = -660,
+		wing = -690,
 		place = Join(AROUND, HORIZON) },
 }
 
-local changed = false -- (a layout put in place or left this session: a reload settles it)
+local changed = false -- (a layout put in place or left this session: a reload owed)
 local notes = {}      -- (what the last one couldn't place, and a narrowed chat, for /serene debug)
 
 local function Enums(name) return Enum and Enum[name] end
@@ -263,6 +299,22 @@ local function Manager()
 end
 
 local function Character() return (Enums("EditModeLayoutType") or {}).Character end
+
+function ns.LayoutChanged() return changed end
+
+-- A reload owed from here on; a fight while it is still owed is said as it starts (until the reload, the game refuses
+-- what Serene's call left it reading: the bars' buttons as they show and hide, the party's and the target's frames).
+local fights
+local function Owe()
+	changed = true
+	if fights then return end
+	fights = CreateFrame("Frame")
+	pcall(fights.RegisterEvent, fights, "PLAYER_REGEN_DISABLED")
+	fights:SetScript("OnEvent", function()
+		ns.Print("the layout is still waiting for its reload: until you /reload, the game refuses Serene's bars and"
+			.. " frames in a fight")
+	end)
+end
 
 -- Whether this client can have Serene's layouts: Edit Mode's layouts loaded and the calls to write them.
 function ns.LayoutReady()
@@ -309,8 +361,6 @@ function ns.LayoutNow()
 	if Ours(active) then return Kept().pick end
 	return "own"
 end
-
-function ns.LayoutChanged() return changed end
 
 -- The system's entry in a layout, by the game's numbers.
 local function Entry(info, system, index)
@@ -398,7 +448,7 @@ local function Refused(m)
 	return nil
 end
 
--- Serene's layout made from the template and put in place.
+-- Serene's layout made from the template and put in place (a reload owed).
 function ns.LayoutPick(key)
 	local template
 	for _, each in ipairs(TEMPLATES) do
@@ -412,10 +462,12 @@ function ns.LayoutPick(key)
 	local active = Active(m)
 	if not active then return false end
 	local store = Store()
-	-- (the player's own layout, and where they had the top bar and buffs, kept once: until they go back to it)
+	-- (the player's own layout, where they had the top bar and buffs and the compass's band, kept once: until they go
+	-- back to it)
 	if not Ours(active) then
 		store.back, store.backType = active.layoutName, active.layoutType
 		store.topPos, store.auraAt = Copy(ns.db.topPos), Copy(ns.db.auraAt)
+		store.band = ns.db.compassBand
 	end
 	local _, own = Find(layouts, store.back, store.backType)
 	local ours = Find(layouts, NAME, Character())
@@ -451,11 +503,13 @@ function ns.LayoutPick(key)
 	end
 	store.pick = key
 	ns.db.topPos, ns.db.auraAt = nil, nil -- (the top bar and the buffs where the layout has them)
-	changed = true
+	ns.db.compassBand = template.band or store.band or ns.DEFAULTS.compassBand
+	Owe()
 	return true
 end
 
--- The player's own layout in use again, with the top bar and buffs where they had them.
+-- The player's own layout in use again, with the top bar, the buffs and the compass's band as they had them (a reload
+-- owed).
 function ns.LayoutBack()
 	local m = Manager()
 	local store = Kept()
@@ -473,8 +527,9 @@ function ns.LayoutBack()
 	end
 	if not pcall(G("C_EditMode").SetActiveLayout, index) then return false end
 	ns.db.topPos, ns.db.auraAt = store.topPos, store.auraAt
+	ns.db.compassBand = store.band or ns.DEFAULTS.compassBand
 	ns.db.layoutsBy[ns.Who()] = nil
-	changed = true
+	Owe()
 	return true
 end
 

@@ -51,6 +51,15 @@ function Items.Bags()
 	return list
 end
 
+-- One of the bags you carry, not the keyring (not the bank's, nor nil for another character's).
+function Items.Carried(bag)
+	if bag == nil or bag == Items.KEYRING then return false end
+	for _, each in ipairs(Items.Bags()) do
+		if each == bag then return true end
+	end
+	return false
+end
+
 function Items.NumSlots(bag)
 	return Clean(Safe(Container.GetContainerNumSlots or _G.GetContainerNumSlots, bag)) or 0
 end

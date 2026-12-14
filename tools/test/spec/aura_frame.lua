@@ -2,7 +2,10 @@
 -- containers fill nothing themselves; they record what Serene asks of them (its groups, their filters, which are on),
 -- and a test makes icons the way the game would, through each group's initializeFrame.
 -- Covered: the groups and their filters, what your class can remove, the short buffs learned out of a fight, settings
--- applied without a reload (and after a fight), the missing buffs placed beside the top row, the game's frames put away.
+-- applied without a reload (and after a fight), the missing buffs placed beside the top row, the way Edit Mode's buff
+-- frame grows followed (up, to the right, changed while Edit Mode is open), rows as wide as its box, the debuffs at
+-- Edit Mode's debuff frame, the world buffs folded and spread out
+-- under the mouse, a full raid's auras drawn while Edit Mode is open, the game's frames put away.
 
 local ns = wow.load({ "Core.lua", "Auras.lua", "AuraFrame.lua" })
 
@@ -14,6 +17,10 @@ ns.MissingClassBuffs = function() return missing end
 
 -- (the game's buff frame holds a container of its own; the debuff frame here doesn't)
 BuffFrame.AuraContainer = CreateFrame("Frame", nil, BuffFrame)
+-- (Edit Mode sets which way the buff frame grows on that container, through these; its Icon Limit sizes the frame)
+function BuffFrame:UpdateSystemSettingIconWrap() end
+function BuffFrame:UpdateSystemSettingIconDirection() end
+function BuffFrame:UpdateSystemSettingIconLimit() end
 
 -- Each group the container was given: kind -> { filter, opts }, and their order.
 local function Groups(container)
@@ -254,6 +261,175 @@ test("only small icons: the top row is theirs, with their narrower gaps", functi
 	clean()
 end)
 
+-- Which way they grow, as Edit Mode has the game's buff frame ---------------------------------------------------------------
+
+local function Point(frame) return { frame:GetPoint(1) } end
+
+local function Growth(container)
+	local calls = wow.calls(container, "SetFlowLayoutGrowthDirection")
+	return { calls[#calls][2], calls[#calls][3] }
+end
+
+local function Grown(up, right)
+	BuffFrame.AuraContainer.addIconsToTop, BuffFrame.AuraContainer.addIconsToRight = up, right
+end
+
+test("set to wrap up (over your frame): the buffs grow up from the frame's foot, the debuffs over them", function()
+	Grown(true, false)
+	wow.login({})
+	local full = Make(SereneAuras, "full", 3)
+	ns.Refresh()
+	eq(Point(SereneAuras), { "BOTTOMRIGHT", BuffFrame, "BOTTOMRIGHT", -15, 0 },
+		"from the buff frame's foot, short of its collapse arrow")
+	eq(Growth(SereneAuras), { "Left", "Up" }, "rows added upward")
+	local layout = Groups(SereneAuras).full.opts.layout
+	local under = layout.elementHeight - full[1]:GetHeight()
+	ok(under > 0, "room for the time in each cell")
+	local pad = wow.calls(SereneAuras, "SetFlowLayoutPadding")
+	near(pad[#pad][5], under, 0.001, "and under the lowest row, for its time (each icon at its cell's foot)")
+	eq(Point(SereneDebuffs), { "BOTTOMRIGHT", SereneAuras, "TOPRIGHT", 0, 5 }, "the debuffs over the buffs")
+	eq(Growth(SereneDebuffs), { "Left", "Up" })
+	-- (the missing ones beside the lowest line, level with its icons, over their time)
+	local point, relative, relativePoint, x, y = SereneAuraGhosts:GetPoint(1)
+	eq({ point, relative, relativePoint }, { "TOPRIGHT", SereneAuras, "BOTTOMRIGHT" })
+	near(x, -(3 * full[1]:GetWidth() + 2 * GAP + GAP), 0.001)
+	near(y, under + full[1]:GetHeight(), 0.001)
+	Grown(nil, nil)
+	clean()
+end)
+
+test("set to grow right: from the buff frame's left corner, the missing ones right of the top row", function()
+	Grown(false, true)
+	wow.login({})
+	local full = Make(SereneAuras, "full", 2)
+	ns.Refresh()
+	eq(Point(SereneAuras), { "TOPLEFT", BuffFrame, "TOPLEFT", 0, 0 }, "the arrow is on the right")
+	local pad = wow.calls(SereneAuras, "SetFlowLayoutPadding")
+	eq(pad[#pad][5], 0, "growing down, each time hangs in its own cell")
+	eq(Growth(SereneAuras), { "Right", "Down" })
+	eq(Point(SereneDebuffs), { "TOPLEFT", SereneAuras, "BOTTOMLEFT", 0, -5 }, "the debuffs under them")
+	local point, relative, relativePoint, x = SereneAuraGhosts:GetPoint(1)
+	eq({ point, relative, relativePoint }, { "TOPLEFT", SereneAuras, "TOPLEFT" })
+	near(x, 2 * full[1]:GetWidth() + GAP + GAP, 0.001)
+	eq(Point(SereneAuraGhost1)[1], "TOPLEFT", "the missing ones in a row to the right")
+	Grown(nil, nil)
+	clean()
+end)
+
+test("dragged somewhere: down and to the left from there, whatever Edit Mode says", function()
+	Grown(true, true)
+	wow.login({ auraAt = { -300, -40 } })
+	eq(Point(SereneAuras), { "TOPRIGHT", UIParent, "TOPRIGHT", -300, -40 })
+	eq(Growth(SereneAuras), { "Left", "Down" })
+	Grown(nil, nil)
+	clean()
+end)
+
+test("changed in Edit Mode: followed a frame later, and after the fight in one", function()
+	Grown(false, false)
+	wow.login({})
+	Grown(true, false)
+	BuffFrame:UpdateSystemSettingIconWrap()
+	wow.advance(0.1)
+	eq(Point(SereneAuras)[1], "BOTTOMRIGHT", "up from the foot now")
+	wow.fight(true)
+	Grown(false, false)
+	BuffFrame:UpdateSystemSettingIconWrap()
+	wow.advance(0.1)
+	eq(Point(SereneAuras)[1], "BOTTOMRIGHT", "not in the fight")
+	wow.fight(false)
+	wow.advance(0.5)
+	eq(Point(SereneAuras)[1], "TOPRIGHT", "after it")
+	Grown(nil, nil)
+	clean()
+end)
+
+-- (Edit Mode's box for the buff frame, as wide as n icons of this width; the frame's own right 15 is its arrow)
+local function Box(n, w)
+	BuffFrame:SetWidth(n * (w + GAP) - GAP + 15)
+end
+
+test("the rows wrap where Edit Mode's box for the buff frame ends, not at auraPerRow", function()
+	wow.login({ auraPerRow = 10 })
+	local full = Make(SereneAuras, "full", 5)
+	ns.Refresh()
+	local w = full[1]:GetWidth()
+	Box(3, w)
+	ns.Refresh()
+	near(GhostOffset(), -(3 * w + 2 * GAP + GAP), 0.001, "three to a row, as the box holds")
+	local lines = wow.calls(SereneAuras, "SetFlowLayoutMaximumLineSize")
+	near(lines[#lines][2], 3 * (w + GAP) - GAP, 0.001, "the game told the same")
+	BuffFrame:SetWidth(0)
+	clean()
+end)
+
+test("the box changed in Edit Mode (its Icon Limit): followed a frame later", function()
+	wow.login({})
+	local full = Make(SereneAuras, "full", 5)
+	ns.Refresh()
+	local w = full[1]:GetWidth()
+	Box(4, w)
+	BuffFrame:UpdateSystemSettingIconLimit()
+	wow.advance(0.1)
+	near(GhostOffset(), -(4 * w + 3 * GAP + GAP), 0.001, "four to a row")
+	BuffFrame:SetWidth(0)
+	clean()
+end)
+
+test("dragged somewhere: auraPerRow to a row, whatever the box", function()
+	wow.login({ auraPerRow = 3, auraAt = { -300, -40 } })
+	local full = Make(SereneAuras, "full", 5)
+	ns.Refresh()
+	local w = full[1]:GetWidth()
+	Box(4, w)
+	ns.Refresh()
+	near(GhostOffset(), -(3 * w + 2 * GAP + GAP), 0.001)
+	BuffFrame:SetWidth(0)
+	clean()
+end)
+
+-- (Edit Mode's debuff frame, with a container of its own that says which way it grows)
+local function DebuffBox(up, right, width)
+	DebuffFrame.AuraContainer = CreateFrame("Frame", nil, DebuffFrame)
+	DebuffFrame.AuraContainer.addIconsToTop, DebuffFrame.AuraContainer.addIconsToRight = up, right
+	DebuffFrame:SetWidth(width)
+end
+
+local function NoDebuffBox()
+	DebuffFrame.AuraContainer = nil
+	DebuffFrame:SetWidth(0)
+end
+
+test("debuffs at Edit Mode's debuff frame: from its corner, growing as it is set, wrapping where its box ends", function()
+	DebuffBox(true, false, 200)
+	wow.login({ auraDebuffAt = "game" })
+	eq(Point(SereneDebuffs), { "BOTTOMRIGHT", DebuffFrame, "BOTTOMRIGHT", 0, 0 }, "its foot, no arrow to leave out")
+	eq(Growth(SereneDebuffs), { "Left", "Up" })
+	local lines = wow.calls(SereneDebuffs, "SetFlowLayoutMaximumLineSize")
+	eq(lines[#lines][2], 200, "as wide as its box")
+	DebuffFrame.AuraContainer.addIconsToTop, DebuffFrame.AuraContainer.addIconsToRight = false, true
+	DebuffFrame:UpdateSystemSettingIconWrap()
+	wow.advance(0.1)
+	eq(Point(SereneDebuffs), { "TOPLEFT", DebuffFrame, "TOPLEFT", 0, 0 }, "changed in Edit Mode: followed")
+	eq(Growth(SereneDebuffs), { "Right", "Down" })
+	NoDebuffBox()
+	clean()
+end)
+
+test("under the buffs (the default), the debuffs stay there and wrap where the buffs' box ends", function()
+	DebuffBox(true, false, 200)
+	wow.login({})
+	local w = Make(SereneDebuffs, "other", 1)[1]:GetWidth()
+	Box(3, w)
+	ns.Refresh()
+	eq(select(2, SereneDebuffs:GetPoint(1)), SereneAuras, "hanging from the buffs, whatever the debuff frame")
+	local lines = wow.calls(SereneDebuffs, "SetFlowLayoutMaximumLineSize")
+	near(lines[#lines][2], 3 * (w + GAP) - GAP, 0.001)
+	BuffFrame:SetWidth(0)
+	NoDebuffBox()
+	clean()
+end)
+
 test("a missing buff's tooltip: owned by the screen, at the mouse (the game won't hang it from the container's row)", function()
 	wow.login({})
 	wow.hover(SereneAuraGhost1)
@@ -273,6 +449,318 @@ test("nothing missing: no row of ghosts; a fight hides them before it locks them
 	ok(SereneAuraGhosts:IsShown(), "one missing")
 	wow.fight(true)
 	no(SereneAuraGhosts:IsShown(), "in a fight")
+	clean()
+end)
+
+-- World buffs folded --------------------------------------------------------------------------------------------------------
+
+-- (three world buffs: Rallying Cry, Songflower, Spirit of Zandalar)
+local function ThreeWorldBuffs()
+	wow.player.buffs = { { name = "Rallying Cry of the Dragonslayer", spellId = 22888, duration = 7200 },
+		{ name = "Songflower Serenade", spellId = 15366, duration = 3600 },
+		{ name = "Spirit of Zandalar", spellId = 24425, duration = 7200 } }
+end
+
+local function Most() return Last(SereneAuras, "SetAuraGroupMaxFrameCount", "world") end
+
+test("world buffs folded into one, the others counted on it; the setting off, all of them", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	eq(Most(), 1, "the world shelf shows one")
+	local p = ns.AuraParts(Make(SereneAuras, "world", 1)[1])
+	eq(p.more:GetText(), "+2", "the two others counted on it")
+	ok(p.more:IsShown())
+	ns.db.auraWorldFold = false
+	ns.Refresh()
+	eq(Most(), math.huge, "all of them")
+	no(p.more:IsShown(), "nothing counted")
+	no(SereneAuraWorld:IsShown(), "no mouse felt")
+	clean()
+end)
+
+test("a single world buff: nothing counted on it, no mouse felt; the shelf off, nothing folded", function()
+	wow.player.buffs = { { name = "Songflower Serenade", spellId = 15366, duration = 3600 } }
+	wow.login({})
+	local p = ns.AuraParts(Make(SereneAuras, "world", 1)[1])
+	no(p.more and p.more:IsShown(), "no count")
+	no(SereneAuraWorld:IsShown(), "no mouse felt")
+	ns.db.auraWorld = false
+	ns.Refresh()
+	eq(Most(), math.huge, "with no shelf, nothing to fold")
+	clean()
+end)
+
+test("the mouse over the folded world buff spreads them out; a moment off them, they fold again", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	local icons = Make(SereneAuras, "world", 1)
+	local p = ns.AuraParts(icons[1])
+	ok(SereneAuraWorld:IsShown(), "the mouse felt over them")
+	wow.hover(SereneAuraWorld)
+	wow.advance(0.1)
+	eq(Most(), math.huge, "spread out")
+	no(p.more:IsShown(), "nothing counted")
+	local later = ns.AuraParts(Make(SereneAuras, "world", 2)[1])
+	no(later.more and later.more:IsShown(), "an icon made while spread out counts nothing")
+	wow.hover(nil)
+	wow.advance(0.2)
+	eq(Most(), math.huge, "a moment yet")
+	wow.advance(0.5)
+	eq(Most(), 1, "folded again")
+	eq(p.more:GetText(), "+2")
+	clean()
+end)
+
+test("the mouse felt over where the world buffs stand, all of them once spread out", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	local w = Make(SereneAuras, "world", 1)[1]:GetWidth()
+	eq({ SereneAuraWorld:GetPoint(1) }, { "TOPRIGHT", BuffFrame, "TOPRIGHT", -15 + GAP, GAP },
+		"the buffs' corner, a gap wider")
+	near(SereneAuraWorld:GetWidth(), w + 2 * GAP, 0.001, "one")
+	wow.hover(SereneAuraWorld)
+	wow.advance(0.1)
+	near(SereneAuraWorld:GetWidth(), 3 * w + 2 * GAP + 2 * GAP, 0.001, "all three")
+	clean()
+end)
+
+test("the missing buffs step aside as the world buffs spread out, and back as they fold", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	local w = Make(SereneAuras, "world", 1)[1]:GetWidth()
+	ns.Refresh()
+	near(GhostOffset(), -(w + GAP), 0.001, "beyond the one")
+	wow.hover(SereneAuraWorld)
+	wow.advance(0.1)
+	near(GhostOffset(), -(3 * w + 2 * GAP + GAP), 0.001, "beyond all three")
+	wow.hover(nil)
+	wow.advance(1)
+	near(GhostOffset(), -(w + GAP), 0.001, "beyond the one again")
+	clean()
+end)
+
+test("a fight folds the world buffs and spreads none; after it, the mouse is felt again", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	wow.hover(SereneAuraWorld)
+	wow.advance(0.1)
+	eq(Most(), math.huge, "spread out")
+	wow.fight(true)
+	eq(Most(), 1, "folded as the fight starts")
+	no(SereneAuraWorld:IsShown(), "no mouse felt in it")
+	wow.advance(1)
+	eq(Most(), 1, "and kept so")
+	wow.fight(false)
+	wow.advance(0.5)
+	ok(SereneAuraWorld:IsShown(), "felt again after it")
+	clean()
+end)
+
+test("a world buff gained or lost changes the count, out of a fight", function()
+	ThreeWorldBuffs()
+	wow.login({})
+	local p = ns.AuraParts(Make(SereneAuras, "world", 1)[1])
+	table.insert(wow.player.buffs, { name = "Warchief's Blessing", spellId = 16609, duration = 3600 })
+	wow.fire("UNIT_AURA", "player")
+	wow.advance(0.5)
+	eq(p.more:GetText(), "+3")
+	clean()
+end)
+
+-- Edit Mode: every row full -------------------------------------------------------------------------------------------------
+
+local function EditMode(open) EventRegistry:TriggerEvent(open and "EditMode.Enter" or "EditMode.Exit") end
+
+-- The samples shown on a stand-in: kind -> their icons, in order.
+local function Shown(f)
+	local by = {}
+	for _, icon in ipairs(f.icons) do
+		if icon.b:IsShown() then
+			by[icon.p.kind] = by[icon.p.kind] or {}
+			table.insert(by[icon.p.kind], icon)
+		end
+	end
+	return by
+end
+
+local function Count(by, kind) return by[kind] and #by[kind] or 0 end
+
+test("Edit Mode: the containers away, a full raid's auras drawn in their place; all back as it closes", function()
+	wow.login({ auraPerRow = 10 })
+	EditMode(true)
+	no(SereneAuras:IsShown(), "the buffs' container away (the game's few samples with it)")
+	no(SereneDebuffs:IsShown(), "and the debuffs'")
+	no(SereneAuraGhosts:IsShown(), "the missing ones too: the samples have their own")
+	local samples = ns.AuraSamples()
+	ok(samples.buffs:IsShown() and samples.debuffs:IsShown(), "the samples shown")
+	eq({ samples.buffs:GetPoint(1) }, { SereneAuras:GetPoint(1) }, "where the buffs' container stands, by its anchor")
+	local by = Shown(samples.buffs)
+	eq({ Count(by, "enchant"), Count(by, "kept"), Count(by, "world"), Count(by, "full"), Count(by, "small") },
+		{ 2, 1, 1, 6, 17 }, "both enchants, the charges, the world buffs folded, a few short ones, the rest long")
+	eq(by.world[1].p.more:GetText(), "+7", "every world buff one carries, the others counted on it")
+	eq(Count(by, "kept") + 8 + Count(by, "full") + Count(by, "small"), 32,
+		"as many buffs as the game shows, the enchants beside them")
+	local ghosts = 0
+	for _, g in ipairs(samples.buffs.ghosts) do if g:IsShown() then ghosts = ghosts + 1 end end
+	eq(ghosts, 3, "some missing ones beyond the top row")
+	local debuffs = Shown(samples.debuffs)
+	eq(Count(debuffs, "other"), 8, "a warrior: a hard fight's debuffs, none removable")
+	eq(select(2, samples.debuffs:GetPoint(1)), samples.buffs, "hanging from the buffs' samples, as from the buffs")
+	EditMode(false)
+	ok(SereneAuras:IsShown() and SereneDebuffs:IsShown(), "the containers back")
+	no(samples.buffs:IsShown() or samples.debuffs:IsShown(), "the samples gone")
+	ok(SereneAuraGhosts:IsShown(), "the missing ones back")
+	clean()
+end)
+
+test("Edit Mode's samples stand by the containers' anchors, never asking a container its place (it reads back secret)", function()
+	wow.login({})
+	for _, c in ipairs({ SereneAuras, SereneDebuffs }) do
+		c.GetPoint = function() return wow.secret("TOPRIGHT"), wow.secret(UIParent), wow.secret("TOPRIGHT"), wow.secret(0),
+			wow.secret(0) end
+	end
+	ns.db.auraDebuffAt = "portrait"
+	EditMode(true)
+	local samples = ns.AuraSamples()
+	ok(samples.buffs:IsShown(), "drawn")
+	eq({ samples.buffs:GetPoint(1) }, { "TOPRIGHT", BuffFrame, "TOPRIGHT", -15, 0 }, "the buffs' anchor")
+	eq({ samples.debuffs:GetPoint(1) }, { "TOPLEFT", PlayerFrame, "BOTTOMLEFT", 8, -6 }, "the debuffs' by your portrait")
+	no(SereneAuras:IsShown(), "the containers away")
+	clean()
+end)
+
+test("Edit Mode heard by its window too: shown, the samples; hidden, the containers back", function()
+	wow.login({})
+	EditModeManagerFrame:Show()
+	no(SereneAuras:IsShown(), "the containers away")
+	ok(ns.AuraSamples().buffs:IsShown(), "the samples shown")
+	EditMode(true) -- (the callback after it: nothing more)
+	ok(ns.AuraSamples().buffs:IsShown())
+	EditModeManagerFrame:Hide()
+	ok(SereneAuras:IsShown(), "the containers back")
+	no(ns.AuraSamples().buffs:IsShown(), "the samples gone")
+	clean()
+end)
+
+test("Edit Mode's rows laid out as the game would: lines no longer than a row, each group where it starts", function()
+	wow.login({ auraPerRow = 10, auraTiers = false })
+	EditMode(true)
+	local by = Shown(ns.AuraSamples().buffs)
+	local full = by.full
+	local w = full[1].b:GetWidth()
+	local function At(icon) return { select(4, icon.b:GetPoint(1)) } end
+	eq(At(by.enchant[1]), { 0, 0 }, "the enchants first, at the corner")
+	-- (the enchants' line: two enchants, the charges, then world buffs as long as they fit)
+	local first = At(full[1])
+	eq(first[1], 0, "the short ones start a line of their own")
+	ok(first[2] < 0, "below the first")
+	eq(At(full[11])[1], 0, "eleventh: a new line, ten to a row")
+	near(At(full[10])[1], -9 * (w + GAP), 0.001, "tenth: the row's end, leftward")
+	ok(At(full[11])[2] < At(full[1])[2], "the next line under the first")
+	clean()
+end)
+
+test("Edit Mode's small row wraps where the box ends, in more rows than one", function()
+	wow.login({})
+	local w = Make(SereneAuras, "full", 1)[1]:GetWidth()
+	Box(5, w)
+	EditMode(true)
+	local small = Shown(ns.AuraSamples().buffs).small
+	local ws, widest, starts = small[1].b:GetWidth(), 0, 0
+	for _, icon in ipairs(small) do
+		local x = -select(4, icon.b:GetPoint(1))
+		widest = math.max(widest, x + ws)
+		if x == 0 then starts = starts + 1 end
+	end
+	ok(widest <= 5 * (w + GAP) - GAP + 0.001, "none beyond the box")
+	ok(starts >= 2, "17 small rings in more than one row")
+	BuffFrame:SetWidth(0)
+	clean()
+end)
+
+test("Edit Mode's samples of the debuffs stand at Edit Mode's debuff frame when they're set there", function()
+	DebuffBox(true, false, 200)
+	wow.login({ auraDebuffAt = "game" })
+	EditMode(true)
+	local d = ns.AuraSamples().debuffs
+	eq({ d:GetPoint(1) }, { "BOTTOMRIGHT", DebuffFrame, "BOTTOMRIGHT", 0, 0 })
+	local first = Shown(d).other[1]
+	eq(first.b:GetPoint(1), "BOTTOMRIGHT", "laid out from its foot")
+	NoDebuffBox()
+	clean()
+end)
+
+test("Edit Mode, growing up: the samples rise from the buffs' foot, lifted for their time; the debuffs over them", function()
+	BuffFrame.AuraContainer.addIconsToTop, BuffFrame.AuraContainer.addIconsToRight = true, false
+	wow.login({})
+	EditMode(true)
+	local samples = ns.AuraSamples()
+	eq({ samples.buffs:GetPoint(1) }, { "BOTTOMRIGHT", BuffFrame, "BOTTOMRIGHT", -15, 0 }, "from the buffs' foot")
+	local full = Shown(samples.buffs).full
+	local layout = Groups(SereneAuras).full.opts.layout
+	local under = layout.elementHeight - full[1].b:GetHeight()
+	local y = select(5, Shown(samples.buffs).enchant[1].b:GetPoint(1))
+	near(y, under, 0.001, "the lowest row over its time")
+	eq({ samples.debuffs:GetPoint(1) }, { "BOTTOMRIGHT", samples.buffs, "TOPRIGHT", 0, 5 })
+	BuffFrame.AuraContainer.addIconsToTop, BuffFrame.AuraContainer.addIconsToRight = nil, nil
+	clean()
+end)
+
+test("Edit Mode's samples follow the settings: without tiers and world buffs, all 32 among the short ones", function()
+	wow.login({})
+	EditMode(true)
+	ns.db.auraTiers, ns.db.auraWorld, ns.db.auraGhosts = false, false, false
+	ns.Refresh()
+	local samples = ns.AuraSamples()
+	local by = Shown(samples.buffs)
+	eq({ Count(by, "small"), Count(by, "kept"), Count(by, "world"), Count(by, "full") }, { 0, 0, 0, 32 })
+	ns.db.auraWorld, ns.db.auraWorldFold = true, false
+	ns.Refresh()
+	eq(Count(Shown(ns.AuraSamples().buffs), "world"), 8, "unfolded: every world buff")
+	for _, g in ipairs(samples.buffs.ghosts) do no(g:IsShown(), "no missing ones") end
+	clean()
+end)
+
+test("a priest: the removable debuffs' samples in their kinds' colours, the rest grey", function()
+	wow.player.class, wow.player.classFile = "Priest", "PRIEST"
+	wow.spells[527] = { name = "Dispel Magic", known = true }
+	wow.login({})
+	EditMode(true)
+	local debuffs = Shown(ns.AuraSamples().debuffs)
+	eq(Count(debuffs, "removable"), 4, "half of them you can remove")
+	eq(Count(debuffs, "other"), 4, "the rest")
+	local r, g, b = debuffs.removable[1].p.ring:GetVertexColor()
+	local magic = ns.AuraStyle.KINDS.magic
+	near(r, magic[1], 0.01) near(g, magic[2], 0.01) near(b, magic[3], 0.01)
+	local gr = debuffs.other[1].p.ring:GetVertexColor()
+	near(gr, 0.52, 0.01, "the others: grey")
+	clean()
+end)
+
+test("Edit Mode's samples that can't be drawn: the containers back, never nothing, and why said once", function()
+	wow.login({})
+	local make = ns.AuraIcon.Make
+	ns.AuraIcon.Make = function() error("no parts") end
+	EditMode(true)
+	ok(SereneAuras:IsShown() and SereneDebuffs:IsShown(), "the containers back, with the game's few samples")
+	local said = 0
+	for _, line in ipairs(wow.printed) do
+		if type(line) == "string" and line:find("samples couldn't be drawn", 1, true) then said = said + 1 end
+	end
+	eq(said, 1, "said once")
+	ns.AuraIcon.Make = make
+	clean()
+end)
+
+test("a fight ends Edit Mode's samples before it starts, and none start in one", function()
+	wow.login({})
+	EditMode(true)
+	wow.fight(true)
+	ok(SereneAuras:IsShown(), "the containers back for the fight")
+	no(ns.AuraSamples().buffs:IsShown(), "the samples gone")
+	EditMode(false)
+	EditMode(true)
+	ok(SereneAuras:IsShown(), "not put away in a fight")
 	clean()
 end)
 

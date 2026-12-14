@@ -1,5 +1,5 @@
--- Vendor.lua and Stacks.lua: the junk sold and the repair at every merchant, Serene's merchant window, a full
--- stack bought with Alt-click.
+-- Vendor.lua and Stacks.lua: the junk sold and the repair at every merchant, every stack of an item sold from the
+-- bags' menu, Serene's merchant window, a full stack bought with Alt-click.
 
 local ns = wow.load()
 dofile(wow.root .. "/tools/test/spec/lib/items.lua")
@@ -74,6 +74,61 @@ test("at a merchant: the junk sold one by one, then a line says for how much", f
 	eq(Sold(), { "0:1", "0:3", "1:2" })
 	ok(said("sold 5 junk for"), "a line: sold 5 junk")
 	ok(said("sold 5 junk for 20c"), "worth 20c")
+	clean()
+end)
+
+-- The bags' Alt-right-click menu's rows of Vendor.lua for the item in that bag, by their words.
+local function SellRows(id, bag)
+	local rows = {}
+	for _, row in ipairs(ns.VendorRows(id, bag)) do rows[row.text] = row end
+	return rows
+end
+
+local function Linen()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 }, [2] = { id = 159, count = 3 } }
+	wow.bags[1] = { size = 4, [3] = { id = 2589, count = 2 }, [4] = { id = 2589, count = 4, locked = true } }
+end
+
+test("at a merchant, the bags' menu: sell all of these, every stack in the bags, then one line", function()
+	Linen()
+	Login()
+	Visit()
+	local row = SellRows(2589, 1)["Sell all of these (7)"]
+	ok(row, "the row, counting every stack but the locked one")
+	row.action()
+	wow.advance(1)
+	eq(Sold(), { "0:1", "1:3" }, "each stack, not the water, not the locked one")
+	ok(said("sold 7 |c.-Linen Cloth.- for 91c"), "a line with its link and worth")
+	clean()
+end)
+
+test("no selling row away from a merchant, for the bank's, for what sells for nothing, while selling", function()
+	Linen()
+	wow.bags[0][3] = { id = 2934, count = 2 }
+	Login()
+	eq(ns.VendorRows(2589, 0), {}, "no merchant")
+	Visit()
+	eq(ns.VendorRows(2589, BANK_CONTAINER), {}, "the bank's")
+	eq(ns.VendorRows(2589, nil), {}, "another character's")
+	eq(ns.VendorRows(2934, 0), {}, "sells for nothing")
+	SellRows(2589, 0)["Sell all of these (7)"].action()
+	eq(ns.VendorRows(159, 0), {}, "while selling")
+	wow.advance(1)
+	ok(SellRows(159, 0)["Sell all of these (3)"], "once done")
+	clean()
+end)
+
+test("sell all of these in a fight: nothing sold, said", function()
+	Linen()
+	Login()
+	Visit()
+	local row = SellRows(2589, 0)["Sell all of these (7)"]
+	wow.fight(true)
+	row.action()
+	wow.advance(1)
+	eq(Sold(), {})
+	ok(said("not in a fight"))
+	wow.fight(false)
 	clean()
 end)
 

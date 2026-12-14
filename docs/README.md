@@ -41,11 +41,12 @@ The design notes are also at the top of `Core.lua`, and each file's header descr
 | compass | The minimap as Serene draws it, with its ring, letters and degree ticks. |
 | fade, rest | Fading a part of the interface away when it isn't needed. A faded part rests at the opacity set by `rest` (0 by default). |
 | rest mode | Everything faded at once while you're away or idle (Modes.lua). |
-| peek | Holding the Peek key, which shows the whole interface for as long as it's held (`Serene_Peek`). |
+| peek | The Peek key, which shows the whole interface while it's held, or from one press to the next (`Serene_Peek`, `peek`). |
 | hint | A gold glow on an action button worth pressing now, such as food when you're not Well Fed or a missing class buff (Hints.lua). |
 | tiers | AuraFrame's split of your buffs: short ones at full size, long steady ones in a small row. |
 | ghost buffs | Your class's buffs that you're missing, shown greyed out in AuraFrame; clicking one casts it. On the party's and the raid's frames, the ones you give that a member lacks (PartyAuras). |
-| world shelf | AuraFrame's own row for world buffs. |
+| world shelf | AuraFrame's own row for world buffs, folded into the one running out soonest until the mouse is over it. |
+| samples | Auras drawn by hand while Edit Mode is open, in place of Serene's containers: a full raid's buffs and debuffs of yours, every lane of the party's and raid's frames full (AuraFrame, PartyAuras). |
 
 ## Files
 
@@ -108,9 +109,9 @@ Modules initialise in TOC order, which is the order of this table.
 | `BagRoom.lua` | Offers "make room": the cheapest stack in your bags, to delete. |
 | `BagOpen.lua` | Opens every container of a kind, or every one in your bags, one after another. |
 | `Modes.lua` | Puts the interface into rest mode when you're idle or away. |
-| `Layouts.lua` | Arranges the screen through Edit Mode: three templates, each made into a layout of the character's own, and the way back to the player's own. |
+| `Layouts.lua` | Arranges the screen through Edit Mode: five templates, each made into a layout of the character's own, and the way back to the player's own. |
 | `Settings.lua` | Builds the settings panel: Serene's own controls on eight pages. |
-| `Setup.lua` | Shows the setup on the first login (presets, layouts and a few pages) and what's new after an update. |
+| `Setup.lua` | Shows the setup on the first login (presets, layouts, two keys) and what's new after an update. |
 | `Bindings.xml` | Declares the key bindings for Peek, the tracker and names. |
 | `Media/` | Holds Serene's textures; the scripts that make them are in `tools/media/`. |
 | `tools/check.py` | Checks every file for parse errors, unknown globals, locals used too early, accidental globals, dead code and game calls that may not exist outside `pcall` (the names always there are in `tools/globals.txt`). |

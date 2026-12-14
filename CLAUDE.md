@@ -61,9 +61,12 @@ touched, a few words each. No sentences, no rationale, no before/after narrative
 Tests and static check
 
 Client stub, specs per area, secret fights, settings checks, capture and fixtures
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-**Never add a `Co-Authored-By:` trailer**, or any other authorship or tool attribution.
+**Every commit Claude worked on ends with a `Co-Authored-By:` trailer** naming the model, after a blank line:
+`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commits made without Claude carry none.
 
 Work on `dev`; merging it into `main` releases the TOC's `## Version` to CurseForge (see
 [docs/workflow.md](docs/workflow.md#branches-and-releases)). Upstream is `github.com/mtunix/serene`.

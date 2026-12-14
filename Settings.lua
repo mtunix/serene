@@ -307,6 +307,97 @@ local function Slider(column, text, path, low, high, step, show, opts)
 	return row
 end
 
+-- A key for one of Serene's bindings: its label, the key on a soft pill at the right. A click, then a key pressed
+-- (with Shift, Ctrl or Alt if held), sets it; Escape or another click keeps the old one; a right click lets it go.
+-- With no key yet, the pill offers the one suggested for this keyboard (opts.suggest), set with a click. Not in a
+-- fight (the game refuses).
+local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
+	RMETA = true } -- (held for a chord, not a key of their own)
+local function Key(column, text, action, opts)
+	opts = opts or {}
+	local row = CreateFrame("Frame", nil, page)
+	Place(column, row, ROW)
+	Dims(row, opts.depends)
+	row.label = Label(row, text)
+	row.label:SetPoint("LEFT", row, "LEFT", 0, 0)
+	local pill = CreateFrame("Button", nil, row)
+	pill.ground = pill:CreateTexture(nil, "BACKGROUND")
+	pill.ground:SetTexture(MEDIA .. "Pill")
+	pill.ground:SetAllPoints()
+	pill.text = Label(pill, "", "GameFontHighlightSmall")
+	pill.text:SetPoint("CENTER")
+	pill:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row.pill = pill
+	local listening, over = false, false
+	function row:Update()
+		local keys = ns.KeysOf(action)
+		local word, offer
+		if listening then
+			word = "Press a key"
+		elseif keys[1] then
+			word = ns.KeyText(keys[1])
+		elseif opts.suggest then
+			word, offer = "Use " .. ns.KeyText(opts.suggest), true
+		else
+			word = "None"
+		end
+		pill.text:SetText(word)
+		local width = math.floor((Clean(Safe(pill.text.GetStringWidth, pill.text)) or 40) + 18 + 0.5)
+		pill:SetSize(math.max(width, 44), 18)
+		if listening or offer or over then
+			pill.ground:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.22)
+			pill.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+		else
+			pill.ground:SetVertexColor(TEXT[1], TEXT[2], TEXT[3], 0.06)
+			pill.text:SetTextColor(TEXT[1], TEXT[2], TEXT[3], keys[1] and 0.9 or 0.5)
+		end
+		self:SetAlpha(self:Dimmed() and 0.4 or 1)
+	end
+	-- (keys pressed while it listens are its own, not the game's: no walking off, no window closed by Escape)
+	local function Listen(on)
+		listening = on
+		pcall(pill.EnableKeyboard, pill, on)
+		if on then pcall(pill.SetPropagateKeyboardInput, pill, false) end
+		row:Update()
+	end
+	local function Take(key)
+		local bound, before = ns.Bind(action, key)
+		if bound and before ~= "" then
+			local name = ns.G("BINDING_NAME_" .. before)
+			ns.Print(("%s was %s's key: now %s"):format(ns.KeyText(key), type(name) == "string" and name or before,
+				text))
+		end
+		row:Update()
+	end
+	pill:SetScript("OnClick", function(_, button)
+		if InCombatLockdown() then
+			ns.Print("keys can be set after the fight")
+			return
+		end
+		if button == "RightButton" then
+			Listen(false)
+			ns.Unbind(action)
+			return row:Update()
+		end
+		if listening then return Listen(false) end
+		if not ns.KeysOf(action)[1] and opts.suggest then return Take(opts.suggest) end
+		Listen(true)
+	end)
+	pill:SetScript("OnKeyDown", function(_, key)
+		if not listening or LONE[key] then return end
+		Listen(false)
+		if key == "ESCAPE" then return end
+		Take((IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+			.. (IsShiftKeyDown() and "SHIFT-" or "") .. key)
+	end)
+	pill:SetScript("OnHide", function() if listening then Listen(false) end end)
+	pill:SetScript("OnEnter", function() over = true row:Update() end)
+	pill:SetScript("OnLeave", function() over = false row:Update() end)
+	controls[#controls + 1] = row
+	return row
+end
+
 local function Seconds(value)
 	if value < 60 then return ("%d s"):format(value) end
 	local minutes, seconds = math.floor(value / 60), value % 60
@@ -348,8 +439,8 @@ function ns.SettingsRows(frame, width, build)
 	page = was
 	return -column.y
 end
-ns.SettingsKit = { Header = Header, Toggle = Toggle, Choice = Choice, Slider = Slider, Note = Note, Seconds = Seconds,
-	Label = Label }
+ns.SettingsKit = { Header = Header, Toggle = Toggle, Choice = Choice, Slider = Slider, Note = Note, Key = Key,
+	Seconds = Seconds, Label = Label }
 
 -- Every row of the panel's and the setup's shown as its setting now is (after the setup set several at once).
 function ns.SettingsApply() Apply() end
@@ -371,6 +462,13 @@ local PAGES = {
 		Slider(left, "Faded parts stay visible", "rest", 0, 100, 5, function(v) return ("%d%%"):format(v) end,
 			{ depends = { "fade" } })
 		Toggle(left, "Experience gained: its bar, lit", "xpGain", { note = "the new part" })
+
+		Header(left, "Keys")
+		Key(left, "Names over heads", "SERENE_NAMES", { suggest = ns.KeyFor("names") })
+		Key(left, "Peek: everything in view", "SERENE_PEEK", { suggest = ns.KeyFor("peek") })
+		Choice(left, "The Peek key", "peek", { { "hold", "While held" }, { "latch", "A press, then another" } })
+		Key(left, "The quest tracker", "SERENE_TRACKER")
+		Note(left, "Click a key, then press the one you want; right click: none.")
 
 		Header(right, "Rest")
 		Toggle(right, "Rest mode when you are idle", "idle")
@@ -425,6 +523,8 @@ local PAGES = {
 		Toggle(left, "Serene's compass", "minimap", { note = "reload" })
 		Choice(left, "Its edge", "edge", { { "round", "Round" }, { "square", "Square" } },
 			{ depends = { "minimap" }, after = function() if ns.MinimapEdge then Safe(ns.MinimapEdge) end end })
+		Choice(left, "Zone and time", "compassBand", { { "under", "Under it" }, { "foot", "On the ring's foot" } },
+			{ depends = { "minimap" } })
 		Choice(left, "It shows", "compass", { { "hover", "On hover only" }, { "world", "Out in the world" } },
 			{ depends = { "fade", "groups.minimap" } })
 		Note(left, "Fading it: General.", { depends = { "minimap" } })
@@ -598,7 +698,7 @@ local PAGES = {
 		Choice(left, "Shown in", "auraFrame", { { "serene", "Serene's frame" }, { "game", "The game's, restyled" } },
 			{ depends = on })
 		Slider(left, "Size", "auraSize", 20, 48, 1, function(v) return ("%d"):format(v) end, { depends = own })
-		Slider(left, "In a row", "auraPerRow", 4, 20, 1, function(v) return ("%d"):format(v) end, { depends = own })
+		Slider(left, "In a row, once placed", "auraPerRow", 4, 20, 1, function(v) return ("%d"):format(v) end, { depends = own })
 		Choice(left, "Icons", "auraShape", { { "round", "Round" }, { "square", "Square" } }, { depends = on })
 		Choice(left, "A line around", "auraRing",
 			{ { "all", "Every one" }, { "debuffs", "Debuffs only" }, { "none", "None" } }, { depends = on })
@@ -623,6 +723,8 @@ local PAGES = {
 		Header(left, "Missing and precious")
 		Toggle(left, "Missing class buffs, faint", "auraGhosts", { note = "click: cast", depends = own })
 		Toggle(left, "World buffs on a shelf of their own", "auraWorld", { depends = own })
+		Toggle(left, "Folded into one, the rest counted", "auraWorldFold", { note = "mouse over: all",
+			depends = { "auras", "auraFrame=serene", "auraWorld" } })
 
 		Header(right, "Time left")
 		Choice(right, "Shown", "auraTimeWhen", { { "soon", "In its last stretch" }, { "always", "Always" },
@@ -640,8 +742,9 @@ local PAGES = {
 
 		Header(right, "Debuffs")
 		Slider(right, "Size", "auraDebuffSize", 20, 56, 1, function(v) return ("%d"):format(v) end, { depends = own })
-		Choice(right, "Where", "auraDebuffAt", { { "buffs", "Under the buffs" }, { "portrait", "By your portrait" },
-			{ "free", "Where placed" } }, { depends = own })
+		-- (four to a row of 290: short words)
+		Choice(right, "Where", "auraDebuffAt", { { "buffs", "Under buffs" }, { "game", "Edit Mode's" },
+			{ "portrait", "By portrait" }, { "free", "Placed" } }, { depends = own })
 		Toggle(right, "Those you can remove in colour", "auraDispel", { note = "the rest grey", depends = own })
 		Choice(right, "Their colours", "auraColors", { { "quiet", "Quiet shades" }, { "game", "The game's" } },
 			{ depends = on })

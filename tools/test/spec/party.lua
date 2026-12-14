@@ -671,6 +671,75 @@ test("a party card's click as long as its glass", function()
 	clean()
 end)
 
+-- Edit Mode: every lane full ----------------------------------------------------------------------------------------------
+
+local function EditMode(open) EventRegistry:TriggerEvent(open and "EditMode.Enter" or "EditMode.Exit") end
+
+local function Icons(lane)
+	local list = {}
+	for _, icon in ipairs(lane.sereneSample.icons) do list[#list + 1] = icon end
+	return list
+end
+
+test("Edit Mode: each lane on a tile drawn full in its place, the containers away; back as it closes", function()
+	ally:SetSize(160, 36)
+	Login()
+	Lacking()
+	EditMode(true)
+	local h = ns.PartyAurasHolders()[ally]
+	for _, c in ipairs(h.containers) do no(c:IsShown(), "the containers away (the game's few samples with them)") end
+	no(h.row:IsShown(), "nothing missing beside full lanes")
+	local samples = h.sample.lanes
+	eq({ #Icons(samples.removable), #Icons(samples.other), #Icons(samples.mine) }, { 3, 2, 3 }, "as many as each shows")
+	for _, lane in pairs(samples) do ok(lane:IsShown(), "shown") end
+	eq({ samples.removable:GetPoint(1) }, { h.lanes.removable:GetPoint(1) }, "where the container stands")
+	eq(Hung(samples.other), { "BOTTOMLEFT", samples.removable, "BOTTOMRIGHT" }, "the others from the end of those")
+	near(samples.removable:GetWidth(), 3 * h.big + 2, 0.001, "as wide as its icons")
+	eq((samples.mine:GetPoint(1)), "BOTTOMRIGHT", "your heals from the right")
+	local last = Icons(samples.mine)[3].b
+	near(select(4, last:GetPoint(1)), -2 * (h.heals + 1), 0.001, "leftward")
+	EditMode(false)
+	for _, c in ipairs(h.containers) do ok(c:IsShown(), "the containers back") end
+	for _, lane in pairs(samples) do no(lane:IsShown(), "the samples gone") end
+	ok(h.row:IsShown(), "the missing ones back")
+	clean()
+end)
+
+test("Edit Mode's samples: debuffs you can remove in their kinds' colours, a second row when full, a card too", function()
+	ally:SetSize(160, 36)
+	Login({ partyAuraWrap = true })
+	EditMode(true)
+	local h = ns.PartyAurasHolders()[ally]
+	local samples = h.sample.lanes
+	eq(#Icons(samples.removable), 6, "two rows of three")
+	local fourth = Icons(samples.removable)[4].b
+	eq({ select(4, fourth:GetPoint(1)) }, { 0, h.big + 1 }, "the second row over the first")
+	eq(Icons(samples.removable)[1].kind, "Magic", "magic or disease: what a priest removes")
+	eq(Icons(samples.removable)[2].kind, "Disease")
+	eq(Icons(samples.other)[1].kind, "Curse", "the rest")
+	local cardSamples = ns.PartyAurasHolders()[card].sample.lanes
+	eq({ cardSamples.removable:GetPoint(1) }, { ns.PartyAurasHolders()[card].lanes.removable:GetPoint(1) },
+		"a card's lanes too, where its containers stand")
+	eq(#Icons(cardSamples.removable), 6)
+	clean()
+end)
+
+test("Edit Mode's sizes changed with it open: the samples made again; a fight ends them", function()
+	Login()
+	EditMode(true)
+	local h = ns.PartyAurasHolders()[ally]
+	local old = h.sample.lanes.removable
+	ally:SetSize(160, 36)
+	ns.PartyAurasPlace(ally)
+	ok(h.sample.lanes.removable ~= old, "made again for the wider tile")
+	no(old:IsShown(), "the old put away")
+	for _, c in ipairs(h.containers) do no(c:IsShown(), "the new containers away too") end
+	wow.fight(true)
+	for _, c in ipairs(h.containers) do ok(c:IsShown(), "the containers back for the fight") end
+	no(h.sample.lanes.removable:IsShown(), "the samples gone")
+	clean()
+end)
+
 -- In a fight ----------------------------------------------------------------------------------------------------------------
 
 test("in a fight with secret values: the game's updates heard without an error", function()

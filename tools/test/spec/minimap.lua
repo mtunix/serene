@@ -51,7 +51,8 @@ test("the mail sits on the ring at the lower corner the addons' button leaves fr
 	eq(relative, Minimap)
 	local _, _, bx, by = Where(AddonsBadge())
 	eq(by < 0, true, "the addons' button low on the ring")
-	eq(math.abs(x - -bx) < 0.01 and math.abs(y - by) < 0.01, true, "the mail its mirror")
+	eq(math.abs(x - -bx) < 0.01, true, "the mail its mirror")
+	eq(y > by and y - by < 22, true, "lifted a touch (the game's holder hangs its envelope low)")
 end)
 
 test("the mail is put back when the game moves it (Edit Mode's header)", function()
@@ -109,4 +110,43 @@ test("the calendar, larger than the other buttons, has its middle on the ring li
 	local _, _, cx, cy = Where(calendar)
 	local _, _, tx, ty = Where(tracking)
 	eq(math.abs(math.sqrt(cx * cx + cy * cy) - math.sqrt(tx * tx + ty * ty)) < 0.01, true, "the same distance out")
+end)
+
+-- The band of zone, coordinates and time: the frame holding the zone's words, its glass and where it hangs.
+local function Band()
+	for _, child in ipairs({ Minimap:GetChildren() }) do
+		if rawget(child, "zone") and rawget(child, "line") then return child end
+	end
+end
+
+-- The letter on the screen with this text.
+local function Letter(word)
+	for _, child in ipairs({ Minimap:GetChildren() }) do
+		for _, region in ipairs({ child:GetRegions() }) do
+			if region.GetText and region:GetText() == word and not rawget(child, "zone") then return region end
+		end
+	end
+end
+
+test("the band hangs under the ring, or lies over the ring's foot in place of the S", function()
+	local band = Band()
+	local _, _, _, _, under = band:GetPoint(1)
+	eq(Letter("S"):IsShown(), true, "the S under the ring")
+	ns.db.compassBand = "foot"
+	wow.advance(0.1)
+	local point, relative, relativePoint, _, y = band:GetPoint(1)
+	eq({ point, relative, relativePoint }, { "TOP", Minimap, "BOTTOM" }, "still from the map's foot")
+	eq(y > 0 and under < 0, true, "its top over the map's foot, not under the letters")
+	eq(Letter("S"):IsShown(), false, "the S under the plate, not shown")
+	eq(Letter("N"):IsShown() and Letter("E"):IsShown() and Letter("W"):IsShown(), true, "the others shown")
+	ns.db.edge = "square"
+	ns.MinimapEdge()
+	wow.advance(0.1)
+	eq(Letter("S"):IsShown(), false, "square: the S under the plate too")
+	ns.db.edge, ns.db.compassBand = "round", "under"
+	ns.MinimapEdge()
+	wow.advance(0.1)
+	point, _, _, _, y = band:GetPoint(1)
+	eq(y < 0, true, "under again")
+	eq(Letter("S"):IsShown(), true, "the S back")
 end)

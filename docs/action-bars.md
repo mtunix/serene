@@ -118,7 +118,7 @@ With `barGcd` on, a post-hook on `ActionButton_UpdateCooldown` re-sets each butt
 
 ## BarKeys.lua
 
-BarKeys fades a key label once you've learned the key. It hears key presses through a post-hook on `TryUseActionButton`, which both `ActionButtonDown` and `MultiActionButtonDown` call (only the down press counts), and mouse clicks through each button's `OnClick`, debounced by 0.3 seconds. Key presses don't go through `OnClick`, so nothing is counted twice. Every press is passed on to BarUse through `ns.OnBarPress`.
+BarKeys fades a key label once you've learned the key, with `barKeysLearn` on. It is off by default, since a key label going away by itself surprises anyone who didn't ask for it. It hears key presses through a post-hook on `TryUseActionButton`, which both `ActionButtonDown` and `MultiActionButtonDown` call (only the down press counts), and mouse clicks through each button's `OnClick`, debounced by 0.3 seconds. Key presses don't go through `OnClick`, so nothing is counted twice. Every press is passed on to BarUse through `ns.OnBarPress`.
 
 Each button keeps a score for its current key text. A key press moves it `GAIN` (0.07) of the way toward 1; a click halves it (`LOSS`) and marks the key as clicked. A new key starts at `START` (0.4). At `KNOWN` (0.85) and above, `ns.KeyLook` returns `"hidden"` and the label goes to alpha 0, coming back while the mouse is on the button. A clicked key at `BRIGHT` (0.35) or below is `"bright"`: drawn in warm white instead of muted grey, because you're still clicking that one. Scores are stored as `SereneDB.keyLearn[who][buttonName] = { key, score, clicked }`, and a different key text starts over.
 

@@ -5,7 +5,7 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- Away (the game's AFK), or nothing done for a while (no mouse, no walking, no cast, no typing): all of it
 -- fades away; the mouse moved, a step, a key in the chat, and it is back at once.           (/serene idle on|off,
 -- /serene idle 30-1800: the seconds before it rests)
--- Never in a fight, never in Edit Mode.
+-- Never in a fight, in Edit Mode, while peeking or while the setup is open.
 
 local AWAY_AFTER = 8                 -- seconds still, once the game says you are away
 local FADE_OUT, FADE_IN = 1.2, 0.25  -- seconds to go away, to come back
@@ -42,7 +42,10 @@ end
 
 -- What the interface should be now: "rest" or nil (all of it).
 local function Mode(now)
-	if fighting or EditMode() or (ns.IsPeeking and ns.IsPeeking()) then return nil end
+	-- (nor while the setup is open: it would go with the rest)
+	if fighting or EditMode() or (ns.IsPeeking and ns.IsPeeking()) or (ns.SetupOpen and ns.SetupOpen()) then
+		return nil
+	end
 	if ns.On("idle") then
 		local still = now - lastActive
 		local away = Clean(Safe(UnitIsAFK, "player"))

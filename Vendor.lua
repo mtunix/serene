@@ -15,6 +15,8 @@ local Safe, Clean = ns.Safe, ns.Clean
 -- * At every merchant (with this window or the game's): the junk sold (greys, and what you put in the bags' Junk
 --   section; a grey you put in another section stays), then everything repaired (the guild's money first, if
 --   chosen); one quiet line says so. Opening the merchant with Shift held: nothing done by itself.
+-- * At a merchant, the bags' Alt-right-click menu on an item that sells: "Sell all of these", every stack of it in
+--   your bags, one quiet line after.
 -- The game's window stays open, out of sight: a right click in the bags still sells, its confirmations still ask
 -- (tokens, items that can't be returned, an expensive item), closing either ends the visit.
 
@@ -385,6 +387,7 @@ end
 
 local seller = CreateFrame("Frame")
 local queue, sinceSell, earned, soldCount, afterSale = {}, 0, 0, 0, nil
+local soldWhat = "junk" -- (what the line after says was sold: the junk, or one item's link)
 
 local function Selling() return queue[1] ~= nil or soldCount > 0 end
 
@@ -392,9 +395,9 @@ local function StopSelling()
 	wipe(queue)
 	seller:SetScript("OnUpdate", nil)
 	if soldCount > 0 and earned > 0 then
-		ns.Print(("sold %d junk for %s"):format(soldCount, Coins(earned)))
+		ns.Print(("sold %d %s for %s"):format(soldCount, soldWhat, Coins(earned)))
 	end
-	earned, soldCount = 0, 0
+	earned, soldCount, soldWhat = 0, 0, "junk"
 	local after = afterSale
 	afterSale = nil
 	if after and open then after() end
@@ -423,14 +426,14 @@ local function SellNext(_, elapsed)
 	end
 end
 
--- items ({ bag, slot, id }) sold one by one; after() once they are.
-local function Sell(items, after)
+-- items ({ bag, slot, id }) sold one by one; after() once they are. what: the words the line after uses for them.
+local function Sell(items, after, what)
 	if not (open and Buys()) or InCombatLockdown() or not items[1] then
 		if after then after() end
 		return
 	end
 	for _, item in ipairs(items) do queue[#queue + 1] = item end
-	afterSale = after
+	afterSale, soldWhat = after, what or "junk"
 	sinceSell = SELL_DELAY -- (the first one sold at once)
 	seller:SetScript("OnUpdate", SellNext)
 	if Draw then Draw() end
@@ -475,6 +478,34 @@ local function Repair()
 		end
 	end
 	RepairWithGold(cost)
+end
+
+-- Every stack of the item in your bags that sells, and how many there are in all.
+local function FindAll(id)
+	local found, count = {}, 0
+	for _, bag in ipairs(Items.Bags()) do
+		for slot = 1, Items.NumSlots(bag) do
+			local info = #found < MAX_SELL and SlotInfo(bag, slot)
+			if info and info.id == id and not info.noValue and not info.locked and SellPrice(info.link) > 0 then
+				found[#found + 1] = { bag = bag, slot = slot, id = id, link = info.link }
+				count = count + info.count
+			end
+		end
+	end
+	return found, count
+end
+
+-- The bags' Alt-right-click menu (Bags.lua), at a merchant who buys: a row selling every stack of the item in your
+-- bags (none for the bank's or another character's, for what sells for nothing, or while selling).
+function ns.VendorRows(id, bag)
+	if not (open and Buys()) or Selling() or not Items.Carried(bag) then return {} end
+	local these, count = FindAll(id)
+	if count == 0 then return {} end
+	local link = these[1].link
+	return { { text = ("Sell all of these (%d)"):format(count), action = function()
+		if InCombatLockdown() then return ns.Print("not in a fight: selling waits until it ends") end
+		Sell(FindAll(id), nil, link)
+	end } }
 end
 
 -- A visit begins: the junk sold, then (with its gold) the repair.

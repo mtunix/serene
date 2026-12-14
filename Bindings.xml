@@ -5,7 +5,7 @@
 	<Binding name="SERENE_TRACKER" category="BINDING_HEADER_SERENE">
 		Serene_ToggleTracker()
 	</Binding>
-	<Binding name="SERENE_NAMES" default="`" category="BINDING_HEADER_SERENE">
+	<Binding name="SERENE_NAMES" category="BINDING_HEADER_SERENE">
 		Serene_ToggleNames()
 	</Binding>
 </Bindings>

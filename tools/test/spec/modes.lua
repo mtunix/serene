@@ -1,5 +1,5 @@
 -- Modes.lua: rest mode. Away, or nothing done for a while: the whole interface (UIParent) fades away; anything done
--- brings it back at once. Never in a fight, in Edit Mode or while peeking.
+-- brings it back at once. Never in a fight, in Edit Mode, while peeking or while the setup is open.
 
 local ns = wow.load({ "Core.lua", "Fade.lua", "Modes.lua" })
 
@@ -53,6 +53,17 @@ test("never in Edit Mode or while the peek key is held", function()
 	Serene_Peek("up")
 	wow.advance(1)
 	eq(ns.ModeNow(), "rest")
+end)
+
+test("never while the setup is open (it would go with the rest)", function()
+	wow.login({})
+	ns.SetupOpen = function() return true, "keys" end
+	wow.advance(1000, 1)
+	eq(ns.ModeNow(), nil)
+	ns.SetupOpen = function() return false end
+	wow.advance(1)
+	eq(ns.ModeNow(), "rest")
+	ns.SetupOpen = nil
 end)
 
 test("never in a fight; the fight's end counts as being awake", function()

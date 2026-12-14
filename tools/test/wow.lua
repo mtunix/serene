@@ -326,6 +326,12 @@ function Widget:GetRect()
 	return left, bottom, S(self).width, S(self).height
 end
 function Widget:SetPoint(point, relativeTo, relativePoint, x, y)
+	-- (a secret anywhere in it, as an aura container's own place reads back: the game refuses it)
+	for _, v in ipairs({ point, relativeTo, relativePoint, x, y }) do
+		if wow.isSecret(v) then
+			error('Frame:SetPoint(): Usage: ("point" [, region or nil] [, "relativePoint"] [, offsetX, offsetY]', 2)
+		end
+	end
 	-- (the game's short forms: SetPoint(point, x, y), SetPoint(point, frame, x, y), a frame by its name)
 	if type(relativeTo) == "number" then relativeTo, relativePoint, x, y = nil, point, relativeTo, relativePoint end
 	if type(relativeTo) == "string" then relativeTo = _G[relativeTo] end
@@ -991,7 +997,16 @@ function GetBindingKey(action) return wow.bindings and wow.bindings[action] end
 function GetBindingText(key) return key end
 function GetBindingAction(key) for action, k in pairs(wow.bindings or {}) do if k == key then return action end end return "" end
 function GetCurrentBindingSet() return 2 end
-function SetBinding(key, action) wow.bindings = wow.bindings or {} if action then wow.bindings[action] = key end return true end
+-- (a key holds one action, and taking it lets the action before go; no action, or "", lets the key go: as in the game.
+-- An action keeps one key here, where the game allows two)
+function SetBinding(key, action)
+	wow.bindings = wow.bindings or {}
+	for other, k in pairs(wow.bindings) do
+		if k == key then wow.bindings[other] = nil end
+	end
+	if action and action ~= "" then wow.bindings[action] = key end
+	return true
+end
 function SaveBindings() end
 function GetCVar(name) return wow.cvars[name] end
 function GetCVarBool(name) return wow.cvars[name] == "1" end

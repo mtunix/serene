@@ -1,8 +1,8 @@
 local _, ns = ...
 local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 
--- Names over heads hidden or shown with one key (` by default; Key Bindings > AddOns > Serene): players', NPCs',
--- pets', your own, guilds and titles. Hiding remembers how each was set and showing gives exactly that back, also
+-- Names over heads hidden or shown with one key (the key at the top left, ` on a US keyboard; the setup's keys page,
+-- or Key Bindings > Serene): players', NPCs', pets', your own, guilds and titles. Hiding remembers how each was set and showing gives exactly that back, also
 -- after a reload or the next login.
 
 local CVARS = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName",
@@ -10,7 +10,6 @@ local CVARS = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "Uni
 	"UnitNameFriendlyTotemName", "UnitNameEnemyTotemName", "UnitNameNonCombatCreatureName", "UnitNamePlayerGuild",
 	"UnitNamePlayerPVPTitle", "UnitNameGuildTitle", "UnitNameFriendlyMinionName", "UnitNameEnemyMinionName",
 	"UnitNameInteractiveNPC", "UnitNameHostleNPC", "UnitNameFriendlySpecialNPCName" } -- ("Hostle": the game's spelling)
-local DEFAULT_KEY = "`"
 
 local function Hidden() return type(ns.db.namesSaved) == "table" end
 
@@ -40,21 +39,20 @@ function Serene_ToggleNames()
 end
 BINDING_NAME_SERENE_NAMES = "Hide / show names over heads"
 
--- The key: given once, at the first login with this, when nothing else (but an addon no longer here) holds it.
+-- The key: given once, at the first login with this, when nothing else (but an addon no longer here) holds it. Which
+-- key is the keyboard's (ns.KeyFor).
 local function BindOnce()
 	if ns.db.namesKeyGiven or InCombatLockdown() then return end
 	ns.db.namesKeyGiven = true
-	if Safe(GetBindingKey, "SERENE_NAMES") then return end
-	local action = Clean(Safe(GetBindingAction, DEFAULT_KEY)) or ""
+	if #ns.KeysOf("SERENE_NAMES") > 0 then return end
+	local key = ns.KeyFor("names")
+	local action = Clean(Safe(GetBindingAction, key)) or ""
 	if action ~= "" and not action:find("^WANDERER") then -- (Wanderer's bindings outlive the addon)
-		ns.Print(("the key %s does %s already: set one for \"Hide / show names\" in Key Bindings > AddOns")
-			:format(DEFAULT_KEY, action))
+		ns.Print(("the key %s does %s already: choose one for the names on the keys page of /serene setup")
+			:format(key, action))
 		return
 	end
-	if pcall(SetBinding, DEFAULT_KEY, "SERENE_NAMES") then
-		local set = Clean(Safe(GetCurrentBindingSet))
-		if set then Safe(SaveBindings, set) end -- (kept past this session)
-	end
+	ns.Bind("SERENE_NAMES", key)
 end
 
 local function Init()

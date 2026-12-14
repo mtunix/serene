@@ -4,8 +4,8 @@ local Safe, Clean, Over = ns.Safe, ns.Clean, ns.Over
 -- The interface away when you don't need it.
 -- Each group fades out when calm and comes back softly when it is needed; hovering any of its parts brings the
 -- whole group back. Only opacities change (allowed in a fight too): nothing is moved, nothing hidden but the
--- minimap's map itself (below), a faded button still works. Edit Mode, or the key held (Key Bindings > AddOns >
--- Serene), shows everything.
+-- minimap's map itself (below), a faded button still works. Edit Mode, the setup's page of layouts, or the Peek key
+-- (Key Bindings > Serene) shows everything: while held, or with peek = "latch" from one press to the next.
 --   bars     action bars: in a fight, with an enemy targeted, while casting, a spell or item on the cursor
 --   bar4/5   Action Bars 4 and 5: under the mouse only, each on its own
 --   unit     your portrait and your pet's: in a fight, hurt, healed or struck (a moment after), mana or energy
@@ -380,7 +380,10 @@ end
 -- Ten times a second: what each group wants (full, or at rest).
 local function Look()
 	local now = GetTime()
-	local all = peeking or EditMode()
+	-- (the setup's page of layouts: all of it in sight, to see what a layout puts where)
+	local setupOpen, setupPage = false, nil
+	if ns.SetupOpen then setupOpen, setupPage = ns.SetupOpen() end
+	local all = peeking or EditMode() or (setupOpen and setupPage == "layout")
 	local rest = (ns.db.rest or 0) / 100
 	for _, group in ipairs(ORDER) do
 		local s = state[group]
@@ -456,13 +459,17 @@ local function Step(elapsed)
 	Fade(elapsed or 0)
 end
 
--- The key: the whole interface while it is held.
+-- The key: the whole interface while it is held, or with peek = "latch" from one press to the next.
 function Serene_Peek(keystate)
-	peeking = keystate == "down"
+	if ns.db and ns.db.peek == "latch" then
+		if keystate == "down" then peeking = not peeking end
+	else
+		peeking = keystate == "down"
+	end
 end
 function ns.IsPeeking() return peeking end
 BINDING_HEADER_SERENE = "Serene"
-BINDING_NAME_SERENE_PEEK = "Show the whole interface (hold)"
+BINDING_NAME_SERENE_PEEK = "Peek: the whole interface in view"
 
 local function Init()
 	Collect()

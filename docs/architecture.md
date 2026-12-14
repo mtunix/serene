@@ -61,12 +61,14 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 | `flightNow` | Flight | the flight under way, taken up again after a `/reload` on it |
 | `auraShortSpells` | AuraFrame | buffs seen to be short, by spell id |
 | `settingsPage` | Settings | the panel page last open |
-| `layoutsBy` | Layouts | per character (`ns.Who`): the template of Serene's layout, the player's own layout to go back to, and where they had the top bar and the buffs |
+| `layoutsBy` | Layouts | per character (`ns.Who`): the template of Serene's layout, the player's own layout to go back to, where they had the top bar and the buffs, and their `compassBand` |
 | `setupSeen` | Setup | the newest version whose news has been shown |
+| `setupResume` | Setup | the page to open the setup at after a layout's reload, the one it was going to |
 | `partyGameIcons` | PartyAuras | the game's raid-frame icon options, given back when Serene's party auras go |
 | `namesSaved`, `namesKeyGiven`, `tipCompare`, `tipCompareDone`, `merchantNoted`, `bagsNoted` | Names, Tooltip, Vendor, Bags | one-time flags and values to give back |
 | `unitsDump`, `probeMouse`, `probeGlow`, `capture`, `capturing` | Units, Auras, ActionBars, Capture | debug dumps and captured test data |
 | `probeBlocked`, `probeTaint` | Core | the last actions the game blocked Serene from, and what `/serene debug taint` found ([workflow.md](workflow.md#testing-in-game)) |
+| `probeSamples` | AuraFrame, PartyAuras | what Edit Mode's aura samples came to each time it opened and closed, and why they couldn't be drawn, with the stack ([auras.md](auras.md#edit-modes-samples)) |
 | `probeButtons` | Bags | the last bag item buttons born with the game's own parts written by an addon, with the code that made them ([workflow.md](workflow.md#testing-in-game)) |
 
 A character's name in these keys is `ns.Me`'s: the first name and the surname, since on Forever only the two together are one character ([forever-client.md](forever-client.md#things-only-this-client-has)). At login, before the modules' `init`, Core's `Adopt` moves an entry kept under the first name alone to the full name, unless the full name has one already, and drops the old entry, so another character with the same first name starts afresh. Of BarSets' entry only the named sets go along: its copy of the bars was each such character's in turn, so its `lost` would hold the other one's spells, and the copy is taken again at that login.
@@ -94,7 +96,10 @@ The rest are for reading the game safely:
 | `ns.IsRegion(v)`, `ns.IsTexture(v)`, `ns.IsFontString(v)` | Whether a value found among a frame's keys is a region, a texture, a text |
 | `ns.Me()`, `ns.Who()` | The realm and your name with its surname; the two as `"Realm-Name"`, the key of the per-character stores |
 | `ns.Silence(frame)` | Makes one of the game's frames unseen and too small to catch the mouse, again whenever the game resets it (see below) |
+| `ns.OnEditMode(fn)` | Calls `fn(true, from)` as Edit Mode opens and `fn(false, from)` as it closes, from the game's `EditMode.Enter` and `EditMode.Exit` callbacks and from its window being shown and hidden; either may come first, and `fn` hears both (AuraFrame and PartyAuras show their samples) |
 | `ns.Print(text)` | A line in chat, headed "Serene" |
+| `ns.Traced(problem)`, `ns.Keep(key, line)` | An error handler for `xpcall` that adds the stack; a line kept in the saved data under a probe's key, the last five with the time |
+| `ns.KeyFor(which)`, `ns.Bind(action, key)`, `ns.Unbind(action)`, `ns.KeysOf(action)`, `ns.KeyText(key)` | The key suggested for this keyboard; one key given to a binding, or none; a binding's keys, a key as the game writes it ([shell.md](shell.md#keys)) |
 
 `/serene` on its own opens the settings panel, `/serene help` lists the switches, and `/serene debug` calls every module's `*Debug` function. The debug words are listed in [workflow.md](workflow.md).
 
@@ -212,6 +217,7 @@ The other exports:
 | Export | From | Used by |
 |---|---|---|
 | `ns.IsPeeking` | Fade | Modes, Ready, Tooltip |
+| `ns.SetupOpen` | Setup | Fade (everything in sight on the layouts' page), Modes (no rest while the setup is open) |
 | `ns.FadeTopDebug` | Fade | TopBar (its debug line: the top bar as Fade sees it) |
 | `ns.ModeNow` | Modes | Hints |
 | `ns.HintsDirty` | Hints | Modes, Settings, Setup |
@@ -260,11 +266,11 @@ The other exports:
 | `ns.Unmask` | CastBar | Units (the game's mask taken off a bar's fill) |
 | `ns.CAST_WIDTH_GAME`, `ns.CAST_FONT_AUTO` | CastBar | Settings |
 | `ns.AuraStyle` | Auras | AuraFrame, UnitAuras, PartyAuras (the aura look and its colours) |
-| `ns.AuraIcon` | Auras | AuraFrame, UnitAuras (an icon's parts, made and dressed in that look) |
+| `ns.AuraIcon` | Auras | AuraFrame, UnitAuras, PartyAuras (an icon's parts, made and dressed in that look; Edit Mode's samples on them) |
 | `ns.SereneAuraFrame` | Auras | AuraFrame |
 | `ns.AuraContainers` | Auras | UnitAuras |
 | `ns.AURA_FONT_AUTO` | Auras | AuraFrame, Settings |
-| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card) |
+| `ns.AuraIconMaker`, `ns.AuraIconsDress` | UnitAuras | PartyAuras (the same icons, sized for a tile or a card; the maker hands back an icon's parts, for Edit Mode's samples) |
 | `ns.AuraKindColors` | AuraFrame | UnitAuras |
 | `ns.AuraCanRemove` | AuraFrame | PartyAuras |
 | `ns.AuraMove`, `ns.AuraReset` | AuraFrame | Settings; `AuraMove` also `/serene aurasmove` in Core |
@@ -277,6 +283,7 @@ The other exports:
 | `ns.BagSlotsRow`, `ns.BankTabsRow`, `ns.BagSlotsHover`, `ns.BankTabsDebug` | BagSlots | Bags |
 | `ns.BagRoom` | BagRoom | Bags |
 | `ns.BagOpen` | BagOpen | Bags (the menu's rows for opening containers) |
+| `ns.VendorRows` | Vendor | Bags (the menu's row for selling every stack of an item, at a merchant) |
 | `ns.BagMenu`, `ns.BagMenuHide` | BagMenu | Bags, Mail, MailSend |
 | `ns.mail` | Mail | MailSend (the window's measures) |
 | `ns.MailSend` | MailSend | Mail (the send page: made, shown, drawn, told the events) |
@@ -285,7 +292,7 @@ The other exports:
 | `ns.FlightOnTop` | Flight | TopBar (a flight's band under it keeps it in view) |
 | `ns.fresh` | Core | Setup |
 | `ns.RELOAD` | Core | Settings, Setup (the settings that take a reload) |
-| `ns.SettingsRows`, `ns.SettingsKit`, `ns.SettingsApply` | Settings | Setup (`SettingsKit`: the panel's controls and its `Label`) |
+| `ns.SettingsRows`, `ns.SettingsKit`, `ns.SettingsApply` | Settings | Setup (`SettingsKit`: the panel's controls, `Key` among them, and its `Label`) |
 | `ns.OpenSettings` | Settings | Core (`/serene` on its own) |
 | `ns.OpenSetup` | Setup | Core (`/serene setup`, `/serene news`, `/serene layout`), Settings |
 | `ns.LAYOUTS`, `ns.LayoutReady`, `ns.LayoutNow`, `ns.LayoutPick`, `ns.LayoutBack`, `ns.LayoutChanged` | Layouts | Setup (the layouts' cards; a reload owed) |

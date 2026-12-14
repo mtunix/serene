@@ -189,19 +189,11 @@ local function Start(match, link)
 	Next()
 end
 
-local function Carried(bag)
-	if bag == nil or bag == Items.KEYRING then return false end
-	for _, each in ipairs(Items.Bags()) do
-		if each == bag then return true end
-	end
-	return false
-end
-
 local BagOpen = {}
 ns.BagOpen = BagOpen
 
 function BagOpen.Rows(id, bag)
-	if not Carried(bag) then return {} end
+	if not Items.Carried(bag) then return {} end
 	if run then
 		return { { text = ("Stop opening (%d of %d)"):format(run.opened, run.total), action = function() Stop("stopped") end } }
 	end

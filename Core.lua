@@ -51,7 +51,7 @@ ns.DEFAULTS = {
 	barCooldown = "style",   -- cooldowns: "style" (the look's own), "sweep", "line" or "none" (BarCooldowns.lua)
 	barCooldownText = "game",-- their numbers: "game" (the game's option), "soon" (last seconds), "always", "never"
 	barGcd = true,           -- the global cooldown off the buttons, one gold line under Action Bar 1 instead
-	barKeysLearn = true,     -- keys bright while being learnt, away once known (BarKeys.lua)
+	barKeysLearn = false,    -- keys bright while being learnt, away once known (BarKeys.lua; off: a key going away surprises)
 	barPages = true,         -- Action Bar 1's icons come in softly when its page changes; the page's number (BarPages.lua)
 	barRanks = true,         -- a spell's new rank onto the buttons holding its old highest (Ranks.lua)
 	barRanksAuto = true,     -- by itself (off: a mark on them and a button to do it)
@@ -104,7 +104,7 @@ ns.DEFAULTS = {
 	-- Serene's own buff frame (AuraFrame.lua)
 	auraFrame = "serene", -- your buffs in "serene"'s frame or the "game"'s, restyled (a reload to switch)
 	auraSize = 30,        -- its icons
-	auraPerRow = 12,      -- icons in a row
+	auraPerRow = 12,      -- icons in a row where you put them (by the game's buff frame: as wide as Edit Mode's box)
 	auraDrain = true,     -- others' auras (target, nameplates): a ring drains around each as it runs out
 	auraEdge = true,      -- a dark hairline outside the ring (it stands out on bright ground)
 	auraDim = true,       -- the elapsed part of each icon and its ring darkened, a swirl over it
@@ -115,8 +115,9 @@ ns.DEFAULTS = {
 	auraSoon = 60,        -- the last stretch (seconds): the time shows
 	auraGhosts = true,    -- your class's missing buffs as faint rings (click: cast)
 	auraWorld = true,     -- world buffs on a shelf of their own
+	auraWorldFold = true, -- folded into the one running out soonest, the others counted (mouse over: all of them)
 	auraDebuffSize = 34,  -- debuffs' icons
-	auraDebuffAt = "buffs", -- where: "buffs" (under them), "portrait" (by yours) or "free" (where you put them)
+	auraDebuffAt = "buffs", -- "buffs" (under them), "game" (Edit Mode's debuff frame), "portrait" (yours) or "free"
 	auraDispel = true,    -- a debuff you can remove in its colour, the others grey
 	-- auraAt, auraDebuffFree: where they were put (unset: the game's place); auraShortSpells: buffs seen to be short
 	manaRegen = true,  -- the five-second rule: a line of gold under your mana bar until regeneration starts (Regen.lua)
@@ -135,10 +136,12 @@ ns.DEFAULTS = {
 	calm = true,     -- in a fight, the public channels wait until it is over
 	idle = true,     -- away or nothing done for a while: the whole interface rests
 	idleAfter = 120, -- seconds before it rests
+	peek = "hold",   -- the Peek key: "hold" (everything in view while held) or "latch" (a press, and again for calm)
 	rest = 0,        -- opacity of a faded part, in percent
 	lineTime = 30,   -- seconds a chat message stays before fading
 	compass = "hover", -- the compass: "hover" (only under the mouse) or "world" (always, except in towns)
 	edge = "round",  -- the minimap's edge: "round" (the game's own) or "square"
+	compassBand = "under", -- the compass's zone, place and time: "under" the ring or on its "foot", a plate in place of the S
 	top = true,      -- the top bar (TopBar.lua)
 	topShow = "hover", -- when it shows: "hover" (under the mouse only, like the menu), "calm" (away in fights) or "always"
 	topItems = { queue = true, zone = true, coords = true, xp = true, gold = true, bags = true, repair = true, loot = true,
@@ -181,6 +184,7 @@ ns.STATE = {
 	settingsPage = true,                              -- the settings panel's page last open
 	setupSeen = true,                                 -- the newest version whose news the setup showed (Setup.lua)
 	layoutsBy = true,                                 -- per character: Serene's layout in use, the one to go back to (Layouts.lua)
+	setupResume = true,                               -- the setup's page to open after a layout's reload, on the way there (Setup.lua)
 	supplies = true,                                  -- BarSupplies.lua
 	ranks = true,                                     -- Ranks.lua
 	keyLearn = true,                                  -- BarKeys.lua
@@ -198,6 +202,7 @@ ns.STATE = {
 	unitsDump = true, probeMouse = true, probeGlow = true, -- debug dumps (Units, Auras, ActionBars)
 	probeBlocked = true, probeTaint = true,           -- what the game blocked Serene from, what addons wrote (Core.lua)
 	probeButtons = true,                              -- bag item buttons born with the game's parts tainted (Bags.lua)
+	probeSamples = true,                              -- why Edit Mode's aura samples couldn't be drawn (AuraFrame, PartyAuras)
 	capture = true, capturing = true,                 -- Capture.lua
 }
 
@@ -382,6 +387,38 @@ function ns.Silence(frame)
 	hooksecurefunc(frame, "SetScale", Again)
 end
 
+-- Edit Mode opened and closed: fn(true, from) as it opens, fn(false, from) as it closes, from which of two signs: the
+-- game's own callbacks, heard once it has set out its frames (each caller its own owner, so one never takes another's
+-- place), and its window shown and hidden. Either may come first; fn hears both.
+function ns.OnEditMode(fn)
+	local registry = _G.EventRegistry
+	if type(registry) == "table" and registry.RegisterCallback then
+		local owner = {}
+		pcall(registry.RegisterCallback, registry, "EditMode.Enter", function() fn(true, "callback") end, owner)
+		pcall(registry.RegisterCallback, registry, "EditMode.Exit", function() fn(false, "callback") end, owner)
+	end
+	local manager = _G.EditModeManagerFrame
+	if type(manager) == "table" and manager.HookScript then
+		pcall(manager.HookScript, manager, "OnShow", function() fn(true, "window") end)
+		pcall(manager.HookScript, manager, "OnHide", function() fn(false, "window") end)
+	end
+end
+
+-- An error handler for xpcall: the problem with the stack where it happened (the client says nothing of errors in
+-- the game's callbacks).
+function ns.Traced(problem)
+	local stack = ns.G("debugstack")
+	stack = type(stack) == "function" and ns.Safe(stack, 2, 20, 0)
+	return tostring(problem) .. (type(stack) == "string" and ("\n" .. stack) or "")
+end
+
+-- A problem kept under key in the saved data (the last few, with the time), to read after a /reload.
+function ns.Keep(key, line)
+	ns.db[key] = type(ns.db[key]) == "table" and ns.db[key] or {}
+	table.insert(ns.db[key], date("%H:%M:%S ") .. line)
+	while #ns.db[key] > 5 do table.remove(ns.db[key], 1) end
+end
+
 -- The mouse over a frame (extended by top, bottom, left, right like the game's own method).
 function ns.Over(frame, top, bottom, left, right)
 	if type(frame) ~= "table" or not frame.IsMouseOver then return false end
@@ -418,6 +455,65 @@ end
 
 function ns.Print(text)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff9ad0c2Serene|r: " .. text)
+end
+
+-- Keys --------------------------------------------------------------------------------------------------------------
+
+-- The keys Serene suggests: the names on the key at the top left, Peek on the key beside Enter. Where those are
+-- depends on the keyboard, and the game only tells the language it runs in, so the language stands for its usual
+-- keyboard (German's ^ and #, French's ² and $...; any other, the US one's ` and ]).
+local KEYS = {
+	deDE = { names = "^", peek = "#" },
+	frFR = { names = "²", peek = "$" },
+	esES = { names = "º", peek = "Ç" },
+	itIT = { names = "\\", peek = "Ù" },
+	ptBR = { names = "'", peek = "]" },
+}
+local US_KEYS = { names = "`", peek = "]" }
+
+-- (which: "names" or "peek")
+function ns.KeyFor(which)
+	local keys = KEYS[ns.Clean(ns.Safe(GetLocale)) or ""] or US_KEYS
+	return keys[which]
+end
+
+-- A binding's keys now (the game allows two), and how the game writes the first.
+function ns.KeysOf(action)
+	local keys = {}
+	for _, key in ipairs({ ns.Safe(GetBindingKey, action) }) do
+		if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end
+	end
+	return keys
+end
+
+function ns.KeyText(key)
+	local text = ns.Clean(ns.Safe(GetBindingText, key))
+	return type(text) == "string" and text ~= "" and text or key
+end
+
+local function SaveKeys()
+	local set = ns.Clean(ns.Safe(GetCurrentBindingSet))
+	if set then ns.Safe(SaveBindings, set) end -- (kept past this session)
+end
+
+-- One key for a binding: its other keys let go, the key taken from whatever held it, kept. Not in a fight (the game
+-- refuses). Returns whether it was bound, and the binding the key held before (or "").
+function ns.Bind(action, key)
+	if InCombatLockdown() then return false, "" end
+	local before = ns.Clean(ns.Safe(GetBindingAction, key)) or ""
+	for _, old in ipairs(ns.KeysOf(action)) do pcall(SetBinding, old) end
+	local ok, bound = pcall(SetBinding, key, action)
+	if not (ok and bound) then return false, "" end
+	SaveKeys()
+	return true, before ~= action and before or ""
+end
+
+-- No key for a binding (not in a fight).
+function ns.Unbind(action)
+	if InCombatLockdown() then return false end
+	for _, old in ipairs(ns.KeysOf(action)) do pcall(SetBinding, old) end
+	SaveKeys()
+	return true
 end
 
 -- Who you are, for what Serene keeps per character: the realm and your name. (On Forever a character has a surname,
@@ -499,6 +595,7 @@ loader:SetScript("OnEvent", function(self, event, name)
 		-- (a word setting saved with a word that isn't one of its choices: its default)
 		if SereneDB.auraTime ~= "outline" and SereneDB.auraTime ~= "plate" and SereneDB.auraTime ~= "none" then SereneDB.auraTime = "outline" end
 		if SereneDB.unitBorder ~= "line" and SereneDB.unitBorder ~= "none" then SereneDB.unitBorder = "line" end
+		if SereneDB.compassBand ~= "under" and SereneDB.compassBand ~= "foot" then SereneDB.compassBand = "under" end
 		ns.db = SereneDB
 		return
 	end

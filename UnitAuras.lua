@@ -90,7 +90,8 @@ local function Dress(button, p)
 		colors = KindColors, dim = true, count = COUNT_AT })
 end
 
--- An icon the container just made: Serene's parts on it, handed to the game. (size, harmful: for others' containers)
+-- An icon the container just made: Serene's parts on it, handed to the game. (size, harmful: for others' containers.
+-- The parts are given back, for an icon no container fills: Edit Mode's samples, PartyAuras.lua.)
 local function Maker(kind, size, harmful)
 	return function(button)
 		local p = { kind = kind, size = size, harmful = harmful }
@@ -99,6 +100,7 @@ local function Maker(kind, size, harmful)
 		pcall(button.SetTooltipAnchorPoint, button, "ANCHOR_BOTTOMRIGHT")
 		local ok, why = pcall(Dress, button, p)
 		if not ok then problem = problem or ("an icon: " .. tostring(why)) end
+		return p
 	end
 end
 

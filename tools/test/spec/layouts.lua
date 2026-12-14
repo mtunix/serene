@@ -1,7 +1,8 @@
 -- Layouts.lua: a template made into the character's own Edit Mode layout called Serene, on a copy of the player's own,
--- and put in place; another template replacing it, built on their own again; the way back to their own, with the top
+-- and put in place, a reload owed; another template replacing it, built on their own again; the way back to their own, with the top
 -- bar and buffs where they had them; refused in a fight, with Edit Mode open, with the character's layouts full; the
--- chat narrowing beside the band on a narrow screen; and the setup's page of cards.
+-- chat narrowing beside the band on a narrow screen; and the setup's page of cards, the reload as it leaves the page
+-- or the window closes, and the setup again after it.
 -- Edit Mode is imitated as the game's own code drives it: the manager's layouts (the game's presets first), C_EditMode
 -- saving them and putting one in place, the Modern layout's default places. The names are this client's
 -- (EditModeManagerConstantsDocumentation), so a template naming something the client hasn't fails here.
@@ -183,8 +184,8 @@ test("a layout is made on the player's own, as the character's, and put in place
 	eq(game.calls, { "save", "added 4" }, "saved, then added the game's way (which puts it in place)")
 	eq(manager.layoutInfo.activeLayout, 4, "in place")
 	local player = System(info, S.UnitFrame, 1)
-	eq(player.anchorInfo, { point = "TOPRIGHT", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = -150,
-		offsetY = 340 }, "the player's frame held to the bottom's middle")
+	eq(player.anchorInfo, { point = "BOTTOMRIGHT", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = -140,
+		offsetY = 136 }, "the player's frame held to the bottom's middle")
 	eq(player.isInDefaultPosition, false)
 	eq(System(info, S.HudTooltip, nil).anchorInfo.offsetX, 3, "what the template doesn't place stays the player's")
 	local main = System(info, S.ActionBar, 1)
@@ -193,7 +194,8 @@ test("a layout is made on the player's own, as the character's, and put in place
 	eq(System(mine, S.UnitFrame, 1).anchorInfo.offsetX, 3, "the player's own layout untouched")
 	eq(System(mine, S.ActionBar, 1).settings[1].value, 2, "its settings untouched")
 	eq(ns.LayoutNow(), "mirror")
-	ok(ns.LayoutChanged(), "a reload owed")
+	ok(ns.LayoutChanged(), "a reload owed (the game's Edit Mode code ran from Serene's call)")
+	no(wow.reloaded, "left to the setup")
 	eq(ns.db.topPos, nil, "the top bar where the layout has it")
 	eq(ns.db.auraAt, nil, "the buffs on the layout's place")
 	clean()
@@ -226,16 +228,20 @@ test("another template replaces Serene's layout, built on the player's own again
 	clean()
 end)
 
-test("back to the player's own: in place again, the top bar and buffs where they were", function()
-	wow.login({ setupSeen = LATEST, topPos = { x = 5, y = 6 }, auraAt = { -10, -20 } })
+test("back to the player's own: in place again, the top bar, buffs and compass's band as they were", function()
+	wow.login({ setupSeen = LATEST, topPos = { x = 5, y = 6 }, auraAt = { -10, -20 }, compassBand = "under" })
 	Start()
 	ns.LayoutPick("mirror")
+	eq(ns.db.compassBand, "foot", "the compass's zone and time on its ring's foot, round the middle")
+	ns.LayoutPick("horizon")
+	eq(ns.db.compassBand, "under", "Horizon has none of its own: the player's")
 	ns.LayoutPick("compass")
 	game.calls = {}
 	ok(ns.LayoutBack())
 	eq(game.calls, { "active 3" }, "the player's own in place")
 	eq(ns.db.topPos, { x = 5, y = 6 }, "the top bar where it was dragged")
 	eq(ns.db.auraAt, { -10, -20 }, "the buffs too")
+	eq(ns.db.compassBand, "under", "the compass's band too")
 	eq(ns.LayoutNow(), "own")
 	ok(Ours(), "Serene's layout stays, for Edit Mode")
 	no(ns.LayoutBack(), "nothing to go back from")
@@ -261,6 +267,7 @@ test("refused in a fight, with Edit Mode open, and with the character's layouts 
 	ok(said("delete one for Serene's"))
 	eq(game.calls, {}, "nothing written")
 	eq(ns.LayoutNow(), "own")
+	no(ns.LayoutChanged(), "no reload owed")
 	clean()
 end)
 
@@ -284,6 +291,111 @@ test("a setting's value from another of the game's lists, by its name", function
 	clean()
 end)
 
+test("Healer: the tiles' width and size are the layout's, so five fit between your frame and the target's", function()
+	wow.login({ setupSeen = LATEST })
+	UIParent:SetSize(2133, 1200)
+	Start()
+	ns.LayoutPick("healer")
+	local F = Enum.EditModeUnitFrameSetting
+	for _, which in ipairs({ "Party", "Raid" }) do
+		local tiles = System(Ours(), S.UnitFrame, Enum.EditModeUnitFrameSystemIndices[which])
+		eq(Setting(tiles, F.FrameWidth), 8, which .. ": 80 across (the slider's units over 72)")
+		eq(Setting(tiles, F.FrameSize), 0, which .. ": at 100%")
+	end
+	eq(ns.LayoutsNotes(), {})
+	UIParent:SetSize(1365, 768)
+	clean()
+end)
+
+test("over your frame, your buffs grow up from it (Mirror, Healer, Horizon); elsewhere down", function()
+	wow.login({ setupSeen = LATEST })
+	local A = Enum.EditModeAuraFrameSetting
+	local function Wrap(key)
+		Start()
+		ns.LayoutPick(key)
+		return Setting(System(Ours(), S.AuraFrame, Enum.EditModeAuraFrameSystemIndices.BuffFrame), A.IconWrap)
+	end
+	local function At()
+		return System(Ours(), S.AuraFrame, Enum.EditModeAuraFrameSystemIndices.BuffFrame).anchorInfo
+	end
+	for _, key in ipairs({ "mirror", "healer" }) do
+		eq(Wrap(key), 1, key .. ": up")
+		eq(At(), { point = "BOTTOMRIGHT", relativeTo = "PlayerFrame", relativePoint = "TOPRIGHT", offsetX = -5,
+			offsetY = -12 }, key .. ": on your frame's box, inside the frame's empty top")
+	end
+	eq(Wrap("horizon"), 1, "horizon: up")
+	eq({ At().relativeTo, At().relativePoint, At().offsetX }, { "PlayerFrame", "TOPRIGHT", -5 },
+		"horizon: over your frame, right edges level")
+	ok(At().offsetY > 0, "horizon: lifted over the frame's top, clear of the pet's frame beside it")
+	eq(Wrap("compass"), 0, "compass: down, beside your frame")
+	clean()
+end)
+
+test("the compass: the cast bar right over Action Bar 6, the swing timers stacked over it; the party over the chat",
+	function()
+		wow.login({ setupSeen = LATEST })
+		Start()
+		ns.LayoutPick("compass")
+		local function From(system, index)
+			local at = System(Ours(), system, index).anchorInfo
+			return { at.point, at.relativeTo, at.relativePoint }
+		end
+		local swing = Enum.EditModeSwingTimerSystemIndices
+		eq(From(S.CastBar, nil), { "BOTTOM", "MultiBar5", "TOP" }, "the cast bar on Action Bar 6")
+		eq(From(S.SwingTimer, swing.MainHand), { "BOTTOM", "PlayerCastingBarFrame", "TOP" })
+		eq(From(S.SwingTimer, swing.OffHand), { "BOTTOM", "SwingTimerMainHandFrame", "TOP" })
+		eq(From(S.SwingTimer, swing.Ranged), { "BOTTOM", "SwingTimerOffHandFrame", "TOP" })
+		eq(From(S.UnitFrame, Enum.EditModeUnitFrameSystemIndices.Party), { "BOTTOMLEFT", "ChatFrame1", "TOPLEFT" },
+			"the party held by its foot over the chat")
+		clean()
+	end)
+
+test("the compass: Action Bar 3 in four rows, the chat 435 beside it, Action Bar 8 on Action Bar 2", function()
+	wow.login({ setupSeen = LATEST })
+	UIParent:SetSize(2133, 1200)
+	Start()
+	ns.LayoutPick("compass")
+	local bars, A = Enum.EditModeActionBarSystemIndices, Enum.EditModeActionBarSetting
+	eq(Setting(System(Ours(), S.ActionBar, bars.Bar3), A.NumRows), 4, "three to a row")
+	local chat, F = System(Ours(), S.ChatFrame, nil), Enum.EditModeChatFrameSetting
+	eq(Setting(chat, F.WidthHundreds) * 100 + Setting(chat, F.WidthTensAndOnes), 435)
+	eq(ns.LayoutsNotes(), {}, "at its full width")
+	local at = System(Ours(), S.ActionBar, bars.ExtraBar3).anchorInfo
+	eq({ at.point, at.relativeTo, at.relativePoint }, { "BOTTOMLEFT", "MultiBarBottomLeft", "TOPLEFT" },
+		"on Action Bar 2, clear of your buffs")
+	UIParent:SetSize(1365, 768)
+	clean()
+end)
+
+test("horizon: the stance, totem and pet bars right over Action Bar 3, Bars 4 and 5 beside the cards, the tooltip low",
+	function()
+		wow.login({ setupSeen = LATEST })
+		UIParent:SetSize(2133, 1200)
+		Start()
+		ns.LayoutPick("horizon")
+		local function From(system, index)
+			local at = System(Ours(), system, index).anchorInfo
+			return { at.point, at.relativeTo, at.relativePoint }
+		end
+		local bars, units = Enum.EditModeActionBarSystemIndices, Enum.EditModeUnitFrameSystemIndices
+		for _, over in ipairs({ { S.ActionBar, bars.StanceBar }, { S.ActionBar, bars.PetActionBar },
+			{ S.TotemActionBar, nil } }) do
+			eq(From(over[1], over[2]), { "BOTTOM", "MultiBarBottomRight", "TOP" }, "on Action Bar 3")
+		end
+		eq(From(S.ActionBar, bars.RightBar1), { "BOTTOMRIGHT", "PlayerFrame", "BOTTOMLEFT" }, "Bar 4 left of your frame")
+		eq(From(S.ActionBar, bars.RightBar2), { "BOTTOMLEFT", "TargetFrame", "BOTTOMRIGHT" }, "Bar 5 right of the target's")
+		eq(Setting(System(Ours(), S.ActionBar, bars.RightBar1), Enum.EditModeActionBarSetting.NumRows), 3,
+			"a small block, four to a row")
+		eq(From(S.UnitFrame, units.Pet), { "BOTTOMRIGHT", "MultiBarRight", "TOPRIGHT" }, "the pet's frame on Bar 4")
+		eq(From(S.UnitFrame, units.Focus), { "BOTTOMLEFT", "MultiBarLeft", "TOPLEFT" }, "the focus on Bar 5")
+		local tip = System(Ours(), S.HudTooltip, nil).anchorInfo
+		eq({ tip.point, tip.relativeTo, tip.relativePoint }, { "BOTTOMRIGHT", "UIParent", "BOTTOMRIGHT" },
+			"the tooltip at the bottom right, by the compass")
+		eq(ns.LayoutsNotes(), {}, "the chat beside Bar 4 at its full width")
+		UIParent:SetSize(1365, 768)
+		clean()
+	end)
+
 test("the chat narrows beside the band on a narrow screen, never below the least", function()
 	wow.login({ setupSeen = LATEST })
 	local function Chat(width)
@@ -294,9 +406,9 @@ test("the chat narrows beside the band on a narrow screen, never below the least
 		local F = Enum.EditModeChatFrameSetting
 		return Setting(chat, F.WidthHundreds) * 100 + Setting(chat, F.WidthTensAndOnes)
 	end
-	eq(Chat(2133), 428, "as made, where it fits")
-	eq(Chat(1900), 316, "up to the bars at the band's left end")
-	eq(Chat(1600), 300, "the least")
+	eq(Chat(2133), 310, "as made, where it fits")
+	eq(Chat(2110), 301, "up to the bars at the blocks' outer end")
+	eq(Chat(1900), 300, "the least")
 	ok(said("the chat narrowed") == nil, "said only in the debug")
 	ns.LayoutsDebug()
 	ok(said("the chat narrowed to 300"))
@@ -326,24 +438,112 @@ local function Card(key)
 	end
 end
 
-test("the setup's page: the layout in use in gold, picking one owes a reload, /serene layout opens it", function()
+test("the setup's page: the layout in use in gold, shown at once, said quietly, /serene layout opens it", function()
 	wow.login({ setupSeen = LATEST })
 	Start()
 	wow.slash("/serene layout")
 	ok(Seen("Where things are"), "the page")
+	local open, page = ns.SetupOpen()
+	ok(open and page == "layout", "the layouts' page, for Fade: the whole interface in sight")
 	ok(Card("own") and Card("classic") and Card("compass") and Card("mirror")
 		and Card("healer") and Card("horizon"), "the cards")
 	ok(Card("own").IsOn(), "the player's own in use")
+	ok(Seen("reloads once as you leave this page"), "said under the cards")
 	Card("compass"):Click()
-	eq(ns.LayoutNow(), "compass")
+	eq(ns.LayoutNow(), "compass", "in place at once")
 	ok(Card("compass").IsOn(), "now that one")
 	no(Card("own").IsOn())
-	local _, skip = Seen("Skip to the end")
-	skip:Click()
-	ok(Seen("put in place by a reload"), "the last page says so")
-	local _, button = Seen("Reload")
-	button:Click()
+	no(wow.reloaded, "no reload yet")
+	Card("mirror"):Click()
+	eq(ns.LayoutNow(), "mirror", "another, at once")
+	no(wow.reloaded, "still on the page")
+	clean()
+end)
+
+for way, to in pairs({ Next = "keys", Back = "preset", ["Skip to the end"] = "done" }) do
+	test("leaving the page after a layout (" .. way .. "): a reload, and the setup again at the page it was going to",
+		function()
+			wow.login({ setupSeen = LATEST })
+			Start()
+			wow.slash("/serene layout")
+			Card("healer"):Click()
+			local _, button = Seen(way)
+			button:Click()
+			ok(wow.reloaded, "reloaded")
+			ok(Seen("Where things are"), "the page stays until the reload")
+			eq(ns.db.setupResume, to)
+			clean()
+		end)
+end
+
+test("leaving the page with no layout chosen: no reload", function()
+	wow.login({ setupSeen = LATEST })
+	Start()
+	wow.slash("/serene layout")
+	local _, next = Seen("Next")
+	next:Click()
+	ok(Seen("Two keys"), "the next page")
+	no(wow.reloaded)
+	SereneSetup:Hide()
+	no(wow.reloaded, "closed: nothing owed")
+	clean()
+end)
+
+test("closing the window after a layout: a reload, the setup not again", function()
+	wow.login({ setupSeen = LATEST })
+	Start()
+	wow.slash("/serene layout")
+	Card("horizon"):Click()
+	SereneSetup:Hide()
 	ok(wow.reloaded, "reloaded")
+	eq(ns.db.setupResume, nil, "nothing to come back to")
+	no(said("didn't reload"), "nothing said while the reload comes")
+	clean()
+end)
+
+test("a reload that doesn't come is said, and so is a fight while the layout still waits for it", function()
+	wow.login({ setupSeen = LATEST })
+	Start()
+	wow.fight(true)
+	wow.fight(false)
+	no(said("waiting for its reload"), "no layout, nothing to say")
+	wow.slash("/serene layout")
+	Card("mirror"):Click()
+	SereneSetup:Hide()
+	ok(wow.reloaded, "a reload asked for")
+	wow.advance(1.5) -- (the interface still here: the reload didn't come)
+	ok(said("didn't reload"), "said")
+	wow.fight(true)
+	ok(said("waiting for its reload"), "said as the fight starts")
+	wow.fight(false)
+	clean()
+end)
+
+test("a refused layout changes nothing, and the page leaves without a reload", function()
+	wow.login({ setupSeen = LATEST })
+	Start()
+	wow.slash("/serene layout")
+	manager:Show()
+	Card("healer"):Click()
+	manager:Hide()
+	ok(said("close Edit Mode first"))
+	eq(ns.LayoutNow(), "own")
+	local _, next = Seen("Next")
+	next:Click()
+	no(wow.reloaded)
+	clean()
+end)
+
+test("after a layout's reload the setup opens at the page it was going to, once", function()
+	wow.login({ setupSeen = LATEST, setupResume = "keys" })
+	Start()
+	wow.advance(2.5)
+	ok(Seen("Two keys"), "that page")
+	eq(ns.db.setupResume, nil, "only this once")
+	local _, back = Seen("Back")
+	back:Click()
+	ok(Seen("Where things are"), "back to the layouts, no reload owed")
+	no(wow.reloaded)
 	clean()
 end)
 

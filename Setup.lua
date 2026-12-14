@@ -2,11 +2,13 @@ local _, ns = ...
 local Safe, Clean = ns.Safe, ns.Clean
 
 -- Serene's setup: a small window of glass in the middle of the screen. On the account's first login it walks through
--- Serene in a few pages: a welcome, how much of Serene (three presets: all of it, always in view, a light touch), where
--- things are (Layouts.lua's arrangements of the screen, or your own), then fading, the compass and top bar, the bars
--- and frames, the chat and tooltips, bags and merchants, each already set by the preset; at the end a reload when
--- something chosen needs one. After an update that brings something new, only what's new: its
--- settings, each with its switch. The rows are the settings panel's own and apply at once, as there.
+-- Serene in five pages: a welcome, how much of Serene (three presets: all of it, always in view, a light touch, which
+-- set everything else), where things are (Layouts.lua's arrangements of the screen, or your own, shown at once with
+-- the whole interface in sight, nothing faded: leaving the page or closing the window then reloads, and the setup
+-- comes back at the page it was going to), two keys (the names over heads, and Peek, held or pressed; each offering
+-- the key for this keyboard), and the end, with a reload when something chosen needs one. After an update that
+-- brings something new, only what's new: its settings, each with its switch. The rows are the settings panel's own and
+-- apply at once, as there.
 -- /serene setup and /serene news open it again, /serene layout at where things are (and buttons on the panel's
 -- General page).
 
@@ -23,7 +25,7 @@ local BOTTOM = 72    -- under the page: the dots and the buttons
 local CARD_GAP = 8
 
 local kit = ns.SettingsKit or {}
-local Header, Toggle, Choice, Slider, Note = kit.Header, kit.Toggle, kit.Choice, kit.Slider, kit.Note
+local Header, Toggle, Choice, Note, Key = kit.Header, kit.Toggle, kit.Choice, kit.Note, kit.Key
 local Label = kit.Label
 
 -- The presets: what each sets, the rest of the keys any of them touches going back to Serene's defaults (so picking
@@ -63,6 +65,8 @@ end
 local function Hints()
 	if ns.HintsDirty then ns.HintsDirty() end
 end
+
+local PEEK = { { "hold", "While held" }, { "latch", "A press, then another" } }
 
 -- What each version brought: its settings as rows, newest last. A version with nothing to switch has no entry.
 local NEWS = {
@@ -121,71 +125,31 @@ local function Newer(a, b)
 	return false
 end
 
--- The setup's pages: the words at the top, then rows of the panel's controls (or the presets' cards).
+-- The setup's pages: the words at the top, then rows of the panel's controls (or the presets' cards). Everything a
+-- preset sets is on the panel's pages, not here: a few choices, and Serene ready.
 local PAGES = {
 	{ key = "welcome", title = "Welcome to Serene",
 		text = "A calm interface: the game's own frames on dark glass, and what you don't need fades away until it matters. A few pages set it up; every choice can be changed later with /serene.",
 		build = function(c)
 			Note(c, "The chat, unit frames, action bars and buffs restyled in place.")
-			Note(c, "Serene's own bags, bank and merchant.")
-			Note(c, "The Peek key (Key Bindings, AddOns): everything in sight while held.")
+			Note(c, "Serene's own bags, bank, merchant and mailbox.")
+			Note(c, "How the screen is arranged, and two keys.")
 		end },
 	{ key = "preset", title = "How much Serene",
-		text = "Start from one of these. The next pages are already set by it; change what you like there." },
+		text = "Start from one of these. Fading, the compass, the bars, the chat and the bags are set by it; /serene has each of them on a page of its own." },
 	{ key = "layout", title = "Where things are",
-		text = "An arrangement of the screen, put in place at once as an Edit Mode layout of this character's called Serene. Edit Mode moves anything further; your own layout is a card away." },
-	{ key = "fade", title = "Fading",
-		text = "What you don't need goes away, and comes back under the mouse, in a fight, with a target or while casting.",
+		text = "An arrangement of the screen, put in place at once as an Edit Mode layout of this character's called Serene, with everything in sight while you choose. Edit Mode moves anything further; your own layout is a card away." },
+	{ key = "keys", title = "Two keys",
+		text = "One hides or shows the names over heads, the other brings the whole interface into view. Each offers the key for your keyboard: click to take it, or click a key and press another.",
 		build = function(c)
-			Toggle(c, "Fade what you don't need", "fade")
-			Toggle(c, "Everything fades when you are idle", "idle")
-			Toggle(c, "Hide the quest tracker", "tracker", { note = "a key brings it back" })
-		end },
-	{ key = "top", title = "Compass and top bar",
-		text = "The minimap as a compass, and a band at the top with the zone, your gold, your bags and the time.",
-		build = function(c)
-			Choice(c, "The compass shows", "compass", { { "hover", "Under the mouse" }, { "world", "Always, but in towns" } },
-				{ depends = { "fade", "groups.minimap" } })
-			Toggle(c, "The top bar", "top")
-			Choice(c, "The top bar shows", "topShow",
-				{ { "hover", "Under the mouse" }, { "calm", "Away in fights" }, { "always", "Always" } },
-				{ depends = { "top", "fade" } })
-		end },
-	{ key = "frames", title = "Bars and frames",
-		text = "The game's own action bars, unit frames and buffs made calm: their art away, flat bars on glass, round icons.",
-		build = function(c)
-			Toggle(c, "Serene's action bars", "actionBars", { note = "reload" })
-			Choice(c, "Their buttons", "barStyle", { { "classic", "Classic" }, { "glass", "Glass" }, { "round", "Round" } },
-				{ depends = { "actionBars", "barStyleSame" } })
-			Toggle(c, "Fade what isn't ready", "barReady", { note = "cooldown, range, mana" })
-			Toggle(c, "Glow on buttons worth using", "hints", { note = "food, a missing buff", after = Hints })
-			Toggle(c, "Serene's unit frames", "units", { note = "reload" })
-			Toggle(c, "Your cast bar made calm", "castBar", { note = "reload" })
-			Toggle(c, "Serene's buffs and debuffs", "auras", { note = "reload" })
-		end },
-	{ key = "chat", title = "Chat and tooltips",
-		text = "Each message on a soft glass of its own, fading after a while; fewer and shorter lines for loot and channels.",
-		build = function(c)
-			Toggle(c, "Chat in glass", "chat", { note = "reload" })
-			Slider(c, "Messages stay", "lineTime", 5, 300, 5, kit.Seconds, { depends = { "chat" } })
-			Toggle(c, "Short channel tags  [G] [1]", "tags", { depends = { "chat" } })
-			Toggle(c, "Loot and rolls in few lines", "loot", { depends = { "chat" } })
-			Toggle(c, "Public channels wait during fights", "calm", { depends = { "chat" } })
-			Toggle(c, "Calm tooltips", "tooltip", { note = "glass, Shift for more" })
-		end },
-	{ key = "bags", title = "Bags and merchants",
-		text = "Serene's own windows for the bags, the bank and the merchant; at every merchant, junk sold and gear repaired.",
-		build = function(c)
-			Toggle(c, "Serene's bags and bank", "bags", { note = "reload" })
-			Toggle(c, "Serene's merchant window", "merchant")
-			Toggle(c, "Serene's mail window", "mail")
-			Toggle(c, "Sell the junk", "sellJunk", { note = "greys, the bags' Junk" })
-			Toggle(c, "Repair everything", "autoRepair")
-			Toggle(c, "Counts in item tooltips", "bagCounts", { note = "bank, alts", depends = { "bags" } })
+			Key(c, "Names over heads", "SERENE_NAMES", { suggest = ns.KeyFor("names") })
+			Key(c, "Peek: everything in view", "SERENE_PEEK", { suggest = ns.KeyFor("peek") })
+			Choice(c, "The Peek key", "peek", PEEK)
+			Note(c, "Held, for a look; or a press, and everything stays in sight until the next. A right click on a key: none.")
 		end },
 	{ key = "done", title = "Ready",
 		build = function(c)
-			Note(c, "/serene: every setting, on pages of its own.")
+			Note(c, "/serene: every setting, on pages of its own: fading, the compass and top bar, the bars, the chat, the bags.")
 			Note(c, "/serene setup: these pages again.")
 		end },
 }
@@ -349,6 +313,12 @@ local function BuildSetup()
 				p.height = Cards(p.body, PresetCards())
 			elseif def.key == "layout" then
 				p.height = Cards(p.body, LayoutCards())
+				-- (a layout settles with a reload: said quietly, under the cards)
+				local note = Label(p.body, "The interface reloads once as you leave this page, if the layout changed.",
+					"GameFontHighlightSmall", MUTED)
+				note:SetWidth(ROWS)
+				note:SetPoint("TOPLEFT", p.body, "TOPLEFT", 0, -p.height - 2)
+				p.height = p.height + 2 + (Clean(Safe(note.GetStringHeight, note)) or 12)
 			elseif def.build then
 				p.height = ns.SettingsRows(p.body, ROWS, def.build)
 			end
@@ -424,10 +394,28 @@ local function Show(p)
 	Paint()
 end
 
+-- (a reload that doesn't come, the interface still here a moment later: said, since a layout's taint stays until one)
+local function Reload()
+	ReloadUI()
+	C_Timer.After(1, function() ns.Print("the interface didn't reload: type /reload to settle what you chose") end)
+end
+
 local function Finish()
 	finished = true
 	window:Hide()
-	if NeedsReload() then ReloadUI() end
+	if NeedsReload() then Reload() end
+end
+
+-- To another of the setup's pages; with a layout put in place, by way of a reload that settles it (the setup opens at
+-- that page again after it).
+local function Go(to)
+	if ns.LayoutChanged and ns.LayoutChanged() then
+		ns.db.setupResume = setupPages[to].def.key
+		finished = true
+		return Reload()
+	end
+	index = to
+	Show(setupPages[index])
 end
 
 local function Window()
@@ -456,15 +444,11 @@ local function Window()
 	forward:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD, 24)
 	forward:SetScript("OnClick", function()
 		if mode == "news" or index == #setupPages then return Finish() end
-		index = index + 1
-		Show(setupPages[index])
+		Go(index + 1)
 	end)
 	back = Pill(window, false)
 	back:SetPoint("RIGHT", forward, "LEFT", -8, 0)
-	back:SetScript("OnClick", function()
-		index = math.max(1, index - 1)
-		Show(setupPages[index])
-	end)
+	back:SetScript("OnClick", function() Go(math.max(1, index - 1)) end)
 	-- (on the welcome page: nothing changed, the window away; after it: straight to the last page)
 	skip = CreateFrame("Button", nil, window)
 	skip:SetHeight(22)
@@ -478,17 +462,28 @@ local function Window()
 			finished = true
 			return window:Hide()
 		end
-		index = #setupPages
-		Show(setupPages[index])
+		Go(#setupPages)
 	end)
 
-	-- (closed some other way with a reload still owed: a word in the chat)
+	-- (closed some other way: a layout put in place settles with a reload now; a setting read at login, a word in the
+	-- chat)
 	window:SetScript("OnHide", function()
-		if not finished and NeedsReload() then ns.Print("some of what you chose comes with a /reload") end
+		if finished then return end
+		if ns.LayoutChanged and ns.LayoutChanged() then return Reload() end
+		if NeedsReload() then ns.Print("some of what you chose comes with a /reload") end
 	end)
 end
 
--- (mode: "setup", its pages from the first; "news", what's new; "layout", the setup at where things are)
+-- Whether the setup is open, and its page's key (or "news"): Fade shows everything on the layouts' page, Modes never
+-- rests while it is open.
+function ns.SetupOpen()
+	if not (window and window:IsShown()) then return false end
+	local p = mode == "setup" and setupPages and setupPages[index]
+	return true, p and p.def.key or mode
+end
+
+-- (mode: "setup", its pages from the first; "news", what's new; a page's key, the setup at that page: "layout", where
+-- things are)
 function ns.OpenSetup(which)
 	if not (ns.db and ns.SettingsRows and Toggle) then return end
 	Window()
@@ -501,7 +496,7 @@ function ns.OpenSetup(which)
 		mode, index = "setup", 1
 		if not setupPages then BuildSetup() end
 		for i, p in ipairs(setupPages) do
-			if which == "layout" and p.def.key == "layout" then index = i end
+			if p.def.key == which then index = i end
 		end
 		Show(setupPages[index])
 	end
@@ -513,7 +508,9 @@ local function Init()
 	since = ns.db.setupSeen
 	local latest = NEWS[#NEWS][1]
 	local open
-	if ns.fresh then
+	if ns.db.setupResume then
+		open, ns.db.setupResume = ns.db.setupResume, nil -- (a layout's reload, on the way to that page)
+	elseif ns.fresh then
 		open = "setup"
 	elseif Newer(latest, since) then
 		open = "news"

@@ -22,6 +22,7 @@ local Safe, Clean, GetVar, SetVar = ns.Safe, ns.Clean, ns.GetVar, ns.SetVar
 -- tooltip under the mouse.
 -- A tile's icons are sized from its height and Edit Mode's "Debuff Size" and "Buff Size", and follow both when they
 -- change (out of a fight). Its name moves in to the debuffs' margin.
+-- While Edit Mode is open, every lane is shown full (samples, by hand), to see how far it can reach.
 --   (on Serene's page: Unit frames, "Their auras", a reload to switch; "What they lack of yours", "A second row when
 --   full", live)
 
@@ -66,6 +67,8 @@ local pending = false  -- what you can remove changed in a fight: the filters ag
 local iconsLater = false -- the game's tile icons to switch once the fight is over (a reload in a fight)
 local due = false      -- the missing buffs to be looked at again
 local rebuilt = 0      -- frames given new containers (Edit Mode's sizes, the second row, what you can remove)
+local sampling = false -- Edit Mode open: every lane drawn full by hand, the containers put away
+local sampleProblem    -- why a frame's samples couldn't be drawn (then its containers stay)
 local canRemove = {}
 
 local IsRegion, IsSecret = ns.IsRegion, ns.IsSecret
@@ -144,7 +147,7 @@ local function Container(parent, unit, kind, size, most, line, gap, onTile)
 	if not Enabled(kind) then pcall(c.SetAuraGroupEnabled, c, kind, false) end
 	if unit then pcall(c.SetUnit, c, unit) end
 	if c.SetEnabled then pcall(c.SetEnabled, c, true) end
-	c:SetShown(unit ~= nil)
+	c:SetShown(unit ~= nil and not sampling)
 	c.sereneLine = line -- (the row's length, for the flow set where the lane is placed)
 	return c
 end
@@ -334,11 +337,86 @@ local function Name(tile)
 	pcall(name.SetJustifyH, name, "LEFT")
 end
 
--- (a lane's container at its place, flowing from that corner, rows as long as its own)
+-- Edit Mode: every lane full ------------------------------------------------------------------------------------------
+
+-- (while Edit Mode is open the game hands the lanes' containers a few samples of its own, yours on every frame: the
+-- containers are put away meanwhile, and each lane is drawn full by hand, in its place, as many as it may show. Only a
+-- picture: no clicks, no tooltips.)
+local DISPEL_KINDS = { "Magic", "Curse", "Disease", "Poison", "None" }
+
+-- The kinds a lane's samples take in turn: those you can remove, the rest (every kind when you can remove none).
+local function SampleKinds(kind)
+	local list = {}
+	for _, k in ipairs(DISPEL_KINDS) do
+		local yours = canRemove[k] and true or false
+		if (kind == "removable" and yours) or (kind == "other" and not yours) then list[#list + 1] = k end
+	end
+	return #list > 0 and list or DISPEL_KINDS
+end
+
+-- A lane's samples painted and laid out from its corner, rows as long as its own; the lane as large as they reach,
+-- as a container is, so the next along its row hangs from its end.
+local function Arrange(lane, flow, across, down)
+	local s = lane.sereneSample
+	local look = Look()
+	local colors = ns.AuraKindColors and ns.AuraKindColors(look) or {}
+	local step = s.element + s.gap
+	local x, y = across == "Right" and 1 or -1, down == "Up" and 1 or -1
+	for index, icon in ipairs(s.icons) do
+		if icon.p and ns.AuraIcon then
+			local c = icon.kind and colors[icon.kind]
+			ns.AuraIcon.Sample(icon.p, ns.AuraIcon.Picture(icon.kind or "short", index), c and { c:GetRGBA() } or nil,
+				(index * 0.27) % 0.9)
+		end
+		icon.b:ClearAllPoints()
+		icon.b:SetPoint(flow, lane, flow, x * ((index - 1) % s.per) * step, y * math.floor((index - 1) / s.per) * step)
+	end
+	local across_, rows = math.min(#s.icons, s.per), math.ceil(#s.icons / s.per)
+	lane:SetSize(math.max(1, across_ * step - s.gap), math.max(1, rows * step - s.gap))
+end
+
+-- A lane's sample: count icons of a kind (Serene's own, UnitAuras' make), per to a row.
+local function SampleLane(frame, kind, size, count, per, gap)
+	local lane = CreateFrame("Frame", nil, frame)
+	lane:SetFrameLevel((Clean(Safe(frame.GetFrameLevel, frame)) or 0) + 4)
+	local harmful = kind ~= "mine"
+	local make = ns.AuraIconMaker and ns.AuraIconMaker(kind, size, harmful)
+	local kinds = harmful and SampleKinds(kind) or nil
+	local s = { element = Element(size, harmful), gap = gap, per = math.max(1, per), icons = {} }
+	for index = 1, count do
+		local b = CreateFrame("Frame", nil, lane)
+		s.icons[index] = { b = b, p = make and make(b), kind = kinds and kinds[(index - 1) % #kinds + 1] }
+	end
+	lane.sereneSample = s
+	lane:Hide()
+	return lane
+end
+
+-- A frame's sample lanes for its plan now (made again when it changes, as its containers are).
+local function Samples(frame, h)
+	local plan = Plan(frame, h)
+	if h.sample and h.sample.key == plan.key then return h.sample.lanes end
+	if h.sample then
+		for _, lane in pairs(h.sample.lanes) do lane:Hide() end
+	end
+	local lanes = {}
+	for _, kind in ipairs({ "removable", "other", "mine" }) do
+		local count = plan.row[kind]
+		if count and count > 0 then
+			lanes[kind] = SampleLane(frame, kind, plan.sizes[kind], count * plan.lines, count, plan.gap)
+		end
+	end
+	h.sample = { key = plan.key, lanes = lanes }
+	return lanes
+end
+
+-- (a lane at its place, flowing from that corner, rows as long as its own: a container, laid out by the game, or a
+-- sample of one, laid out here the same way)
 local function Lane(c, flow, across, down, ...)
 	if not c then return end
 	c:ClearAllPoints()
 	c:SetPoint(...)
+	if c.sereneSample then return Arrange(c, flow, across, down) end
 	Flow(c, flow, FLOW and FLOW[across], FLOW and FLOW[down], c.sereneLine)
 end
 
@@ -350,10 +428,7 @@ local function HealthOf(frame)
 	return IsRegion(bar) and bar or nil
 end
 
-local function PlaceCard(frame, h)
-	local health = HealthOf(frame)
-	if not health then return end
-	local lanes = h.lanes
+local function CardLanes(health, lanes)
 	Lane(lanes.removable, "TOPLEFT", "Right", "Down", "TOPLEFT", health, "TOPRIGHT", CARD_DOCK, 0)
 	if lanes.removable then
 		Lane(lanes.other, "TOPLEFT", "Right", "Down", "TOPLEFT", lanes.removable, "TOPRIGHT", CARD_GAP, 0)
@@ -361,6 +436,13 @@ local function PlaceCard(frame, h)
 		Lane(lanes.other, "TOPLEFT", "Right", "Down", "TOPLEFT", health, "TOPRIGHT", CARD_DOCK, 0)
 	end
 	Lane(lanes.mine, "BOTTOMLEFT", "Right", "Up", "BOTTOMLEFT", health, "TOPRIGHT", CARD_DOCK, 1)
+end
+
+local function PlaceCard(frame, h, samples)
+	local health = HealthOf(frame)
+	if not health then return end
+	CardLanes(health, h.lanes)
+	if samples then CardLanes(health, samples) end
 	if h.row and not InCombatLockdown() then
 		h.row:ClearAllPoints()
 		h.row:SetPoint("BOTTOMLEFT", health, "TOPRIGHT", CARD_DOCK + Heals(h) * (h.heals + CARD_GAP), 1)
@@ -372,14 +454,7 @@ end
 -- more (those you can remove from the left, the others hanging from their end, your heals from the right), the health
 -- text centred, the name at the top left. (The row of missing buffs is a secure frame's parent: it moves only out of a
 -- fight, when Ghosts draws it again; it goes after your heals.)
-local function Place(frame)
-	if not active or IsSecret(frame) or type(frame) ~= "table" then return end
-	local h = holders[frame]
-	if not h then return end
-	Rebuild(frame, h)
-	if not h.tile then return PlaceCard(frame, h) end
-	local tile, lanes = frame, h.lanes
-	local foot = Foot(tile)
+local function TileLanes(tile, lanes, foot)
 	Lane(lanes.removable, "BOTTOMLEFT", "Right", "Up", "BOTTOMLEFT", tile, "BOTTOMLEFT", SIDE, foot)
 	if lanes.removable then
 		Lane(lanes.other, "BOTTOMLEFT", "Right", "Up", "BOTTOMLEFT", lanes.removable, "BOTTOMRIGHT", GAP, 0)
@@ -387,6 +462,23 @@ local function Place(frame)
 		Lane(lanes.other, "BOTTOMLEFT", "Right", "Up", "BOTTOMLEFT", tile, "BOTTOMLEFT", SIDE, foot)
 	end
 	Lane(lanes.mine, "BOTTOMRIGHT", "Left", "Up", "BOTTOMRIGHT", tile, "BOTTOMRIGHT", -INSET, foot)
+end
+
+local function Place(frame)
+	if not active or IsSecret(frame) or type(frame) ~= "table" then return end
+	local h = holders[frame]
+	if not h then return end
+	Rebuild(frame, h)
+	-- (in Edit Mode its samples too, in the containers' place)
+	local samples = sampling and Samples(frame, h) or nil
+	if h.sample then
+		for _, lane in pairs(h.sample.lanes) do lane:SetShown(samples ~= nil) end
+	end
+	if not h.tile then return PlaceCard(frame, h, samples) end
+	local tile = frame
+	local foot = Foot(tile)
+	TileLanes(tile, h.lanes, foot)
+	if samples then TileLanes(tile, samples, foot) end
 	Text(tile, h)
 	Name(tile)
 	if h.row and not InCombatLockdown() then
@@ -516,7 +608,7 @@ local function Draw(frame, h, list)
 	end
 	for index = #list + 1, #h.ghosts do h.ghosts[index]:Hide() end
 	row:SetSize(math.max(1, #list * (element + GAP)), element)
-	row:SetShown(#list > 0)
+	row:SetShown(#list > 0 and not sampling) -- (in Edit Mode the lanes are samples, full: nothing beside them)
 end
 
 local function Ghosts()
@@ -599,7 +691,7 @@ local function Follow(tile, unit)
 			pcall(c.SetUnit, c, unit)
 			pcall(c.UpdateAllAuras, c)
 		end
-		pcall(c.SetShown, c, unit ~= nil)
+		pcall(c.SetShown, c, unit ~= nil and not sampling)
 	end
 	Soon()
 end
@@ -620,6 +712,31 @@ local function Filter()
 		end
 		pcall(Place, frame) -- (something removable now, or nothing more: the lanes made again)
 	end
+end
+
+-- Edit Mode opened (the samples in, the containers and the missing buffs away) or closed (the other way round). Never
+-- in a fight.
+local function Sampling(open)
+	if not active then return end
+	open = (open and not InCombatLockdown()) and true or false
+	if open == sampling then return end
+	sampling = open
+	for frame, h in pairs(holders) do
+		for _, c in ipairs(h.containers or {}) do pcall(c.SetShown, c, h.unit ~= nil and not open) end
+		if open and h.row then h.row:Hide() end
+		local ok, why = xpcall(function() Place(frame) end, ns.Traced)
+		-- (drawn, or if that fails its containers back, never nothing; why said once)
+		if not ok and open then
+			for _, c in ipairs(h.containers or {}) do pcall(c.SetShown, c, h.unit ~= nil) end
+			why = tostring(why)
+			if not sampleProblem then
+				ns.Print("party auras: Edit Mode's samples couldn't be drawn: " .. why:match("^[^\n]*"))
+				ns.Keep("probeSamples", "party auras: " .. why)
+			end
+			sampleProblem = why:match("^[^\n]*")
+		end
+	end
+	if not open then Ghosts() end
 end
 
 local function Refresh()
@@ -677,11 +794,15 @@ local function Init()
 		pcall(missing.RegisterEvent, missing, event)
 	end
 	missing:SetScript("OnEvent", function(_, event, unit)
-		if event == "PLAYER_REGEN_DISABLED" then return PutGhostsAway() end
+		if event == "PLAYER_REGEN_DISABLED" then
+			Sampling(false) -- (Edit Mode's samples gone, the containers back, before the fight)
+			return PutGhostsAway()
+		end
 		if InCombatLockdown() then return end
 		if WATCH[event] and not Watched(unit) and unit ~= "player" then return end
 		Soon()
 	end)
+	ns.OnEditMode(Sampling)
 end
 
 -- /serene debug: the containers made, the game's holders put away.
@@ -726,6 +847,7 @@ function ns.PartyAurasDebug()
 	ns.Print(("party auras: %d tiles (%d rebuilt for Edit Mode's sizes), %d cards, %d of the game's holders away (%s); "
 		.. "%d missing buffs shown; you remove %s%s"):format(tiles, rebuilt, cards, silenced, table.concat(off, ", "), ghosts,
 		#kinds > 0 and table.concat(kinds, ", ") or "nothing", problem and (" — problem: " .. problem) or ""))
+	if sampleProblem then ns.Print("party auras: Edit Mode's samples failed: " .. sampleProblem) end
 end
 
 ns.PartyAurasHolders = function() return holders end -- (tests)

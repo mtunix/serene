@@ -167,20 +167,105 @@ test("the last page reloads only when a setting read at login changed", function
 	clean()
 end)
 
-test("Skip to the end, Back, and the pages in a fight", function()
+-- (the stub has no Edit Mode layouts here, so no page for them: spec/layouts.lua has it)
+test("the presets, the keys, then ready; Skip and Back; the setup open and on which page", function()
 	wow.login({ setupSeen = LATEST })
 	ns.OpenSetup("setup")
 	Press("Set up")
+	ok(Seen("How much Serene"), "the presets")
 	Press("Next")
-	ok(Seen("Fading"), "fading")
-	wow.fight(true)
-	Press("Fade what you don't need")
-	eq(ns.db.fade, false, "a row changes its setting")
+	ok(Seen("Two keys"), "the keys")
+	local open, page = ns.SetupOpen()
+	ok(open and page == "keys", "open, on the keys' page")
+	Press("Next")
+	ok(Seen("Ready"), "and ready")
 	Press("Back")
-	ok(Seen("How much Serene"), "back")
+	ok(Seen("Two keys"), "back")
+	Press("Back")
 	Press("Skip to the end")
-	ok(Seen("Ready"), "the last page")
+	ok(Seen("Ready"), "skipped to the last page")
+	SereneSetup:Hide()
+	no(ns.SetupOpen(), "closed")
+	clean()
+end)
+
+-- The key's pill on the keys page, by its row's words.
+local function Pill(words)
+	local _, row = Seen(words)
+	return assert(row and rawget(row, "pill"), "no key row " .. words)
+end
+
+test("the keys page: the names' key given at login, Peek's offered, another pressed, none on a right click", function()
+	wow.bindings = {}
+	wow.login({ setupSeen = LATEST })
+	eq(wow.bindings.SERENE_NAMES, "`", "the names' key, given at the first login")
+	ns.OpenSetup("keys")
+	local peek = Pill("Peek: everything in view")
+	eq(peek.text:GetText(), "Use ]", "Peek's key offered")
+	eq(Pill("Names over heads").text:GetText(), "`")
+	peek:Click()
+	eq(wow.bindings.SERENE_PEEK, "]", "taken with a click")
+	peek:Click()
+	eq(peek.text:GetText(), "Press a key")
+	wow.shift = true
+	peek:_Fire("OnKeyDown", "LSHIFT")
+	eq(peek.text:GetText(), "Press a key", "Shift alone is no key")
+	peek:_Fire("OnKeyDown", "P")
+	wow.shift = false
+	eq(wow.bindings.SERENE_PEEK, "SHIFT-P", "the key pressed, with Shift")
+	eq(GetBindingAction("]"), "", "the old one let go")
+	peek:Click()
+	peek:_Fire("OnKeyDown", "ESCAPE")
+	eq(wow.bindings.SERENE_PEEK, "SHIFT-P", "Escape keeps it")
+	peek:Click("RightButton")
+	eq(wow.bindings.SERENE_PEEK, nil, "a right click: none")
+	eq(peek.text:GetText(), "Use ]", "and the key offered again")
+	clean()
+end)
+
+test("a key taken from another binding says so; none set in a fight", function()
+	wow.bindings = { SERENE_NAMES = "`", TOGGLEBACKPACK = "]" }
+	wow.login({ setupSeen = LATEST })
+	ns.OpenSetup("keys")
+	local peek = Pill("Peek: everything in view")
+	wow.fight(true)
+	peek:Click()
+	eq(wow.bindings.SERENE_PEEK, nil, "not in a fight")
 	wow.fight(false)
+	peek:Click()
+	eq(wow.bindings.SERENE_PEEK, "]")
+	eq(wow.bindings.TOGGLEBACKPACK, nil, "taken from the backpack")
+	local said = false
+	for _, line in ipairs(wow.printed) do
+		if type(line) == "string" and line:find("] was TOGGLEBACKPACK's key: now Peek", 1, true) then said = true end
+	end
+	ok(said, "and said in the chat")
+	clean()
+end)
+
+test("the keys suggested follow the keyboard of the game's language: German's ^ and #", function()
+	local was = GetLocale
+	GetLocale = function() return "deDE" end
+	eq(ns.KeyFor("names"), "^")
+	eq(ns.KeyFor("peek"), "#")
+	wow.bindings = {}
+	wow.login({ setupSeen = LATEST })
+	eq(wow.bindings.SERENE_NAMES, "^", "the names' key given at login is German's")
+	GetLocale = function() return "koKR" end
+	eq(ns.KeyFor("names"), "`", "any other: the US keyboard's")
+	eq(ns.KeyFor("peek"), "]")
+	GetLocale = was
+	clean()
+end)
+
+test("the names' key isn't given when the key does something else, nor twice", function()
+	wow.bindings = { TOGGLEBACKPACK = "`" }
+	wow.login({ setupSeen = LATEST })
+	eq(wow.bindings.SERENE_NAMES, nil)
+	eq(wow.bindings.TOGGLEBACKPACK, "`", "the key left as it was")
+	wow.bindings = {}
+	wow.login(ns.db)
+	eq(wow.bindings.SERENE_NAMES, nil, "once per account")
 	clean()
 end)
 

@@ -14,13 +14,19 @@ local Safe, Clean = ns.Safe, ns.Clean
 --   - Time as a shape: the icon and its ring darken as the time runs out (the game's own swipe). The number in the
 --     last stretch (or always, or never), soft white in the last seconds.
 --   - World buffs (Songflower, Rallying Cry, Might of Stormwind, Darkmoon Faire, Dire Maul...) on a shelf of their
---     own, a fuller gold ring, their time always shown.
+--     own, a fuller gold ring, their time always shown. Folded into the one running out soonest, "+7" on it for the
+--     others; the mouse over it spreads them all out, and they fold again a moment after it leaves (out of a fight).
 --   - Debuffs by what you can do: those you can remove (your class's cleanse, learned) first, in their kind's colour;
 --     the rest after them, a quiet grey ring.
 --   - What is missing: your class's buffs that have dropped (Hints.lua knows them) as faint grey icons beside the
 --     row; a click casts it (out of a fight).
 -- Under the mouse the game's tooltip; right click cancels (the game's own button does it, in a fight too).
--- Fade.lua fades it with the buffs. Everything on Serene's page ("Buffs"); /serene aurasmove to place them.
+-- Where Edit Mode puts the game's buff frame, growing as it is set there (Icon Wrap up or down, Icon Direction left or
+-- right): over your frame, up from it. Its rows as wide as Edit Mode's box for it (Icon Limit, Icon Size, Padding).
+-- The debuffs beyond them, by your portrait, at Edit Mode's debuff frame (as that is set) or where you put them.
+-- While Edit Mode is open, a full raid's auras are shown (samples, by hand, as
+-- many as the game shows), to see how far the rows reach. Fade.lua fades it with the buffs. Everything on Serene's page ("Buffs");
+-- /serene aurasmove to place them.
 
 local MEDIA = "Interface\\AddOns\\Serene\\Media\\"
 local DISC = MEDIA .. "AuraDisc" -- (one soft-edged circle: a missing buff's mask and ring)
@@ -31,11 +37,13 @@ local GREY = { 0.52, 0.52, 0.55 }
 local TRIM = 0.08                -- the icon's baked-in edge trimmed away, on each side
 local GAP = 5                    -- between two icons
 local ROW_GAP = 5                -- between two rows
+local ARROW = 15                 -- the game's collapse arrow, the buff frame's right 15 (Edit Mode's box leaves it out)
 local SMALL_GAP = 4
 local TIME_GAP = 2               -- between an icon and its time under it
 local ON_EDGE = 1                -- the time on the icon: this far above its lower edge
 local COUNT_AT = { 2, -1 }        -- the count from the icon's lower right
 local LOW = 10                   -- the last seconds: the time in soft white
+local LINGER = 0.5               -- the world buffs spread out this long after the mouse leaves them
 local GHOST_DIM = 0.8            -- (a missing buff: its own icon in grayscale, a little dimmed)
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -76,6 +84,12 @@ local canRemove = {}
 local ghosts, ghostIcons = {}, {}
 local movers
 local pending = false       -- something to apply once out of the fight
+local folded = false        -- the world shelf folded into its first icon
+local worldCount            -- the world buffs you carry (read out of a fight, kept through one; nil: never read)
+local feel                  -- the frame over the world buffs that feels the mouse
+local sampling = false      -- Edit Mode open: a full raid's auras drawn by hand, the containers put away
+local samples               -- the frames those rows are drawn on
+local sampleProblem         -- why they couldn't be drawn (then the containers stay, with the game's few samples)
 
 local function S(key, fallback)
 	local value = ns.db and ns.db[key]
@@ -225,6 +239,26 @@ local function Dress(button, p)
 	end
 end
 
+-- (on the folded world buff: how many more it stands for, "+7", gold at its top right; nil or none: hidden)
+local function Badge(button, p, more)
+	if not p.more then
+		if not more or more < 1 then return end
+		p.more = p.words:CreateFontString(nil, "OVERLAY")
+		local font = Clean(select(1, Safe(GameFontNormalSmall.GetFont, GameFontNormalSmall))) or STANDARD_TEXT_FONT
+		pcall(p.more.SetFont, p.more, font, 10, "OUTLINE")
+		p.more:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+		p.more:SetPoint("TOPRIGHT", button, "TOPRIGHT", 3, 2)
+	end
+	local shown = more ~= nil and more >= 1
+	p.more:SetText(shown and ("+" .. more) or "")
+	p.more:SetShown(shown)
+end
+
+-- (how many more the folded world buff stands for: nil when not folded, or not known)
+local function More()
+	return folded and worldCount and worldCount - 1 or nil
+end
+
 -- An icon the container just made: Serene's parts on it, handed to the game (yours: a time, and a right click
 -- cancels).
 local function Maker(kind)
@@ -237,6 +271,7 @@ local function Maker(kind)
 		pcall(button.SetTooltipAnchorPoint, button, "ANCHOR_BOTTOMLEFT")
 		local ok, why = pcall(Dress, button, p)
 		if not ok then problem = problem or ("an icon: " .. tostring(why)) end
+		if kind == "world" then Badge(button, p, More()) end
 	end
 end
 
@@ -253,12 +288,23 @@ local function Container(name)
 	return c
 end
 
-local function Flow(c, anchor, horizontal)
+-- Room under the lowest row for its time, when the rows grow up. (The game sets each icon at its cell's corner, the
+-- bottom one then: the time hanging under an icon falls in the empty top of the cell below it, and under the lowest
+-- row, out of the container but for this.)
+local function Lift()
+	local look = Style()
+	local _, _, timed = Measure("full", look)
+	return Under(look, timed)
+end
+
+-- (a container laid out from its corner: from a left one rightward, from a bottom one upward)
+local function Flow(c, corner)
 	if not (FLOW and AXIS) then return end
-	pcall(c.SetFlowLayoutAnchorPoint, c, anchor)
-	pcall(c.SetFlowLayoutGrowthDirection, c, horizontal, FLOW.Down)
+	local up = corner:find("BOTTOM") ~= nil
+	pcall(c.SetFlowLayoutAnchorPoint, c, corner)
+	pcall(c.SetFlowLayoutGrowthDirection, c, corner:find("LEFT") and FLOW.Right or FLOW.Left, up and FLOW.Up or FLOW.Down)
 	pcall(c.SetFlowLayoutAxis, c, AXIS.Horizontal)
-	pcall(c.SetFlowLayoutPadding, c, 0, 0, 0, 0)
+	pcall(c.SetFlowLayoutPadding, c, 0, 0, 0, up and Lift() or 0)
 end
 
 local function Element(kind)
@@ -266,23 +312,25 @@ local function Element(kind)
 	return size + 2 * width * ns.Pixel(UIParent)
 end
 
-local function Layout(kind, order, newLine)
+-- (each cell is tall enough for the time hanging under its icon, so the next row starts below it)
+local function Cell(kind)
 	local look = Style()
 	local _, _, timed = Measure(kind, look)
+	return Element(kind) + Under(look, timed)
+end
+
+local function Layout(kind, order, newLine)
 	local element = Element(kind)
-	-- (each cell is tall enough for the time hanging under its icon, so the next row starts below it)
-	return { elementWidth = element, elementHeight = element + Under(look, timed),
+	return { elementWidth = element, elementHeight = Cell(kind),
 		elementSpacing = kind == "small" and SMALL_GAP or GAP,
 		lineSpacing = ROW_GAP, groupSpacing = GAP, groupLineSpacing = ROW_GAP,
 		forceNewLine = newLine and true or false, layoutIndex = order }
 end
 
 local function EnchantLayout()
-	local look = Style()
-	local _, _, timed = Measure("enchant", look)
 	local element = Element("enchant")
 	return { placement = ENCHANT_PLACE and ENCHANT_PLACE.BeforeAuraGroups or nil, elementWidth = element,
-		elementHeight = element + Under(look, timed), elementSpacing = GAP }
+		elementHeight = Cell("enchant"), elementSpacing = GAP }
 end
 
 -- What each group shows (filters the game applies: by spell, by how long an aura lasts, by its kind).
@@ -361,36 +409,109 @@ end
 
 -- Placing them ---------------------------------------------------------------------------------------------------------
 
-local function PlaceHolders()
-	local perRow = Num("auraPerRow", 12, 3, 30)
-	buffs:ClearAllPoints()
+-- (the buffs dragged somewhere with /serene aurasmove: then Edit Mode's buff frame has no say)
+local function Dragged()
 	local at = S("auraAt", nil)
-	if type(at) == "table" and at[1] then
-		buffs:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", at[1], at[2])
+	return type(at) == "table" and at[1] ~= nil
+end
+
+-- Which way one of Edit Mode's aura frames grows (up, right): its "Icon Wrap" up or down and its "Icon Direction" left
+-- or right, which the game keeps on the frame's own container.
+local function Ways(frame)
+	local inner = type(frame) == "table" and rawget(frame, "AuraContainer")
+	if type(inner) ~= "table" then return false, false end
+	return Clean(rawget(inner, "addIconsToTop")) == true, Clean(rawget(inner, "addIconsToRight")) == true
+end
+
+-- Which way the buffs grow: as Edit Mode's buff frame is set. Where you dragged them, down and to the left from their
+-- top right, the corner their mover saves.
+local function Grow()
+	if Dragged() then return false, false end
+	return Ways(_G.BuffFrame)
+end
+
+-- The corner rows start from: "TOPRIGHT" for down and to the left.
+local function Corner(up, right) return (up and "BOTTOM" or "TOP") .. (right and "LEFT" or "RIGHT") end
+
+-- How wide Edit Mode's box for one of its aura frames is: the game sizes the frame by its Icon Limit, Icon Size and
+-- Padding, and the buff frame's right 15 is its collapse arrow, which the box leaves out. nil: unreadable.
+local function Box(frame, arrow)
+	if type(frame) ~= "table" or type(frame.GetWidth) ~= "function" then return nil end
+	local width = Clean(Safe(frame.GetWidth, frame))
+	if type(width) ~= "number" or width - arrow <= 0 then return nil end
+	return width - arrow
+end
+
+-- How long a line may grow: as wide as Edit Mode's box for the buff frame, so the rows (the small one too) wrap where
+-- its box ends. Where you dragged them, auraPerRow icons of full size.
+local function BuffLine()
+	local box = not Dragged() and Box(_G.BuffFrame, ARROW)
+	return box or Num("auraPerRow", 12, 3, 30) * (Element("full") + GAP)
+end
+
+-- The debuffs' lines: as wide as Edit Mode's box for the debuff frame at it, as the buffs' under them; by your portrait
+-- or where you put them, auraPerRow debuffs.
+local function DebuffLine()
+	local where = S("auraDebuffAt", "buffs")
+	local box = (where == "game" and Box(_G.DebuffFrame, 0)) or (where == "buffs" and not Dragged()
+		and Box(_G.BuffFrame, ARROW))
+	return box or Num("auraPerRow", 12, 3, 30) * (Element("removable") + GAP)
+end
+
+-- Where the buffs stand: the anchor of their corner. (Kept apart from the container, whose own place reads back secret:
+-- Edit Mode's samples stand by the same anchor.)
+local function BuffsAt()
+	local up, right = Grow()
+	local corner = Corner(up, right)
+	local at = S("auraAt", nil)
+	if Dragged() then
+		return "TOPRIGHT", UIParent, "TOPRIGHT", at[1], at[2]
 	elseif _G.BuffFrame then
-		buffs:SetPoint("TOPRIGHT", _G.BuffFrame, "TOPRIGHT", 0, 0)
-	else
-		buffs:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -205, -13) -- (about where the game's buff frame sits)
+		-- (the corner the game's own icons start from, so a buff frame set over your frame grows up from it; a right
+		-- one short of the collapse arrow, at the edge of Edit Mode's box)
+		return corner, _G.BuffFrame, corner, right and 0 or -ARROW, 0
 	end
-	Flow(buffs, "TOPRIGHT", FLOW and FLOW.Left)
-	pcall(buffs.SetFlowLayoutMaximumLineSize, buffs, perRow * (Element("full") + GAP))
-	debuffs:ClearAllPoints()
+	return "TOPRIGHT", UIParent, "TOPRIGHT", -205, -13 -- (about where the game's buff frame sits)
+end
+
+-- Where the debuffs stand: at Edit Mode's debuff frame, from the corner its own icons would start at; by their top left
+-- beside your portrait, or where you dragged them. nil: beyond the buffs' last row (under them, or over them when they
+-- grow up, your buffs nearest your frame).
+local function DebuffsAt()
 	local where = S("auraDebuffAt", "buffs")
 	local player = _G.PlayerFrame
-	if where == "portrait" and player then
-		debuffs:SetPoint("TOPLEFT", player, "BOTTOMLEFT", 8, -6)
-		Flow(debuffs, "TOPLEFT", FLOW and FLOW.Right)
+	if where == "game" and _G.DebuffFrame then
+		local corner = Corner(Ways(_G.DebuffFrame))
+		return corner, _G.DebuffFrame, corner, 0, 0
+	elseif where == "portrait" and player then
+		return "TOPLEFT", player, "BOTTOMLEFT", 8, -6
 	elseif where == "free" then
 		local pos = S("auraDebuffFree", nil)
 		local x = type(pos) == "table" and pos[1] or UIParent:GetWidth() / 2
 		local y = type(pos) == "table" and pos[2] or -300
-		debuffs:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
-		Flow(debuffs, "TOPLEFT", FLOW and FLOW.Right)
-	else
-		debuffs:SetPoint("TOPRIGHT", buffs, "BOTTOMRIGHT", 0, -ROW_GAP)
-		Flow(debuffs, "TOPRIGHT", FLOW and FLOW.Left)
+		return "TOPLEFT", UIParent, "TOPLEFT", x, y
 	end
-	pcall(debuffs.SetFlowLayoutMaximumLineSize, debuffs, perRow * (Element("removable") + GAP))
+	return nil
+end
+
+-- The corner the debuffs' rows start from: the one they stand by, or the buffs' when they hang from them.
+local function DebuffCorner() return DebuffsAt() or Corner(Grow()) end
+
+local function PlaceHolders()
+	local up, right = Grow()
+	local corner = Corner(up, right)
+	buffs:ClearAllPoints()
+	buffs:SetPoint(BuffsAt())
+	Flow(buffs, corner)
+	pcall(buffs.SetFlowLayoutMaximumLineSize, buffs, BuffLine())
+	debuffs:ClearAllPoints()
+	if DebuffsAt() then
+		debuffs:SetPoint(DebuffsAt())
+	else
+		debuffs:SetPoint(corner, buffs, Corner(not up, right), 0, up and ROW_GAP or -ROW_GAP)
+	end
+	Flow(debuffs, DebuffCorner())
+	pcall(debuffs.SetFlowLayoutMaximumLineSize, debuffs, DebuffLine())
 end
 
 -- How many icons of each kind show now (out of a fight; nil: unreadable). The game's own frame count also holds its
@@ -434,49 +555,169 @@ local function Counted()
 	return counts
 end
 
--- How wide the top row of buffs is (out of a fight, when the counts can be read): the layout's own steps, its first
--- line only. nil: unknown.
-local function TopRowWidth()
-	local counts = Shown() or Counted()
-	if not counts then return nil end
-	local steps = { { counts.enchant or 0, Element("enchant"), GAP, 0, false } }
-	for _, g in ipairs(BUFF_GROUPS) do
-		local n = Enabled(g[1]) and (counts[g[1]] or 0) or 0
-		-- (a new line where Layout tells the game to start one: the game starts it whenever anything, the enchants
-		-- too, was placed before it)
-		steps[#steps + 1] = { n, Element(g[1]), g[1] == "small" and SMALL_GAP or GAP, GAP, g[3] }
+-- The game's flow layout, run by hand (its own is out of reach): steps of icons, { kind, how many, the gap between two,
+-- the gap before the group, whether it starts a line of its own }, along lines no longer than most. Gives each icon's
+-- place ({ kind, x, y }: along its line from the corner the rows start at, and that line's distance from the first)
+-- and each line ({ width, tall: its largest icon, cell: its tallest cell, at: its distance from the first }). It has
+-- to agree with Layout: a group starts a new line where Layout tells the game to (the game does whenever anything, the
+-- enchants too, was placed before it), and a line is as tall as its tallest cell, the time under an icon included. It
+-- copies the game's flow-layout rules and would need to follow any change there.
+local function Lines(steps, most)
+	local places, lines = {}, {}
+	local now = { width = 0, tall = 0, cell = 0, at = 0 }
+	local line, placed = 0, false
+	local function Wrap()
+		lines[#lines + 1] = now
+		now = { width = 0, tall = 0, cell = 0, at = now.at + now.cell + ROW_GAP }
+		line = 0
 	end
-	local most = Num("auraPerRow", 12, 3, 30) * (Element("full") + GAP)
-	local line, placed, spacing = 0, false, 0
 	for _, step in ipairs(steps) do
-		local n, width, between, before, newLine = step[1], step[2], step[3], step[4], step[5]
+		local kind, n, between, before, newLine = step[1], step[2], step[3], step[4], step[5]
 		if n > 0 then
-			if placed then
-				if newLine then break end
-				if before > 0 then
-					if line > 0 and line + before > most then break end
-					line = line + before
+			local width, cell = Element(kind), Cell(kind)
+			if placed and line > 0 then
+				if newLine then
+					Wrap()
+				elseif before > 0 then
+					if line + before > most then Wrap() else line = line + before end
 				end
 			end
 			for _ = 1, n do
 				local next_ = line > 0 and line + width or width
-				if line > 0 and next_ > most then return line - spacing end
-				line, spacing, placed = next_ + between, between, true
+				if line > 0 and next_ > most then
+					Wrap()
+					next_ = width
+				end
+				places[#places + 1] = { kind = kind, x = next_ - width, y = now.at }
+				now.width = next_
+				now.tall = math.max(now.tall, width) -- (icons are square)
+				now.cell = math.max(now.cell, cell)
+				line, placed = next_ + between, true
 			end
 		end
 	end
-	return placed and (line - spacing) or 0
+	if placed then lines[#lines + 1] = now end
+	return places, lines
 end
 
--- (the missing ones just left of the top row: the container's own width is its widest row, and secret)
+-- The buffs' steps for so many of each kind: the enchants, then the groups in their order, those switched off empty.
+local function BuffSteps(counts)
+	local steps = { { "enchant", counts.enchant or 0, GAP, 0, false } }
+	for _, g in ipairs(BUFF_GROUPS) do
+		steps[#steps + 1] = { g[1], Enabled(g[1]) and (counts[g[1]] or 0) or 0, g[1] == "small" and SMALL_GAP or GAP, GAP,
+			g[3] }
+	end
+	return steps
+end
+
+local function DebuffSteps(counts)
+	local steps = {}
+	for _, g in ipairs(DEBUFF_GROUPS) do
+		steps[#steps + 1] = { g[1], Enabled(g[1]) and (counts[g[1]] or 0) or 0, GAP, GAP, g[3] }
+	end
+	return steps
+end
+
+-- How wide the top row of buffs is, the line they start on, and how tall its icons (out of a fight, when the counts can
+-- be read). nil: unknown.
+local function TopRow()
+	local counts = Shown() or Counted()
+	if not counts then return nil end
+	-- (the world shelf as it is being folded or spread out: the icons shown may not have caught up yet)
+	if folded then
+		counts.world = math.min(counts.world or 0, 1)
+	elseif worldCount then
+		counts.world = worldCount
+	end
+	local _, lines = Lines(BuffSteps(counts), BuffLine())
+	local top = lines[1]
+	if not top then return 0, 0 end
+	return top.width, top.tall
+end
+
+-- (the missing ones just beyond the top row, the line the buffs start on: the container's own size is its widest row
+-- and all its lines, and secret. Growing up, that line is the lowest, its icons' tops the room for their time and
+-- their own height up.)
 local function PlaceGhostRow()
 	if not (ghostRow and buffs) or InCombatLockdown() then return end
 	ghostRow:ClearAllPoints()
-	local width = TopRowWidth()
+	local up, right = Grow()
+	local side = right and 1 or -1
+	local width, tall = TopRow()
 	if width then
-		ghostRow:SetPoint("TOPRIGHT", buffs, "TOPRIGHT", -(width + (width > 0 and GAP or 0)), 0)
+		ghostRow:SetPoint(Corner(false, right), buffs, Corner(up, right), side * (width + (width > 0 and GAP or 0)),
+			up and (Lift() + tall) or 0)
 	else
-		ghostRow:SetPoint("TOPRIGHT", buffs, "TOPLEFT", -GAP, 0)
+		ghostRow:SetPoint(Corner(false, right), buffs, Corner(up, not right), side * GAP,
+			up and (Lift() + Element("full")) or 0)
+	end
+end
+
+-- World buffs folded (out of a fight) -----------------------------------------------------------------------------------
+
+-- (the world shelf folds when it holds more than one; with the shelf off there is none to fold)
+local function Folding() return S("auraWorldFold", true) and S("auraWorld", true) and true or false end
+
+-- (how many world buffs you carry, read out of a fight and kept through one: they seldom change in one)
+local function Recount()
+	local counts = Counted()
+	if counts then worldCount = counts.world or 0 end
+end
+
+-- The frame that feels the mouse over the world buffs: laid over where they stand, from the buffs' anchor as the game
+-- lays them out (the game's icons take no scripts of an addon's, and the container's own place reads back secret),
+-- a gap wider all round so the mouse may cross from one to the next. Not under the mouse itself: the game's icons keep
+-- their tooltips and their right click. Shown only while there is something to spread out or fold, out of a fight.
+local function Feel()
+	if not feel then return end
+	local counts = Counted()
+	if not (counts and Folding() and not sampling and not Fighting() and (worldCount or 0) > 1) then
+		feel:Hide()
+		return
+	end
+	counts.world = folded and 1 or worldCount
+	local near, far, low, high
+	local size = Element("world")
+	for _, place in ipairs((Lines(BuffSteps(counts), BuffLine()))) do
+		if place.kind == "world" then
+			near, far = math.min(near or place.x, place.x), math.max(far or 0, place.x + size)
+			low, high = math.min(low or place.y, place.y), math.max(high or 0, place.y + size)
+		end
+	end
+	if not near then
+		feel:Hide()
+		return
+	end
+	local up, right = Grow()
+	local point, relative, relativePoint, x, y = BuffsAt()
+	feel:ClearAllPoints()
+	feel:SetPoint(point, relative, relativePoint, x + (right and 1 or -1) * (near - GAP),
+		y + (up and (Lift() + low - GAP) or -(low - GAP)))
+	feel:SetSize(far - near + 2 * GAP, high - low + 2 * GAP)
+	feel:Show()
+end
+
+-- Fold the world shelf into its first icon (the one running out soonest), or spread it out: the game's own icons
+-- either way, through the most the group may show. Out of a fight only; one starting folds it first.
+local function Fold(fold)
+	if not active or InCombatLockdown() then return end
+	folded = (fold and Folding()) and true or false
+	pcall(buffs.SetAuraGroupMaxFrameCount, buffs, "world", folded and 1 or math.huge)
+	for button, p in pairs(made) do
+		if p.kind == "world" then Badge(button, p, More()) end
+	end
+	Feel()
+	PlaceGhostRow()
+end
+
+-- (the mouse looked for every frame while the frame is shown: over it, spread out; off it a moment, folded again)
+local lastOver = 0
+local function Watch(self)
+	if Clean(Safe(self.IsMouseOver, self)) then
+		lastOver = GetTime()
+		if folded then Fold(false) end
+	elseif not folded and GetTime() - lastOver >= LINGER then
+		Fold(true)
 	end
 end
 
@@ -555,17 +796,49 @@ local function Tip(icon)
 	GameTooltip:Show()
 end
 
-local function GhostIcon(index)
-	local b = ghostIcons[index]
-	if b then return b end
-	b = CreateFrame("Button", "SereneAuraGhost" .. index, ghostRow, "SecureActionButtonTemplate")
-	b:RegisterForClicks("AnyUp", "AnyDown") -- (both: it acts on whichever the game's key-down setting says)
+-- (a missing one's parts: its ring, its picture, round)
+local function GhostParts(b)
 	b.ring = b:CreateTexture(nil, "BACKGROUND", nil, -1)
 	b.ring:SetAllPoints()
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.mask = b:CreateMaskTexture()
 	pcall(b.mask.SetTexture, b.mask, DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	b.mask:SetAllPoints(b.icon)
+end
+
+-- (a faint grey copy of its picture in a faint ring, the size of a full one)
+local function PaintGhost(b, picture, element, ring, look)
+	b:SetSize(element, element)
+	b.icon:ClearAllPoints()
+	b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", ring, -ring)
+	b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -ring, ring)
+	b.icon:SetTexture(picture or QUESTION)
+	b.icon:SetTexCoord(TRIM, 1 - TRIM, TRIM, 1 - TRIM)
+	b.icon:SetDesaturated(true)
+	b.icon:SetVertexColor(GHOST_DIM, GHOST_DIM, GHOST_DIM)
+	if look.round and not b.masked then
+		b.masked = pcall(b.icon.AddMaskTexture, b.icon, b.mask)
+	elseif not look.round and b.masked then
+		pcall(b.icon.RemoveMaskTexture, b.icon, b.mask)
+		b.masked = false
+	end
+	b.ring:SetTexture(look.round and DISC or FLAT)
+	b.ring:SetVertexColor(LINE[1], LINE[2], LINE[3], 0.5)
+	b.ring:SetShown(ring > 0)
+end
+
+-- How large a missing one is, and its ring.
+local function GhostSize(look, region)
+	local ring = (look.ring == "all" and look.width or 0) * ns.Pixel(region)
+	return Num("auraSize", 30, 16, 64) + 2 * ring, ring
+end
+
+local function GhostIcon(index)
+	local b = ghostIcons[index]
+	if b then return b end
+	b = CreateFrame("Button", "SereneAuraGhost" .. index, ghostRow, "SecureActionButtonTemplate")
+	b:RegisterForClicks("AnyUp", "AnyDown") -- (both: it acts on whichever the game's key-down setting says)
+	GhostParts(b)
 	b:SetScript("OnEnter", Tip)
 	b:SetScript("OnLeave", function(self)
 		if tipFrom ~= self then return end
@@ -585,40 +858,259 @@ local function Ghosts()
 	end
 	ghosts = list
 	local look = Style()
-	local size = Num("auraSize", 30, 16, 64)
-	local px = ns.Pixel(ghostRow)
-	local ring = (look.ring == "all" and look.width or 0) * px
-	local element = size + 2 * ring
+	local element, ring = GhostSize(look, ghostRow)
+	local _, right = Grow()
 	for index, g in ipairs(list) do
 		local b = GhostIcon(index)
 		b.ghost = g
 		b:SetAttribute("type1", g.spell and "spell" or nil)
 		b:SetAttribute("spell", g.spell)
-		b:SetSize(element, element)
+		PaintGhost(b, g.icon, element, ring, look)
 		b:ClearAllPoints()
-		b:SetPoint("TOPRIGHT", ghostRow, "TOPRIGHT", -(index - 1) * (element + GAP), 0)
-		b.icon:ClearAllPoints()
-		b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", ring, -ring)
-		b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -ring, ring)
-		b.icon:SetTexture(g.icon or QUESTION)
-		b.icon:SetTexCoord(TRIM, 1 - TRIM, TRIM, 1 - TRIM)
-		b.icon:SetDesaturated(true)
-		b.icon:SetVertexColor(GHOST_DIM, GHOST_DIM, GHOST_DIM)
-		if look.round and not b.masked then
-			b.masked = pcall(b.icon.AddMaskTexture, b.icon, b.mask)
-		elseif not look.round and b.masked then
-			pcall(b.icon.RemoveMaskTexture, b.icon, b.mask)
-			b.masked = false
-		end
-		b.ring:SetTexture(look.round and DISC or FLAT)
-		b.ring:SetVertexColor(LINE[1], LINE[2], LINE[3], 0.5)
-		b.ring:SetShown(ring > 0)
+		b:SetPoint(Corner(false, right), ghostRow, Corner(false, right),
+			(right and 1 or -1) * (index - 1) * (element + GAP), 0)
 		b:Show()
 	end
 	for index = #list + 1, #ghostIcons do ghostIcons[index]:Hide() end
 	ghostRow:SetSize(math.max(1, #list * (element + GAP)), element)
 	PlaceGhostRow()
-	ghostRow:SetShown(#list > 0)
+	ghostRow:SetShown(#list > 0 and not sampling) -- (in Edit Mode, the samples' own stand in their place)
+end
+
+-- Edit Mode: a full raid's auras --------------------------------------------------------------------------------------------
+
+-- (while Edit Mode is open the game hands its containers a few samples of its own, too few to show how far the rows can
+-- reach: Serene's containers are put away meanwhile, and a full raid's auras are drawn by hand where the game would lay
+-- them out, the debuffs and the missing buffs where they would stand. Only a picture: no clicks, no tooltips.)
+local DISPEL_KINDS = { "Magic", "Curse", "Disease", "Poison", "None" }
+local SAMPLE_LIST = { full = "short", kept = "charges", small = "long", world = "world", enchant = "enchant" }
+local SAMPLE_TIME = { full = { 7, 16, 28, 44, 75, 130 }, kept = { 420 }, world = { 5400 }, enchant = { 1500 },
+	removable = { 5, 12, 21 }, other = { 9, 17, 26, 38 } } -- (seconds left, in turn)
+-- How many: a full raid night, as many as the game shows (32 buffs, 16 debuffs): every world buff one can carry at
+-- once, the charges, a few short ones (heals over time, a shield, procs, a trinket), the rest long (the class buffs,
+-- an aura, Well Fed, a flask and elixirs); both enchants beside them, which don't count. Debuffs: a hard fight's.
+local MOST_BUFFS = 32
+local SAMPLE_WORLD, SAMPLE_KEPT, SAMPLE_SHORT = 8, 1, 6
+local SAMPLE_DEBUFFS = 8 -- (half you can remove, when you can remove any)
+local SAMPLE_GHOSTS = 3
+
+-- (a time as the game writes it, in its own words where it has them)
+local function Clock(seconds)
+	local ok, form, value = pcall(ns.G("SecondsToTimeAbbrev"), seconds)
+	if ok and type(form) == "string" and value then return form:format(value) end
+	if seconds < 60 then return tostring(seconds) end
+	if seconds < 3600 then return math.floor(seconds / 60) .. " m" end
+	return math.floor(seconds / 3600) .. " h"
+end
+
+-- The kinds a debuff group's samples take in turn: those you can remove, the rest (every kind when they aren't told
+-- apart).
+local function SampleKinds(kind)
+	local split = S("auraDispel", true) and next(canRemove)
+	local list = {}
+	for _, k in ipairs(DISPEL_KINDS) do
+		local yours = canRemove[k] and true or false
+		if (kind == "removable" and yours) or (kind == "other" and not (split and yours)) then list[#list + 1] = k end
+	end
+	return #list > 0 and list or DISPEL_KINDS
+end
+
+-- An icon showing the index-th sample of its kind: dressed as the container's own, then its picture, a debuff's ring
+-- in its kind's colour, some of its time gone, its time and count.
+local function Sample(b, p, kind, index, look)
+	p.kind = kind
+	Dress(b, p)
+	local list, color = SAMPLE_LIST[kind], nil
+	if Debuff(kind) then
+		local kinds = SampleKinds(kind)
+		list = kinds[(index - 1) % #kinds + 1]
+		local c = ByKind(kind) and KindColors(look)[list]
+		if c then color = { c:GetRGBA() } end
+	end
+	local count = (kind == "kept" and 3) or (kind == "full" and index == 2 and 2) or nil
+	AuraIcon.Sample(p, AuraIcon.Picture(list, index), color, (index * 0.27) % 0.9, count)
+	local times = SAMPLE_TIME[kind]
+	local left = times and times[(index - 1) % #times + 1]
+	local _, _, timed = Measure(kind, look)
+	if timed and left then
+		local shown = kind == "world" or S("auraTimeWhen", "soon") == "always" or left <= Num("auraSoon", 60, 5, 1800)
+		p.time:SetText(shown and Clock(left) or "")
+		local c = left <= LOW and SOFT or MUTED
+		p.time:SetTextColor(c[1], c[2], c[3])
+	end
+end
+
+local function SampleFrame()
+	local f = CreateFrame("Frame", nil, UIParent)
+	f:SetFrameStrata("LOW")
+	f:SetSize(1, 1)
+	f:Hide()
+	f.icons, f.ghosts = {}, {}
+	return f
+end
+
+-- (a container's rows drawn full on its stand-in, from the same corner, a lowest row growing up lifted as far; the
+-- stand-in as large as they reach, so what hangs from the container can hang from it. more: what the folded world
+-- buff stands for.)
+local function Fill(f, places, lines, corner, lift, look, more)
+	local up, right = corner:find("BOTTOM") ~= nil, corner:find("LEFT") ~= nil
+	local nth = {}
+	for index, place in ipairs(places) do
+		local icon = f.icons[index]
+		if not icon then
+			local b = CreateFrame("Frame", nil, f)
+			local p = AuraIcon.Make(b, {})
+			p.time = p.words:CreateFontString(nil, "OVERLAY")
+			icon = { b = b, p = p }
+			f.icons[index] = icon
+		end
+		nth[place.kind] = (nth[place.kind] or 0) + 1
+		Sample(icon.b, icon.p, place.kind, nth[place.kind], look)
+		Badge(icon.b, icon.p, place.kind == "world" and more or nil)
+		icon.b:ClearAllPoints()
+		icon.b:SetPoint(corner, f, corner, (right and 1 or -1) * place.x, up and (lift + place.y) or -place.y)
+		icon.b:Show()
+	end
+	for index = #places + 1, #f.icons do f.icons[index].b:Hide() end
+	local wide, last = 1, lines[#lines]
+	for _, line in ipairs(lines) do wide = math.max(wide, line.width) end
+	f:SetSize(wide, last and (lift + last.at + last.cell) or 1)
+end
+
+-- How many of each kind: MOST_BUFFS in all, those of a group switched off going where the game would show them (the
+-- charges and the long ones among the short without tiers; no world buffs, more long ones).
+local function SampleCounts()
+	local world = S("auraWorld", true) and SAMPLE_WORLD or 0
+	local counts = { enchant = 2, world = world }
+	if S("auraTiers", true) then
+		counts.kept, counts.full = SAMPLE_KEPT, SAMPLE_SHORT
+		counts.small = MOST_BUFFS - world - SAMPLE_KEPT - SAMPLE_SHORT
+	else
+		counts.full = MOST_BUFFS - world
+	end
+	local removable = Enabled("removable") and SAMPLE_DEBUFFS / 2 or 0
+	return counts, { removable = removable, other = SAMPLE_DEBUFFS - removable }
+end
+
+-- A full raid's auras, laid out as the game would: both enchants, the charges, every world buff, the short buffs, the
+-- long ones in the small row, the debuffs, and some missing buffs beyond the top row (Ghosts' and PlaceGhostRow's
+-- place).
+local function DrawSamples()
+	samples = samples or { buffs = SampleFrame(), debuffs = SampleFrame() }
+	local look = Style()
+	local up, right = Grow()
+	local corner = Corner(up, right)
+	local lift = up and Lift() or 0
+	local most = BuffLine()
+	local counts, debuffCounts = SampleCounts()
+	local more -- (folded as yours are)
+	if Folding() and counts.world > 1 then counts.world, more = 1, counts.world - 1 end
+	local places, lines = Lines(BuffSteps(counts), most)
+	-- (by the container's anchor, not the container: its place reads back secret, and it is hidden meanwhile)
+	local f = samples.buffs
+	f:ClearAllPoints()
+	f:SetPoint(BuffsAt())
+	Fill(f, places, lines, corner, lift, look, more)
+	local element, ring = GhostSize(look, f)
+	local top, side = lines[1], right and 1 or -1
+	local count = S("auraGhosts", true) and SAMPLE_GHOSTS or 0
+	for index = 1, count do
+		local g = f.ghosts[index]
+		if not g then
+			g = CreateFrame("Frame", nil, f)
+			GhostParts(g)
+			f.ghosts[index] = g
+		end
+		PaintGhost(g, AuraIcon.Picture("long", index), element, ring, look)
+		g:ClearAllPoints()
+		g:SetPoint(Corner(false, right), f, corner,
+			side * ((top and (top.width + GAP) or 0) + (index - 1) * (element + GAP)),
+			up and (lift + (top and top.tall or 0)) or 0)
+		g:Show()
+	end
+	for index = count + 1, #f.ghosts do f.ghosts[index]:Hide() end
+	f:Show()
+	-- (the debuffs beyond the buffs' rows when they hang from them, else where their own container stands)
+	local d = samples.debuffs
+	d:ClearAllPoints()
+	local hung = DebuffsAt() == nil
+	if hung then
+		d:SetPoint(corner, f, Corner(not up, right), 0, up and ROW_GAP or -ROW_GAP)
+	else
+		d:SetPoint(DebuffsAt())
+	end
+	local those, theirs = Lines(DebuffSteps(debuffCounts), DebuffLine())
+	local from = DebuffCorner()
+	Fill(d, those, theirs, from, from:find("BOTTOM") and Lift() or 0, look)
+	d:Show()
+end
+
+-- (drawn, or if that fails the containers back, never nothing; why said once in the chat and in /serene debug)
+local function Samples()
+	if not sampling then return end
+	local ok, why = xpcall(DrawSamples, ns.Traced)
+	if ok then return end
+	sampling = false
+	pcall(buffs.SetShown, buffs, true)
+	pcall(debuffs.SetShown, debuffs, true)
+	if samples then
+		samples.buffs:Hide()
+		samples.debuffs:Hide()
+	end
+	why = tostring(why)
+	if not sampleProblem then
+		ns.Print("buff frame: Edit Mode's samples couldn't be drawn: " .. why:match("^[^\n]*"))
+		ns.Keep("probeSamples", "buff frame: " .. why)
+	end
+	sampleProblem = why:match("^[^\n]*")
+	Ghosts()
+end
+
+-- Edit Mode opened (the samples in, the containers away) or closed (the other way round). Never in a fight.
+-- (what Edit Mode's samples came to, kept in probeSamples half a second after Edit Mode opens or closes: whether the
+-- containers went away, whether the samples show, where and how many)
+local function Probe(open, hid, from)
+	-- (each read cleaned: anything of the containers' may be secret, and a secret in the line makes it all secret)
+	local function N(v)
+		v = Clean(v)
+		return type(v) == "number" and ("%.0f"):format(v) or "?"
+	end
+	local function Seen(frame)
+		if not frame then return "none" end
+		local visible, shown = Clean(Safe(frame.IsVisible, frame)), Clean(Safe(frame.IsShown, frame))
+		if visible == nil or shown == nil then return "unreadable" end
+		return visible and "visible" or shown and "shown, unseen" or "hidden"
+	end
+	local line = ("buff frame: Edit Mode %s (heard by its %s; hiding the containers: %s); containers %s, %s"):format(
+		open and "opened" or "closed", tostring(from), tostring(hid), Seen(buffs), Seen(debuffs))
+	if samples then
+		local f, count = samples.buffs, 0
+		for _, icon in ipairs(f.icons) do if icon.b:IsShown() then count = count + 1 end end
+		line = line .. ("; samples %s, %d icons, at %s, %s (%s by %s), from %s"):format(Seen(f), count, N(f:GetLeft()),
+			N(f:GetTop()), N(f:GetWidth()), N(f:GetHeight()), tostring(Clean((f:GetPoint(1)))))
+	end
+	ns.Keep("probeSamples", line)
+end
+
+local function Sampling(open, from)
+	if not active then return end
+	open = (open and not InCombatLockdown()) and true or false
+	if open == sampling then return end
+	sampling = open
+	local hid = pcall(buffs.SetShown, buffs, not open)
+	pcall(debuffs.SetShown, debuffs, not open)
+	Feel() -- (none felt over the samples)
+	if open then
+		if ghostRow then ghostRow:Hide() end
+		Samples()
+	else
+		if samples then
+			samples.buffs:Hide()
+			samples.debuffs:Hide()
+		end
+		Ghosts()
+	end
+	C_Timer.After(0.5, function() pcall(Probe, open, hid, from) end)
 end
 
 -- Moving them --------------------------------------------------------------------------------------------------------------
@@ -678,7 +1170,7 @@ function ns.AuraMove()
 	local on = not list[1]:IsShown()
 	if on then
 		-- (each mover at its container's corner, then free to move on its own)
-		list[2].corner = (S("auraDebuffAt", "buffs") == "buffs") and "TOPRIGHT" or "TOPLEFT"
+		list[2].corner = DebuffCorner()
 		for _, m in ipairs(list) do
 			m:ClearAllPoints()
 			m:SetPoint(m.corner, m.target, m.corner, 0, 0)
@@ -730,6 +1222,21 @@ local function PutGameAway()
 	end
 end
 
+-- (Edit Mode's way for the buffs or debuffs to grow, or their box's width, changed while it is open: followed a frame
+-- later, once the game has set it on its own container and sized its frame)
+local regrowing = false
+local function Regrow()
+	if regrowing or not active then return end
+	regrowing = true
+	C_Timer.After(0, function()
+		regrowing = false
+		if InCombatLockdown() then pending = true return end
+		PlaceHolders()
+		Ghosts()
+		Samples()
+	end)
+end
+
 -- Starting, and the look changed -------------------------------------------------------------------------------------------
 
 local function Apply()
@@ -745,7 +1252,10 @@ local function Apply()
 	UpdateGroups(debuffs, DEBUFF_GROUPS)
 	if ENCHANT_SLOT then pcall(buffs.SetItemEnchantmentLayout, buffs, EnchantLayout()) end
 	for button, p in pairs(made) do pcall(Dress, button, p) end
+	Recount()
+	Fold(folded) -- (as it is, under the mouse too: spread out with none there, it folds a moment later)
 	Ghosts()
+	Samples()
 	FitMovers()
 end
 
@@ -769,6 +1279,10 @@ local function Init()
 	ghostRow = CreateFrame("Frame", "SereneAuraGhosts", UIParent, "DisableUntrustedLayoutScriptsTemplate")
 	ghostRow:SetSize(1, 1)
 	ghostRow:SetFrameStrata("LOW")
+	feel = CreateFrame("Frame", "SereneAuraWorld", UIParent)
+	feel:SetSize(1, 1)
+	feel:Hide()
+	feel:SetScript("OnUpdate", Watch)
 	PlaceHolders()
 	AddGroups(buffs, "HELPFUL", BUFF_GROUPS)
 	AddGroups(debuffs, "HARMFUL", DEBUFF_GROUPS)
@@ -781,7 +1295,17 @@ local function Init()
 		pcall(buffs.SetItemEnchantmentLayout, buffs, EnchantLayout())
 	end
 	PutGameAway()
+	Recount()
+	Fold(true)
 	Ghosts()
+	-- (Edit Mode's buff and debuff frames changed while it is open: which way they grow, and their box's width)
+	for _, frame in ipairs({ _G.BuffFrame, _G.DebuffFrame }) do
+		for _, name in ipairs({ "UpdateSystemSettingIconWrap", "UpdateSystemSettingIconDirection",
+			"UpdateSystemSettingIconLimit", "UpdateSystemSettingIconSize", "UpdateSystemSettingIconPadding",
+			"UpdateSystemSettingOrientation" }) do
+			if type(frame) == "table" and type(frame[name]) == "function" then pcall(hooksecurefunc, frame, name, Regrow) end
+		end
+	end
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "SPELLS_CHANGED",
 		"LEARNED_SPELL_IN_TAB", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED" }) do
@@ -792,6 +1316,9 @@ local function Init()
 	local waiting = false
 	events:SetScript("OnEvent", function(_, event)
 		if event == "PLAYER_REGEN_DISABLED" then
+			Sampling(false) -- (Edit Mode's samples gone, the containers back, before the fight)
+			Fold(true) -- (the world buffs folded before the fight: they can't be spread out or folded in one)
+			if feel then feel:Hide() end
 			-- (the missing ones put away before the fight locks them)
 			if ghostRow and not InCombatLockdown() then ghostRow:Hide() end
 			return
@@ -809,9 +1336,16 @@ local function Init()
 			waiting = false
 			if Fighting() then return end
 			if LearnShort() then pending = true end
-			if pending then Apply() else Ghosts() end
+			if pending then
+				Apply()
+			else
+				Recount()
+				Fold(folded) -- (the count on it, and where the mouse is felt)
+				Ghosts()
+			end
 		end)
 	end)
+	ns.OnEditMode(Sampling)
 end
 
 local function Refresh()
@@ -836,10 +1370,38 @@ function ns.AuraFrameDebug()
 	local kinds, short = {}, 0
 	for kind in pairs(canRemove) do kinds[#kinds + 1] = kind end
 	for _ in pairs(ShortSpells()) do short = short + 1 end
-	ns.Print(("buff frame: the game's containers; %s; %d missing; %d short buffs known; you remove: %s%s"):format(
-		#counts > 0 and table.concat(counts, ", ") or "counts secret in a fight", #ghosts, short,
+	-- (as Edit Mode is set, and as the container holds it: from which corner, which way new rows go)
+	local up, right = Grow()
+	local corner = Clean(Safe(buffs.GetFlowLayoutAnchorPoint, buffs))
+	local _, rows = Safe(buffs.GetFlowLayoutGrowthDirection, buffs)
+	rows = Clean(rows)
+	local laid = FLOW and rows ~= nil and (rows == FLOW.Up and "up" or rows == FLOW.Down and "down" or tostring(rows))
+	local world = not Folding() and "world buffs spread out"
+		or ("world buffs %s (%s carried; the mouse felt %s)"):format(folded and "folded" or "spread out",
+			worldCount and tostring(worldCount) or "none read", feel and feel:IsShown() and "over them" or "nowhere")
+	ns.Print(("buff frame: the game's containers, growing %s and to the %s (laid out from %s, rows %s); %s; %s;"
+		.. " %d missing; %d short buffs known; you remove: %s%s"):format(
+		up and "up" or "down", right and "right" or "left", tostring(corner or "?"), tostring(laid or "?"),
+		#counts > 0 and table.concat(counts, ", ") or "counts secret in a fight", world, #ghosts, short,
 		#kinds > 0 and table.concat(kinds, ", ") or "none", problem and (" — problem: " .. problem) or ""))
+	if samples and samples.buffs:IsShown() then
+		local count = 0
+		for _, f in ipairs({ samples.buffs, samples.debuffs }) do
+			for _, icon in ipairs(f.icons) do if icon.b:IsShown() then count = count + 1 end end
+		end
+		local f = samples.buffs
+		local function N(v)
+			v = Clean(v)
+			return type(v) == "number" and ("%.0f"):format(v) or "?"
+		end
+		ns.Print(("buff frame: Edit Mode's samples, %d icons; the buffs' at %s, %s (%s by %s), %s"):format(count,
+			N(f:GetLeft()), N(f:GetTop()), N(f:GetWidth()), N(f:GetHeight()),
+			Clean(f:IsVisible()) and "visible" or "not visible"))
+	end
+	if sampleProblem then ns.Print("buff frame: Edit Mode's samples failed: " .. sampleProblem) end
 end
 ns.AuraProbe = ns.AuraFrameDebug -- (/serene debug auras)
+ns.AuraSamples = function() return samples end -- (tests)
+ns.AuraParts = function(button) return made[button] end -- (tests)
 
 table.insert(ns.modules, { init = Init, refresh = Refresh })

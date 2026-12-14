@@ -276,6 +276,31 @@ test("the peek key: everything while it is held", function()
 	eq(MainMenuBar:GetAlpha(), 0)
 end)
 
+test("the peek key as a latch: a press for everything, the next for calm", function()
+	Calm({ peek = "latch" })
+	Serene_Peek("down")
+	Serene_Peek("up")
+	ok(ns.IsPeeking(), "still, once let go")
+	Run(3)
+	eq(MainMenuBar:GetAlpha(), 1)
+	Serene_Peek("down")
+	Serene_Peek("up")
+	no(ns.IsPeeking(), "the next press: calm")
+	Run(3)
+	eq(MainMenuBar:GetAlpha(), 0)
+end)
+
+test("the setup's page of layouts: everything; its other pages: as ever", function()
+	Calm()
+	ns.SetupOpen = function() return true, "layout" end
+	Run(0.3)
+	for _, f in ipairs({ MainMenuBar, PlayerFrame, BuffFrame, DebuffFrame }) do eq(f:GetAlpha(), 1, f:GetName()) end
+	ns.SetupOpen = function() return true, "keys" end
+	Run(3)
+	eq(MainMenuBar:GetAlpha(), 0)
+	ns.SetupOpen = nil
+end)
+
 test("Edit Mode open: everything", function()
 	Calm()
 	EditModeManagerFrame.IsEditModeActive = function() return true end

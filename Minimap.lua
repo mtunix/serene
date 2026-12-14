@@ -5,7 +5,9 @@ local Safe, Clean, Over = ns.Safe, ns.Clean, ns.Over
 -- * The game's own sharp round map (its engine cannot draw a half-seen edge), wrapped in a thin pale-gold ring
 --   with fine degree ticks, a soft shadow around it and a quiet vignette on its rim.
 -- * N, E, S and W just outside the ring (N in gold); with the game's "Rotate Minimap" option they turn with it.
--- * Under it, on a dark band fading at both ends: the zone in its color, where you stand and the time.
+-- * Under it, on a dark band fading at both ends: the zone in its color, where you stand and the time; or, with
+--   compassBand "foot", the band laid over the ring's foot like a plate, the zone on the ring's line, in place of the
+--   S: the compass then stands about 40 less tall.
 -- * No ring art, zone plate or clutter of the game's (its zoom, clocks, world map button, calendar, day and night...).
 -- * Three small round buttons on the ring ("satellites" in the code), in the compass's look, under the mouse:
 --   - the calendar: today's date, a gold dot for an invitation; the game's day and night in its glass (a warm glow and
@@ -37,6 +39,12 @@ local LETTER_COLOR = { 0.88, 0.87, 0.84 }
 local INK = ns.INK
 local HOVER_IN, HOVER_OUT, LINGER = 0.15, 0.4, 0.8 -- seconds: the round buttons coming, going, staying after the mouse
 local INFO_EVERY = 0.25 -- seconds between the band's words written again
+local INFO_WIDTH = 200  -- the band under the compass
+local INFO_HEIGHT = 36
+-- The band on the ring's foot: its top this far over the map's foot (the zone's words on the ring's line, the glass
+-- below the lower round buttons), and its glass darker, the ring not showing through it.
+local FOOT_UP, FOOT_DARK = 10, 0.85
+local INFO_DARK = 0.6
 local AGAIN = 2 -- seconds: buttons added by addons meanwhile, pieces the game showed again
 
 local ZONE_COLORS = { -- (by the game's word for the zone: GetZonePVPInfo)
@@ -57,6 +65,7 @@ local SKY = {
 }
 local SATELLITES = { calendar = 45, addons = 135, tracking = 315 } -- their place, degrees clockwise from north
 local ADDONS_LEFT = 225                           -- the addons' button when the panel opens to the left
+local MAIL_UP = 8                                 -- the mail lifted: the game's holder hangs its envelope low
 local FLY_SIZE, FLY_GAP, FLY_COLUMNS, FLY_PAD = 24, 6, 6, 8       -- the addons' panel (at most 6 a row)
 local FLY_ROWS = 4                                -- at most (more icons: wider rows)
 local FLY_AWAY = 7                                -- the panel's arc: its distance outside the round buttons
@@ -78,7 +87,7 @@ local flyShow = 0                -- the panel's opening, 0 (closed) to 1 (open)
 local flyH = -1                  -- the side it opens to: -1 left, 1 right (it grows up from its button)
 local hover, lastNear = 0, -math.huge -- the round buttons' opacity; when the mouse was last near the compass
 local letters = {}
-local laidWidth, laidFacing, laidSquare, laidH, laidV -- (what Layout last placed for: unchanged, it does nothing)
+local laidWidth, laidFacing, laidSquare, laidH, laidV, laidBand -- (what Layout last placed for: unchanged, it does nothing)
 
 local function Part(owner, key)
 	local value = type(owner) == "table" and owner[key] or nil
@@ -434,7 +443,33 @@ local function Side()
 	return (mx * ms > ux * us) and -1 or 1, (my * ms > uy * us) and -1 or 1
 end
 
--- Placed again when the map's size, its shape, its side of the screen or (rotating) your facing changes.
+-- The band's glass: dark across the middle, fading at both ends.
+local function Glass(dark)
+	local middle, left, right = info.glass[1], info.glass[2], info.glass[3]
+	middle:SetColorTexture(INK[1], INK[2], INK[3], dark)
+	ns.Gradient(left, INK, 0, dark)
+	ns.Gradient(right, INK, dark, 0)
+end
+
+-- The band: under the letters' circle, clear of the S, or laid over the ring's foot (round or square alike).
+local function PlaceInfo(width)
+	local foot = ns.db.compassBand == "foot"
+	info:ClearAllPoints()
+	if foot then
+		info:SetPoint("TOP", Minimap, "BOTTOM", 0, FOOT_UP)
+	else
+		info:SetPoint("TOP", Minimap, "BOTTOM", 0, -(width * (SCALE * LETTER_AT - 1) / 2 + 14))
+	end
+	Glass(foot and FOOT_DARK or INFO_DARK)
+end
+
+-- A letter under the band on the ring's foot (the S, or with a rotating map whichever passes there): not shown.
+local function UnderBand(x, y, width)
+	return ns.db.compassBand == "foot" and math.abs(x) < INFO_WIDTH / 2 and y < -(width / 2 - FOOT_UP - LETTER_ROOM)
+end
+
+-- Placed again when the map's size, its shape, its side of the screen, the band's place or (rotating) your facing
+-- changes.
 local function Layout()
 	local width = Clean(Safe(Minimap.GetWidth, Minimap))
 	if type(width) ~= "number" or width <= 0 then width = laidWidth or MAP_WIDTH end
@@ -445,18 +480,18 @@ local function Layout()
 	end
 	facing = math.floor(facing * 200 + 0.5) / 200 -- (in 1/200 radian, under a third of a degree: no work for nothing)
 	local h, v = Side()
-	if width == laidWidth and facing == laidFacing and square == laidSquare and h == laidH and v == laidV then return end
-	local resized = width ~= laidWidth or square ~= laidSquare or h ~= laidH or v ~= laidV
-	laidWidth, laidFacing, laidSquare, laidH, laidV = width, facing, square, h, v
+	local band = ns.db.compassBand
+	if width == laidWidth and facing == laidFacing and square == laidSquare and h == laidH and v == laidV
+		and band == laidBand then return end
+	local resized = width ~= laidWidth or square ~= laidSquare or h ~= laidH or v ~= laidV or band ~= laidBand
+	laidWidth, laidFacing, laidSquare, laidH, laidV, laidBand = width, facing, square, h, v, band
 	flyH = h
 	if resized then
 		deco:SetSize(width * SCALE, width * SCALE)
 		deco.ring:SetShown(not square)
 		deco.shadow:SetShown(not square)
 		SquareLines(width, square)
-		info:ClearAllPoints()
-		-- (just under the letters' circle, clear of the S)
-		info:SetPoint("TOP", Minimap, "BOTTOM", 0, -(width * (SCALE * LETTER_AT - 1) / 2 + 14))
+		PlaceInfo(width)
 		PlaceSatellites()
 		PlaceFly()
 	end
@@ -474,6 +509,7 @@ local function Layout()
 		end
 		letter.text:ClearAllPoints()
 		letter.text:SetPoint("CENTER", Minimap, "CENTER", x, y)
+		letter.text:SetShown(not UnderBand(x, y, width))
 	end
 end
 
@@ -519,31 +555,30 @@ end
 
 local function MakeInfo()
 	info = CreateFrame("Frame", nil, Minimap)
-	info:SetSize(200, 36)
+	info:SetSize(INFO_WIDTH, INFO_HEIGHT)
 	info:SetPoint("TOP", Minimap, "BOTTOM", 0, -20)
 	info:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 2)
 	info:EnableMouse(false)
-	local DARK, FADE = 0.6, 32
+	local FADE = 32
 	local middle = info:CreateTexture(nil, "BACKGROUND")
-	middle:SetColorTexture(INK[1], INK[2], INK[3], DARK)
 	middle:SetPoint("TOPLEFT", info, "TOPLEFT", FADE, 0)
 	middle:SetPoint("BOTTOMRIGHT", info, "BOTTOMRIGHT", -FADE, 0)
 	local left = info:CreateTexture(nil, "BACKGROUND")
 	left:SetPoint("TOPRIGHT", middle, "TOPLEFT")
 	left:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
 	left:SetWidth(FADE)
-	ns.Gradient(left, INK, 0, DARK)
 	local right = info:CreateTexture(nil, "BACKGROUND")
 	right:SetPoint("TOPLEFT", middle, "TOPRIGHT")
 	right:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
 	right:SetWidth(FADE)
-	ns.Gradient(right, INK, DARK, 0)
 	-- (a fine gold rule over the band, fading at its ends)
 	local rule = info:CreateTexture(nil, "BORDER")
 	rule:SetHeight(1)
 	rule:SetPoint("TOPLEFT", info, "TOPLEFT", FADE, 0)
 	rule:SetPoint("TOPRIGHT", info, "TOPRIGHT", -FADE, 0)
 	rule:SetColorTexture(NORTH_COLOR[1], NORTH_COLOR[2], NORTH_COLOR[3], 0.45)
+	info.glass = { middle, left, right }
+	Glass(INFO_DARK)
 	-- (a click: the game's clock and alarm; a right click: the calendar)
 	info:EnableMouse(true)
 	info:SetScript("OnMouseUp", function(_, button)
@@ -719,7 +754,7 @@ local function PlaceMail()
 	local x, y = SatellitePoint("mail")
 	placingMail = true
 	pcall(mail.ClearAllPoints, mail)
-	pcall(mail.SetPoint, mail, "CENTER", Minimap, "CENTER", x, y)
+	pcall(mail.SetPoint, mail, "CENTER", Minimap, "CENTER", x, y + MAIL_UP) -- (on one line with the addons' button)
 	pcall(mail.SetFrameLevel, mail, (Minimap:GetFrameLevel() or 1) + 4) -- (over the ring)
 	placingMail = false
 	if not mailHooked then

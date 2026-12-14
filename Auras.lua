@@ -1120,7 +1120,45 @@ local function DressIcon(button, p, look, size, width, how)
 	p.count:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
 end
 
-ns.AuraIcon = { Make = MakeIcon, Dress = DressIcon }
+-- Edit Mode's samples: auras for icons no container fills, so every row and lane can be shown full while the screen
+-- is laid out (the game's own samples are a handful). Classic spells, their pictures read from the game.
+local SAMPLES = {
+	short = { 139, 17, 774, 8936, 10060, 12042, 1044, 2983, 1719, 12328, 13750, 5277, 871, 498 }, -- Renew, a shield...
+	long = { 1243, 1459, 1126, 19740, 19742, 20217, 1038, 14752, 976, 588, 6673, 465, 7294, 19506, 13165, 467, 168 },
+	charges = { 324 }, -- Lightning Shield
+	world = { 22888, 16609, 24425, 15366, 22817, 22818, 22820, 23768 },
+	enchant = { 8232, 8024 }, -- Windfury, Flametongue
+	Magic = { 589, 118, 116, 8122, 853 },
+	Curse = { 702, 980, 1714, 18223 },
+	Disease = { 2944, 3427 },
+	Poison = { 3409, 2818, 13218, 744 },
+	None = { 772, 12294, 1715, 676 },
+}
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local SAMPLE_SPAN = 600 -- (a sample's whole time, of which its part gone is darkened)
+
+local pictures = {}
+local function Picture(list, index)
+	local ids = SAMPLES[list] or SAMPLES.short
+	local id = ids[((index or 1) - 1) % #ids + 1]
+	if pictures[id] == nil then
+		local file = type(C_Spell) == "table" and Clean(Safe(C_Spell.GetSpellTexture, id))
+		pictures[id] = file or Clean(Safe(_G.GetSpellTexture, id)) or QUESTION
+	end
+	return pictures[id]
+end
+
+-- A sample on an icon dressed as above that no container fills: its picture, its ring in a debuff kind's colour (or
+-- as dressed), the part of its time gone (0 to 1) darkened and held still, its count.
+local function SampleIcon(p, picture, color, gone, count)
+	p.icon:SetTexture(picture or QUESTION)
+	if color then p.ring:SetVertexColor(color[1], color[2], color[3], color[4] or 0.9) end
+	pcall(p.swirl.SetCooldown, p.swirl, GetTime() - (gone or 0) * SAMPLE_SPAN, SAMPLE_SPAN)
+	pcall(p.swirl.Pause, p.swirl)
+	p.count:SetText(count and tostring(count) or "")
+end
+
+ns.AuraIcon = { Make = MakeIcon, Dress = DressIcon, Sample = SampleIcon, Picture = Picture }
 
 -- Shared with Serene's own buff frame (AuraFrame.lua): the look chosen, the colours.
 function ns.SereneAuraFrame()

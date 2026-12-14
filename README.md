@@ -18,8 +18,8 @@ fight, cast, or move the mouse over it.
 ## What it does
 
 - **Fades the interface away** when you don't need it: the action bars, your card, the minimap, buffs, the menu and
-  the bags. Hold the Peek key to see everything at once. If you're idle or away for long enough, the whole interface
-  rests.
+  the bags. The Peek key shows everything at once, while you hold it or until you press it again. If you're idle or
+  away for long enough, the whole interface rests.
 - **Unit frames as cards**: a round portrait and flat bars on one piece of glass, plus a cast bar that shows lag,
   ticks and a flash when the cast lands. Party members get smaller cards with one long health bar and a thin power
   line; raid frames become tiles of glass in a hairline of gold, with round auras: what you can remove, your own heals
@@ -31,8 +31,8 @@ fight, cast, or move the mouse over it.
   ![The action bars' three looks: Classic, Glass and Round](docs/screenshots/bar-looks.jpg)
 - **Hints and buffs**: a missing class buff waits greyed out beside your auras, and one click casts it. The button
   that casts it glows gold on your bars, and so does food when you're not Well Fed. Short buffs stay full size with
-  their time, while long, steady ones fold into a small row. The keys learn too: a key you always press fades from
-  its button (the mouse brings it back), and one you still click stays bright. That one is a setting.
+  their time, while long, steady ones fold into a small row. The keys can learn too, if you switch it on: a key you
+  always press fades from its button (the mouse brings it back), and one you still click stays bright.
 
   ![A missing buff greyed out and its button glowing gold, food glowing, short buffs full size, long ones in a small row, keys you know faded](docs/screenshots/hints.jpg)
 
@@ -45,7 +45,7 @@ fight, cast, or move the mouse over it.
 
   ![Bags, bank, bag slots and "make room"](docs/screenshots/bags-bank.jpg)
 
-- **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant, and one click fills your quiver when he sells the ammo you shoot.
+- **The merchant** in one list, with search and buyback. Junk is sold and everything repaired at every merchant, Alt-right-click on an item in your bags sells every stack of it, and one click fills your quiver when he sells the ammo you shoot.
 - **The mailbox** in one list, the money in your mails summed up. Collect just the money, everything but the mails you locked, or all of it; a lock keeps a mail, everything from a sender, or a kind of mail (auction sold, expired...) in the mailbox. Write mail in the same window: your other characters and the names you wrote to a click away, every stack of an item attached with Shift-right-click.
 - **Flights timed**: the time left in a band under the top bar while you fly, sliding down under the menu when it shows (or at the cast bar), and each destination's time in the flight map's tooltips. Learned from your own flights; classic's times until you have flown a route.
 - **A top bar**: zone, coordinates, experience, money, bag space, gear, latency and the time in one glass band.
@@ -78,13 +78,13 @@ Serene is made for the Forever client only.
 
 ## Getting started
 
-On your first login a short setup asks how much Serene you want: all of it, its look with nothing fading, or a light
-touch that only calms the chat, the tooltips and the map. Each page after that is already set by your choice, so
-you can step through it or skip to the end. One page arranges the screen: the classic corners; the compass at the
-bottom in the middle with the action bars either side of it, your frames above it as a band, as a mirror, or around
-your party for healing; or everything low and level along the bottom. Each is an Edit Mode layout of its own, and
-your own layout is one click away (`/serene layout`). `/serene setup` opens it again, and
-`/serene` opens the settings.
+On your first login a short setup asks three things. First, how much Serene you want: all of it, its look with
+nothing fading, or a light touch that only calms the chat, the tooltips and the map. Second, how the screen is
+arranged, with the whole interface in view while you choose: the classic corners; the compass at the bottom in the
+middle with the action bars either side of it, your frames above it as a band, as a mirror, or around your party for
+healing; or everything low and level along the bottom. Each is an Edit Mode layout of its own, and your own layout
+is one click away (`/serene layout`). Third, two keys: one hides the names over heads, the other is Peek. Each one
+offers the right key for your keyboard. `/serene setup` opens the setup again, and `/serene` opens every setting.
 
 ![The setup window](docs/screenshots/setup.jpg)
 

@@ -150,7 +150,7 @@ end
 
 test("the settings panel's and the setup's controls name real settings of the right kind", function()
 	ok(#Panel() > 60, "found the panel's controls (" .. #Panel() .. ")")
-	ok(#Panel("Setup.lua") > 20, "found the setup's controls (" .. #Panel("Setup.lua") .. ")")
+	ok(#Panel("Setup.lua") > 10, "found the setup's controls (" .. #Panel("Setup.lua") .. ")")
 	local wrong = {}
 	local want = { Toggle = "boolean", Choice = "string", Slider = "number" }
 	for _, file in ipairs(ROWS) do
