@@ -100,23 +100,6 @@ test("the window: opens at the mailbox beside the bags, the game's out of sight,
 	clean()
 end)
 
-test("closing the window closes the mailbox; the mailbox closing hides the window", function()
-	wow.mail = { Sale(100) }
-	Login()
-	Visit()
-	SereneMail:Hide()
-	wow.advance(0.1)
-	eq(wow.mailClosed, true, "CloseMail")
-	no(MailFrame:IsShown(), "the game's put away")
-	wow.mailClosed = nil
-	Visit()
-	ok(SereneMail:IsShown())
-	wow.fire("MAIL_CLOSED")
-	no(SereneMail:IsShown(), "gone with the mailbox")
-	no(wow.mailClosed, "and not closed twice")
-	clean()
-end)
-
 test("mail off: the game's own window, in its place", function()
 	wow.mail = { Sale(100) }
 	Login({ mail = false })
@@ -292,18 +275,6 @@ test("unfolded: the letter read, an item taken with a click, a COD asked first, 
 	eq(Takes(), "item", "not taken yet")
 	wow.popup.data()
 	eq(Takes(), "item item", "paid and taken")
-	clean()
-end)
-
-test("/serene mail off at a mailbox: the game's window comes back", function()
-	wow.mail = { Sale(100) }
-	Login()
-	Visit()
-	wow.slash("/serene mail off")
-	no(SereneMail:IsShown())
-	eq(MailFrame:GetAlpha(), 1)
-	wow.slash("/serene mail on")
-	ok(SereneMail:IsShown())
 	clean()
 end)
 

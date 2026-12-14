@@ -15,8 +15,8 @@ local _, ns = ...
 --   Aside(frame, away, home)            one of the game's windows out of sight, still open; or back in its place
 --                                       (home: with no place of its own, where the game's left panel opens)
 --   Stand(spec)                         a window of the game's that Serene's stands in for through a visit (the
---                                       merchant's, the mailbox's): kept open, out of sight, out of the game's
---                                       panel layout while Serene's is used
+--                                       merchant's, the mailbox's): the visit followed, the game's window kept
+--                                       open, out of sight, out of the game's panel layout while Serene's is used
 
 local Window = {}
 ns.Window = Window
@@ -192,15 +192,21 @@ function Window.Aside(frame, away, home)
 	end
 end
 
+-- A visit: from the event that starts it (or the game's window showing, with opens) to the one that ends it (or the
+-- game's window put away). The stand keeps whether one is under way (stand.open), sets the game's window aside,
+-- shows Serene's and closes it again, and ends the visit with the game's own call when you close Serene's.
 -- spec: name (the game's window, a global), setting (Serene's window on), home (as Aside's), opens (its showing
--- starts a visit, should the event not have come yet); and the module's own: Open() (at it now), Visit(on),
--- Window() (Serene's, or nil before it is made), Make(), Place(), Draw().
+-- starts a visit, should the event not have come yet), starts and ends (the events, by name), interaction (the
+-- Enum.PlayerInteractionType of the visit: the interaction manager's events count only for it), quit (the game's
+-- function that ends the visit); and the module's own: Window() (Serene's, or nil before it is made), Make(),
+-- Place(), Draw(), Begin() (a visit starts, before its window shows), Finish() (it ends, before its window hides).
+-- Returns: open, Follow() (for init), Refresh() (the module's refresh), IsAside().
 function Window.Stand(spec)
-	local stand = { leaving = false } -- (leaving: Serene's window hidden by the visit's end, not by you: nothing to close)
+	local stand = { open = false }
+	local leaving = false -- (Serene's window hidden by the visit's end, not by you: nothing to close)
 	local function Frame() return G(spec.name) end
 	local function Wanted() return ns.On(spec.setting) end
-
-	function stand.Aside(away) Window.Aside(Frame(), away, spec.home) end
+	local function Aside(away) Window.Aside(Frame(), away, spec.home) end
 
 	function stand.IsAside()
 		local frame = Frame()
@@ -211,7 +217,7 @@ function Window.Stand(spec)
 	-- panels it takes the left place, and the windows opened beside it (professions, the spellbook) make room for a
 	-- window nobody sees; without a place it just shows and hides. Changed only while it is closed (a window the
 	-- layout has placed keeps its place until it closes).
-	function stand.Unlist()
+	local function Unlist()
 		local frame, set, windows = Frame(), G("SetUIPanelAttribute"), G("UIPanelWindows")
 		local listed = type(windows) == "table" and windows[spec.name]
 		if not (frame and set and listed) or frame:IsShown() then return end
@@ -220,47 +226,103 @@ function Window.Stand(spec)
 		Safe(set, frame, "area", area)
 	end
 
-	function stand.Close()
+	-- (closed by you, its cross or Escape: the visit ends, as with the game's window)
+	local function Make()
+		spec.Make()
+		spec.Window():HookScript("OnHide", function()
+			if not leaving and stand.open then Safe(G(spec.quit)) end
+		end)
+	end
+
+	local function Show()
+		if not spec.Window() then Make() end
+		local win = spec.Window()
+		if win:IsShown() then spec.Draw() else win:Show() end
+	end
+
+	local function Close()
 		local win = spec.Window()
 		if not (win and win:IsShown()) then return end
-		stand.leaving = true
+		leaving = true
 		win:Hide()
-		stand.leaving = false
+		leaving = false
+	end
+
+	local function Visit(on)
+		stand.open = on
+		if on then
+			if spec.Begin then spec.Begin() end
+			if not Wanted() then return end
+			Aside(true)
+			-- (the game's window may come a moment after the event, and the bags the game opens with it, to stand
+			-- beside)
+			C_Timer.After(0, function()
+				if not (stand.open and Wanted()) then return end
+				Aside(true)
+				local win = spec.Window()
+				if win and win:IsShown() then spec.Place() end
+			end)
+			Show()
+		else
+			if spec.Finish then spec.Finish() end
+			Close()
+		end
+	end
+
+	local function OnEvent(_, event, kind)
+		-- (the interaction manager's events, for every kind of visit: only this one's)
+		if event:find("^PLAYER_INTERACTION_MANAGER") then
+			local kinds = Enum and Enum.PlayerInteractionType
+			if not (kinds and spec.interaction and kinds[spec.interaction] ~= nil and kind == kinds[spec.interaction]) then
+				return
+			end
+		end
+		local starts = false
+		for _, name in ipairs(spec.starts) do starts = starts or name == event end
+		if starts then
+			if not stand.open then Visit(true) end
+		elseif stand.open then
+			Visit(false)
+		end
 	end
 
 	-- (at login: out of sight before its first frame is drawn, and each time the game places its windows again)
 	function stand.Follow()
+		local events = CreateFrame("Frame")
+		for _, event in ipairs(spec.starts) do pcall(events.RegisterEvent, events, event) end
+		for _, event in ipairs(spec.ends) do pcall(events.RegisterEvent, events, event) end
+		events:SetScript("OnEvent", OnEvent)
 		local frame = Frame()
 		if not frame then return end
-		stand.Unlist()
+		Unlist()
 		frame:HookScript("OnShow", function()
-			if spec.opens and not spec.Open() then return spec.Visit(true) end
-			stand.Aside(Wanted())
+			if spec.opens and not stand.open then return Visit(true) end
+			Aside(Wanted())
 		end)
 		if G("UpdateUIPanelPositions") then
 			hooksecurefunc("UpdateUIPanelPositions", function()
-				if spec.Open() and Wanted() then stand.Aside(true) end
+				if stand.open and Wanted() then Aside(true) end
 			end)
 		end
 		-- (the game's window put away by itself: the visit ends with it; looked at a frame later, so a hide and show
 		-- again at once is no end)
 		frame:HookScript("OnHide", function()
 			C_Timer.After(0, function()
-				if spec.Open() and not frame:IsShown() then spec.Visit(false) end
-				stand.Unlist() -- (the setting switched during the visit)
+				if stand.open and not frame:IsShown() then Visit(false) end
+				Unlist() -- (the setting switched during the visit)
 			end)
 		end)
 	end
 
 	-- (switched in the settings, even in the middle of a visit: the window chosen now is the one shown)
 	function stand.Refresh()
-		stand.Unlist()
+		Unlist()
 		if not Wanted() then
-			stand.Aside(false)
-			stand.Close()
-		elseif spec.Open() then
-			stand.Aside(true)
-			if not spec.Window() then spec.Make() end
+			Aside(false)
+			Close()
+		elseif stand.open then
+			Aside(true)
+			if not spec.Window() then Make() end
 			if not spec.Window():IsShown() then spec.Window():Show() end
 		end
 		local win = spec.Window()

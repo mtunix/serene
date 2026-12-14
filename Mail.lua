@@ -44,7 +44,6 @@ local Items = ns.Items
 local Coins = Items.Coins
 
 local win, scroll, child, detail
-local open = false      -- at a mailbox
 local page = "inbox"    -- the page shown: "inbox" or "send"
 local checked = false   -- the server has sent this visit's mail (until then an empty list says nothing)
 local unfolded          -- the mail unfolded: { key, at }
@@ -224,7 +223,7 @@ end
 
 -- One take at a time: after each, the server's answer (the mailbox again, or a failure) before the next.
 local function Step(_, elapsed)
-	if not (open and run) then return Stop() end
+	if not (stand.open and run) then return Stop() end
 	run.since = run.since + elapsed
 	if run.since < TAKE_DELAY or (run.waiting and run.since < ANSWER) then return end
 	-- (the server still busy with the last one: a moment more)
@@ -248,7 +247,7 @@ end
 
 -- mode: "money", "collect" (all that isn't locked), "all", or "one" (only: that mail, its money and items).
 local function Collect(mode, only)
-	if not open or run then return end
+	if not stand.open or run then return end
 	run = { mode = mode, only = only, since = TAKE_DELAY, tries = 0, skip = {} }
 	taker:SetScript("OnUpdate", Step)
 	if Draw then Draw() end
@@ -270,7 +269,7 @@ end
 
 -- Still the same mail at its place (the mailbox changes under a popup).
 local function Still(mail)
-	local now = open and Read(mail.index)
+	local now = stand.open and Read(mail.index)
 	return now and Same(now, mail) and now or nil
 end
 
@@ -321,10 +320,6 @@ local function Remove(mail)
 	end
 	Delete()
 end
-
--- The game's window ------------------------------------------------------------------------------------------------------
-
-local function Wanted() return ns.On("mail") end
 
 -- The send page or the inbox; the send page with a name and a subject to begin with (a reply's).
 local function Page(which, name, subject)
@@ -805,61 +800,36 @@ local function MakeWindow()
 	if ns.MailSend then win.sendPage = ns.MailSend.Make(win) end
 
 	win:SetScript("OnShow", function() Place() Draw() end)
-	-- (closed by you, its cross or Escape: the mailbox closes, as with the game's window)
 	win:SetScript("OnHide", function()
 		HideTooltip()
 		if ns.BagMenuHide then ns.BagMenuHide() end
 		if run then Stop() end
-		if not stand.leaving and open then Safe(G("CloseMail")) end
 	end)
 	tinsert(UISpecialFrames, "SereneMail")
 end
 
--- A visit ----------------------------------------------------------------------------------------------------------------
+-- A visit (Window.lua's stand follows it) ------------------------------------------------------------------------------
 
-local function Visit(on)
-	open = on
+local function Begin()
 	if ns.MailSend then ns.MailSend.Reset() end
-	if on then
-		checked, unfolded, tallest = false, nil, 0
-		if win then Page("inbox") end
-		if Wanted() then
-			stand.Aside(true)
-			-- (the game's window may come a moment after the event)
-			-- (and the bags, opened by the game with it, to stand beside)
-			C_Timer.After(0, function()
-				if not (open and Wanted()) then return end
-				stand.Aside(true)
-				if win and win:IsShown() then Place() end
-			end)
-			if not win then MakeWindow() end
-			if scroll then scroll:SetVerticalScroll(0) end
-			if win:IsShown() then Draw() else win:Show() end
-		end
-	else
-		if run then Stop() end
-		if win then Page("inbox") end
-		stand.Close()
-	end
+	checked, unfolded, tallest = false, nil, 0
+	if win then Page("inbox") end
+	if scroll then scroll:SetVerticalScroll(0) end
+end
+
+local function Finish()
+	if ns.MailSend then ns.MailSend.Reset() end
+	if run then Stop() end
+	if win then Page("inbox") end
 end
 
 -- Events -------------------------------------------------------------------------------------------------------------------
 
 local Soon = Window.Soon(Draw, function() return win end)
 
-local function OnEvent(_, event, kind)
+local function OnEvent(_, event)
 	if ns.MailSend then ns.MailSend.OnEvent(event) end
-	if event == "MAIL_SHOW" then
-		if not open then Visit(true) end
-	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
-		local mail = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
-		if not open and mail and kind == mail then Visit(true) end
-	elseif event == "MAIL_CLOSED" then
-		if open then Visit(false) end
-	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
-		local mail = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
-		if open and mail and kind == mail then Visit(false) end
-	elseif event == "MAIL_INBOX_UPDATE" then
+	if event == "MAIL_INBOX_UPDATE" then
 		checked = true
 		if run then run.waiting = false end
 		Prune(Inbox())
@@ -871,16 +841,15 @@ local function OnEvent(_, event, kind)
 			run.waiting = false
 		end
 		Soon()
-	elseif open then
+	elseif stand.open then
 		Soon()
 	end
 end
 
 local function Init()
 	local events = CreateFrame("Frame")
-	for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_FAILED", "MAIL_SUCCESS",
-		"MAIL_SEND_INFO_UPDATE", "MAIL_SEND_SUCCESS", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
-		"PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+	for _, event in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_FAILED", "MAIL_SUCCESS", "MAIL_SEND_INFO_UPDATE",
+		"MAIL_SEND_SUCCESS", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", OnEvent)
@@ -901,7 +870,7 @@ function ns.MailDebug()
 	for _ in pairs(locks.senders) do senders = senders + 1 end
 	for _ in pairs(locks.kinds) do kinds = kinds + 1 end
 	ns.Print(("mail: %s; %d of %d mails read (%d shown by the client), the server %s; the game's window %s%s; "
-		.. "locks: %d mails, %d senders, %d kinds; %s"):format(open and "at a mailbox" or "no mailbox open", #list,
+		.. "locks: %d mails, %d senders, %d kinds; %s"):format(stand.open and "at a mailbox" or "no mailbox open", #list,
 		total, shown, checked and "has answered" or "not yet", frame and (frame:IsShown() and "shown" or "hidden")
 		or "missing", stand.IsAside() and ", aside" or "", #locks.mails, senders, kinds,
 		run and ("collecting (" .. run.mode .. ")") or "not collecting"))
@@ -909,8 +878,9 @@ function ns.MailDebug()
 end
 
 stand = ns.Window.Stand({ name = "MailFrame", setting = "mail", home = true, opens = true,
-	Open = function() return open end, Visit = Visit, Window = function() return win end, Make = MakeWindow,
-	Place = Place, Draw = Draw })
+	starts = { "MAIL_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" },
+	ends = { "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }, interaction = "MailInfo", quit = "CloseMail",
+	Window = function() return win end, Make = MakeWindow, Place = Place, Draw = Draw, Begin = Begin, Finish = Finish })
 
 -- (switched in the settings, even at a mailbox: the window chosen now is the one shown)
 table.insert(ns.modules, { init = Init, refresh = stand.Refresh })

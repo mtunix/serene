@@ -38,7 +38,6 @@ local Window = ns.Window -- (what Serene's windows share: Window.lua)
 local Text, Word, HideTooltip = Window.Text, Window.Word, Window.HideTooltip
 
 local win, scroll, child, proxy
-local open = false      -- at a merchant
 local page = "buy"      -- "buy" or "buyback"
 local query = ""
 local rows, entries = {}, {}
@@ -247,7 +246,7 @@ end
 
 -- The merchant still there, still selling this item at this place.
 local function Still(o)
-	return open and Clean(Safe(G("GetMerchantItemID"), o.index)) == o.id
+	return stand.open and Clean(Safe(G("GetMerchantItemID"), o.index)) == o.id
 end
 
 -- The game's item button as its window would hand it to its confirmations: they then ask as they do there.
@@ -341,7 +340,7 @@ end
 
 -- An item of the bags on the cursor, dropped here: sold (a merchant's item on the cursor: put back).
 local function DropSell()
-	if not open then return false end
+	if not stand.open then return false end
 	local kind = Clean(Safe(G("GetCursorInfo")))
 	if kind == "item" then
 		local sell = G("SellCursorItem")
@@ -400,12 +399,12 @@ local function StopSelling()
 	earned, soldCount, soldWhat = 0, 0, "junk"
 	local after = afterSale
 	afterSale = nil
-	if after and open then after() end
+	if after and stand.open then after() end
 	if Draw then Draw() end
 end
 
 local function SellNext(_, elapsed)
-	if not open then return StopSelling() end
+	if not stand.open then return StopSelling() end
 	sinceSell = sinceSell + elapsed
 	if sinceSell < SELL_DELAY then return end
 	sinceSell = 0
@@ -428,7 +427,7 @@ end
 
 -- items ({ bag, slot, id }) sold one by one; after() once they are. what: the words the line after uses for them.
 local function Sell(items, after, what)
-	if not (open and Buys()) or InCombatLockdown() or not items[1] then
+	if not (stand.open and Buys()) or InCombatLockdown() or not items[1] then
 		if after then after() end
 		return
 	end
@@ -457,7 +456,7 @@ local guildAsked
 local function JudgeGuild()
 	local cost = guildAsked
 	guildAsked = nil
-	if not (cost and open) then return end
+	if not (cost and stand.open) then return end
 	local left = RepairCost()
 	if not left then return ns.Print(("repaired for %s (the guild's money)"):format(Coins(cost))) end
 	RepairWithGold(left)
@@ -498,7 +497,7 @@ end
 -- The bags' Alt-right-click menu (Bags.lua), at a merchant who buys: a row selling every stack of the item in your
 -- bags (none for the bank's or another character's, for what sells for nothing, or while selling).
 function ns.VendorRows(id, bag)
-	if not (open and Buys()) or Selling() or not Items.Carried(bag) then return {} end
+	if not (stand.open and Buys()) or Selling() or not Items.Carried(bag) then return {} end
 	local these, count = FindAll(id)
 	if count == 0 then return {} end
 	local link = these[1].link
@@ -510,7 +509,7 @@ end
 
 -- A visit begins: the junk sold, then (with its gold) the repair.
 local function Arrive()
-	if not open or IsShiftKeyDown() then return end
+	if not stand.open or IsShiftKeyDown() then return end
 	local function Repaired() if ns.On("autoRepair") then Repair() end end
 	if ns.On("sellJunk") then
 		local junk = FindJunk()
@@ -964,7 +963,6 @@ local function MakeWindow()
 	win:SetScript("OnReceiveDrag", DropSell)
 	win:SetScript("OnMouseUp", DropSell)
 	win:SetScript("OnShow", function() Place() Draw() end)
-	-- (closed by you, its cross or Escape: the visit ends, as with the game's window)
 	win:SetScript("OnHide", function()
 		HideTooltip()
 		-- (a how-many popup opened from one of its rows closes with it)
@@ -973,61 +971,38 @@ local function MakeWindow()
 		if type(owner) == "table" and owner.sereneMerchantRow then split:Hide() end
 		win.search:ClearFocus()
 		if ns.PlaceBank then ns.PlaceBank() end -- (the bank beside this window: beside the bags again)
-		if not stand.leaving and open then Safe(G("CloseMerchant")) end
 	end)
 	tinsert(UISpecialFrames, "SereneMerchant")
 end
 
--- A visit -----------------------------------------------------------------------------------------------------------
+-- A visit (Window.lua's stand follows it) ---------------------------------------------------------------------------
 
-local function Wanted() return ns.On("merchant") end
-
-local function Visit(on)
-	open = on
-	if on then
-		wipe(reasons)
-		page, query = "buy", ""
-		if win then win.search:SetText("") end
-		ScrollTop()
-		if Wanted() then
-			stand.Aside(true)
-			-- (the game's window may come a moment after the event)
-			C_Timer.After(0, function() if open and Wanted() then stand.Aside(true) end end)
-			if not win then MakeWindow() end
-			if win:IsShown() then Draw() else win:Show() end
-		end
-		-- (after the game's window has shown: its junk button tells whether he buys)
-		C_Timer.After(0, Arrive)
-	else
-		stand.Close()
-	end
+local function Begin()
+	wipe(reasons)
+	page, query = "buy", ""
+	if win then win.search:SetText("") end
+	ScrollTop()
+	-- (after the game's window has shown: its junk button tells whether he buys)
+	C_Timer.After(0, Arrive)
 end
 
 -- Events -------------------------------------------------------------------------------------------------------------
 
 local Soon = Window.Soon(Draw, function() return win end)
 
-local function OnEvent(_, event, kind)
-	if event == "MERCHANT_SHOW" then
-		if not open then Visit(true) end
-	elseif event == "MERCHANT_CLOSED" then
-		if open then Visit(false) end
-	elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
-		local merchant = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Merchant
-		if open and merchant and kind == merchant then Visit(false) end
-	elseif event == "GET_ITEM_INFO_RECEIVED" then
+local function OnEvent(_, event)
+	if event == "GET_ITEM_INFO_RECEIVED" then
 		wipe(qualities)
 		Soon()
-	elseif open then
+	elseif stand.open then
 		Soon()
 	end
 end
 
 local function Init()
 	local events = CreateFrame("Frame")
-	for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE", "MERCHANT_FILTER_ITEM_UPDATE",
-		"PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY", "GUILDBANK_UPDATE_MONEY",
-		"GET_ITEM_INFO_RECEIVED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+	for _, event in ipairs({ "MERCHANT_UPDATE", "MERCHANT_FILTER_ITEM_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
+		"UPDATE_INVENTORY_DURABILITY", "GUILDBANK_UPDATE_MONEY", "GET_ITEM_INFO_RECEIVED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", OnEvent)
@@ -1053,7 +1028,7 @@ function ns.VendorDebug()
 	ns.Print(("merchant: ammo slot %s holds %s; ammo %s (from the %s), family %s, stack %s; quivers: %s; %s"):format(
 		tostring(AMMO_SLOT), tostring(slot), id and (Clean(Safe(C_Item and C_Item.GetItemNameByID, id)) or id) or "none",
 		tostring(from), tostring(id and Clean(Safe(Family, id))), tostring(stack),
-		bags[1] and table.concat(bags, "; ") or "none", not open and "no merchant open"
+		bags[1] and table.concat(bags, "; ") or "none", not stand.open and "no merchant open"
 		or plan and ("would buy %d for %s"):format(plan.count, Coins(plan.cost)) or why))
 end
 
@@ -1062,8 +1037,10 @@ function ns.PlaceMerchant()
 	if win and win:IsShown() then Place() end
 end
 
-stand = ns.Window.Stand({ name = "MerchantFrame", setting = "merchant", Open = function() return open end,
-	Visit = Visit, Window = function() return win end, Make = MakeWindow, Place = Place, Draw = Draw })
+stand = ns.Window.Stand({ name = "MerchantFrame", setting = "merchant", starts = { "MERCHANT_SHOW" },
+	ends = { "MERCHANT_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }, interaction = "Merchant",
+	quit = "CloseMerchant", Window = function() return win end, Make = MakeWindow, Place = Place, Draw = Draw,
+	Begin = Begin })
 
 -- (switched in the settings, even at a merchant: the window chosen now is the one shown)
 table.insert(ns.modules, { init = Init, refresh = stand.Refresh })
