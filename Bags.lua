@@ -582,17 +582,14 @@ end
 -- The bank beside the bags (as a merchant's window), or where you put it.
 local function BesideBags() return ns.db.bankAt ~= "free" end
 
+-- (the bank beside the bags: first in the row to their left, Window.lua's dock)
 local function Place(win)
+	if win.kind == "bank" and Window.Docked(win) then return end
 	win:ClearAllPoints()
 	local pos = ns.db[win.kind == "bags" and "bagsPos" or "bankPos"]
 	local known = type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number"
 	if win.kind == "bags" then
 		win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", known and pos.x or -24, known and pos.y or 110)
-	elseif BesideBags() and bags then
-		-- (their feet level; a merchant's window already beside the bags: beside that one)
-		local merchant = _G.SereneMerchant
-		local beside = merchant and merchant:IsShown() and ns.AnchoredTo(merchant, bags) and merchant or bags
-		win:SetPoint("BOTTOMRIGHT", beside, "BOTTOMLEFT", -10, 0)
 	else
 		win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", known and pos.x or 24, known and pos.y or -110)
 	end
@@ -1190,11 +1187,11 @@ local function Init()
 	bank:SetScript("OnShow", function(self) Place(self) end)
 	bank:SetScript("OnHide", function()
 		ns.BagMenuHide()
-		if ns.PlaceMerchant then ns.PlaceMerchant() end -- (beside the bank: now beside the bags)
 		if bankLive and not revealing and not bank.viewing then CloseBankInteraction() end
 		bank.viewing = nil
 		if bags:IsShown() then Dirty(bags) end
 	end)
+	Window.Dock(bank, 1, BesideBags)
 	HideGameWindows()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_NEW_ITEMS_UPDATED",
@@ -1224,11 +1221,6 @@ local function OnRefresh()
 	if not bags then return end
 	if bank:IsShown() then Place(bank) end
 	RefreshAll()
-end
-
--- (the merchant's window, beside the bags, opened or closed: the bank beside it, or beside the bags again)
-function ns.PlaceBank()
-	if bank and bank:IsShown() and not bank.moving then Place(bank) end
 end
 
 function ns.BagsDebug()

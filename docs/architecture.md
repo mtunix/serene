@@ -92,7 +92,6 @@ The rest are for reading the game safely:
 | `ns.IsSecret` | `issecretvalue`, or a stand-in that always says false |
 | `ns.Over(frame, ...)` | `IsMouseOver` that can't error and is false for hidden frames |
 | `ns.Approach(cur, target, elapsed, fadeIn, fadeOut)` | One step of a fade toward `target` |
-| `ns.AnchoredTo(frame, other)` | Whether `frame` is anchored to `other`; used so two windows placed side by side never anchor to each other both ways |
 | `ns.IsRegion(v)`, `ns.IsTexture(v)`, `ns.IsFontString(v)` | Whether a value found among a frame's keys is a region, a texture, a text |
 | `ns.Me()`, `ns.Who()` | The realm and your name with its surname; the two as `"Realm-Name"`, the key of the per-character stores |
 | `ns.Silence(frame)` | Makes one of the game's frames unseen and too small to catch the mouse, again whenever the game resets it (see below) |
@@ -277,8 +276,6 @@ The other exports:
 | `ns.PartyAurasTile`, `ns.PartyAurasPlace` | PartyAuras | Party (each tile it dresses, and lays out again) |
 | `ns.PartyFloor` | Party | PartyAuras (where a tile's health bar starts) |
 | `ns.MerchantBuyStack` | Stacks | Vendor |
-| `ns.PlaceMerchant` | Vendor | Bags |
-| `ns.PlaceBank` | Bags | Vendor |
 | `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words, refresh and kept items) |
 | `ns.BagSlotsRow`, `ns.BankTabsRow`, `ns.BagSlotsHover`, `ns.BankTabsDebug` | BagSlots | Bags |
 | `ns.BagRoom` | BagRoom | Bags |

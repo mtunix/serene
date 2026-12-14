@@ -839,18 +839,12 @@ Draw = function()
 	Window.Thumb(win, scroll, child)
 end
 
--- Beside Serene's bags (their foot level with its; the bank already beside them: beside the bank), or where the
--- game's window opens.
+-- In the row to the left of Serene's bags (after the bank, when it is there: Window.lua's dock), or where the game's
+-- window opens.
 local function Place()
+	if Window.Docked(win) then return end
 	win:ClearAllPoints()
-	local bags = G("SereneBags")
-	if ns.db.merchantAt ~= "game" and bags then
-		local bank = G("SereneBank")
-		local beside = bank and bank:IsShown() and ns.AnchoredTo(bank, bags) and bank or bags
-		win:SetPoint("BOTTOMRIGHT", beside, "BOTTOMLEFT", -10, 0)
-	else
-		win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
-	end
+	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
 end
 
 local function ShowPage(name)
@@ -970,8 +964,8 @@ local function MakeWindow()
 		local owner = split and (split.owner or split.Owner)
 		if type(owner) == "table" and owner.sereneMerchantRow then split:Hide() end
 		win.search:ClearFocus()
-		if ns.PlaceBank then ns.PlaceBank() end -- (the bank beside this window: beside the bags again)
 	end)
+	Window.Dock(win, 2, function() return ns.db.merchantAt ~= "game" end)
 	tinsert(UISpecialFrames, "SereneMerchant")
 end
 
@@ -1030,11 +1024,6 @@ function ns.VendorDebug()
 		tostring(from), tostring(id and Clean(Safe(Family, id))), tostring(stack),
 		bags[1] and table.concat(bags, "; ") or "none", not stand.open and "no merchant open"
 		or plan and ("would buy %d for %s"):format(plan.count, Coins(plan.cost)) or why))
-end
-
--- (the bank beside the bags, opened or closed: this window beside it, or beside the bags again)
-function ns.PlaceMerchant()
-	if win and win:IsShown() then Place() end
 end
 
 stand = ns.Window.Stand({ name = "MerchantFrame", setting = "merchant", starts = { "MERCHANT_SHOW" },

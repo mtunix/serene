@@ -731,15 +731,12 @@ Draw = function()
 	Window.Thumb(win, scroll, child)
 end
 
--- Beside Serene's bags (their foot level with its), or where the game's window opens.
+-- In the row to the left of Serene's bags while they are open (after the bank, when it is there: Window.lua's dock),
+-- or where the game's window opens.
 local function Place()
+	if Window.Docked(win) then return end
 	win:ClearAllPoints()
-	local bags = G("SereneBags")
-	if bags and bags:IsShown() then
-		win:SetPoint("BOTTOMRIGHT", bags, "BOTTOMLEFT", -10, 0)
-	else
-		win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
-	end
+	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
 end
 
 -- The header: "Mail"; the ways of collecting; a quiet cross.
@@ -804,6 +801,10 @@ local function MakeWindow()
 		HideTooltip()
 		if ns.BagMenuHide then ns.BagMenuHide() end
 		if run then Stop() end
+	end)
+	Window.Dock(win, 2, function()
+		local bags = G("SereneBags")
+		return bags ~= nil and bags:IsShown()
 	end)
 	tinsert(UISpecialFrames, "SereneMail")
 end

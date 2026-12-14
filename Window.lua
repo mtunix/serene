@@ -12,6 +12,9 @@ local _, ns = ...
 --                                       thumb (win.thumb); Thumb(win, scroll, child) places it again
 --   Wheel(scroll, child, step, after)   the mouse wheel on a frame that scrolls
 --   Soon(Draw, Win)                     a draw on the next frame, however many events ask for one in this one
+--   Dock(win, order, Wanted)           a window in the row to the left of the bags (order: its place in it;
+--                                       Wanted(): whether it sits there now); Docked(win) places it there, or
+--                                       says it doesn't sit there
 --   Aside(frame, away, home)            one of the game's windows out of sight, still open; or back in its place
 --                                       (home: with no place of its own, where the game's left panel opens)
 --   Stand(spec)                         a window of the game's that Serene's stands in for through a visit (the
@@ -154,6 +157,49 @@ function Window.Soon(Draw, Win)
 		local win = Win()
 		if win and win:IsShown() then ticker:Show() end
 	end
+end
+
+-- The row beside the bags --------------------------------------------------------------------------------------------
+
+-- Serene's windows that sit to the left of the bags, their feet level with the bags', right to left in their order:
+-- the bank, then the merchant's or the mailbox's. Each hangs from the one before it, never the other way round, so
+-- no two anchor to each other; one that sits elsewhere now (where you put it, where the game's opens) is left out,
+-- and when one hides the rest close up.
+local docked = {} -- { win, order, Wanted }
+local DOCK_GAP = 10
+
+local function Lay(placing)
+	local beside = G("SereneBags")
+	if not beside then return end
+	for _, entry in ipairs(docked) do
+		local win = entry.win
+		if (win == placing or win:IsShown()) and entry.Wanted() then
+			win:ClearAllPoints()
+			win:SetPoint("BOTTOMRIGHT", beside, "BOTTOMLEFT", -DOCK_GAP, 0)
+			beside = win
+		end
+	end
+end
+
+-- A window joins the row (order: its place in it; Wanted(): whether it sits there now). After the window's own
+-- scripts are set (its hide closes the row up).
+function Window.Dock(win, order, Wanted)
+	docked[#docked + 1] = { win = win, order = order, Wanted = Wanted }
+	table.sort(docked, function(a, b) return a.order < b.order end)
+	win:HookScript("OnHide", function() Lay() end)
+end
+
+-- The window placed in the row, and the row laid out again; false when it doesn't sit there now (the module places
+-- it elsewhere).
+function Window.Docked(win)
+	for _, entry in ipairs(docked) do
+		if entry.win == win then
+			if not (G("SereneBags") and entry.Wanted()) then return false end
+			Lay(win)
+			return true
+		end
+	end
+	return false
 end
 
 -- The game's windows ---------------------------------------------------------------------------------------------------

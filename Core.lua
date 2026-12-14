@@ -444,15 +444,6 @@ function ns.On(key)
 	return db[key] and true or false
 end
 
--- Whether a frame is anchored to another (windows beside each other: never both ways round).
-function ns.AnchoredTo(frame, other)
-	if not (frame and other) then return false end
-	for index = 1, frame:GetNumPoints() do
-		if select(2, frame:GetPoint(index)) == other then return true end
-	end
-	return false
-end
-
 function ns.Print(text)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff9ad0c2Serene|r: " .. text)
 end
