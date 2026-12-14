@@ -40,11 +40,6 @@ local JUNK_ALPHA = 0.5
 -- (reading the bags and what an item is, its section and its price: Items.lua)
 local Items = ns.Items
 local AUTO = Items.SECTIONS
-local IS_AUTO = {}
-for _, name in ipairs(AUTO) do IS_AUTO[name] = true end
--- (a special bag's kind, by a bit of its family: walked with pairs, so with several bits set, any one of them)
-local FAMILY = { [1] = "quiver", [2] = "ammo", [4] = "soul", [8] = "leather", [16] = "inscription", [32] = "herbs",
-	[64] = "enchanting", [128] = "engineering", [256] = "keys", [512] = "gems", [1024] = "mining" }
 local QUALITY = { [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 },
 	[6] = { 0.9, 0.8, 0.5 }, [7] = { 0, 0.8, 1 }, [8] = { 0, 0.8, 1 } }
 local QUEST_LINE = { 1, 0.82, 0 }
@@ -67,20 +62,8 @@ local Text = Window.Text
 
 local Container = C_Container or {}
 local NumSlots, SlotInfo, BagIDs = Items.NumSlots, Items.Slot, Items.Bags
-local KEYRING, REAGENT_BAG = Items.KEYRING, Items.REAGENT_BAG
 local FreeSlots, BankIDs = Items.FreeSlots, Items.BankBags
 local PickupItem = Container.PickupContainerItem or _G.PickupContainerItem
-
--- What kind of room a bag holds: nil for any item, else a short word ("reagents", "quiver"...).
-local function SpecialKind(bag, family)
-	if bag == KEYRING then return "keys" end
-	if REAGENT_BAG and bag == REAGENT_BAG then return "reagents" end
-	if not family or family == 0 then return nil end
-	for bit_, word in pairs(FAMILY) do
-		if bit and bit.band and bit.band(family, bit_) ~= 0 then return word end
-	end
-	return "special"
-end
 
 -- All items in these containers, the first free slot for any item, the free room in special bags.
 local function Scan(ids)
@@ -89,7 +72,7 @@ local function Scan(ids)
 		local size = NumSlots(bag)
 		if size > 0 then
 			local _, family = FreeSlots(bag)
-			local kind = SpecialKind(bag, family)
+			local kind = Items.Kind(bag, family)
 			for slot = 1, size do
 				local entry = SlotInfo(bag, slot)
 				if entry then
@@ -104,65 +87,6 @@ local function Scan(ids)
 		end
 	end
 	return entries, free, special
-end
-
--- Sections ------------------------------------------------------------------------------------------------------------
-
-local Describe, IsCustom, SectionOf = Items.Describe, Items.IsCustom, Items.Section
-
--- One cell per item (stackable items over several slots together).
-local function Cells(entries)
-	local cells, byLink = {}, {}
-	for _, entry in ipairs(entries) do
-		Describe(entry)
-		local cell = entry.merge and byLink[entry.link]
-		if cell then
-			cell.count = cell.count + entry.count
-			-- (the cell's button is the first stack not locked: one put in a mail or a trade, the next answers the
-			-- click; the cell is grey only when every stack is)
-			if cell.locked and not entry.locked then cell.live = entry end
-			cell.locked = cell.locked and entry.locked
-			cell.slots[#cell.slots + 1] = entry
-		else
-			cell = { first = entry, live = entry, count = entry.count, locked = entry.locked, quality = entry.quality,
-				slots = { entry }, quest = entry.quest or entry.classID == 12 } -- (12: the quest item class)
-			if entry.merge then byLink[entry.link] = cell end
-			cells[#cells + 1] = cell
-		end
-	end
-	return cells
-end
-
-local function Earlier(a, b)
-	local x, y = a.first, b.first
-	if x.quality ~= y.quality then return x.quality > y.quality end
-	if x.classID ~= y.classID then return x.classID < y.classID end
-	if x.subclassID ~= y.subclassID then return x.subclassID < y.subclassID end
-	if x.name ~= y.name then return x.name < y.name end
-	if a.count ~= b.count then return a.count > b.count end
-	-- (last, where they lie: table.sort isn't stable, and equal cells would swap between redraws)
-	if x.bag ~= y.bag then return (x.bag or 0) < (y.bag or 0) end
-	return (x.slot or 0) < (y.slot or 0)
-end
-
-local function Sections(entries)
-	local byName = {}
-	for _, cell in ipairs(Cells(entries)) do
-		local name = SectionOf(cell.first)
-		byName[name] = byName[name] or {}
-		table.insert(byName[name], cell)
-	end
-	local list = {}
-	local function Add(name, custom)
-		local cells = byName[name]
-		if not cells then return end
-		byName[name] = nil
-		table.sort(cells, Earlier)
-		list[#list + 1] = { name = name, cells = cells, custom = custom }
-	end
-	for _, name in ipairs(ns.db.bagCats) do Add(name, true) end
-	for _, name in ipairs(AUTO) do Add(name, false) end
-	return list
 end
 
 -- What is remembered (Inventory.lua) -------------------------------------------------------------------------------------
@@ -193,11 +117,6 @@ local HIDE = { "IconBorder", "IconOverlay", "IconOverlay2", "NewItemTexture", "B
 local function Region(button, key)
 	local name = button.GetName and button:GetName()
 	return button[key] or (name and _G[name .. key])
-end
-
--- (an item "make room" never suggests deleting)
-local function Kept(id)
-	return id and ns.db.bagKeep and ns.db.bagKeep[id] and true or false
 end
 
 -- Serene's own pieces on a cell: a faint ground, the quality line, the glow, the free count, the "keep" dot.
@@ -239,7 +158,7 @@ end
 
 local function KeepDot(button, cell)
 	if not button.sereneKeep then return end
-	local on = cell and cell.first and Kept(cell.first.id) or false
+	local on = cell and cell.first and Items.Kept(cell.first.id) or false
 	button.sereneKeep:SetShown(on)
 	button.sereneKeepRim:SetShown(on)
 end
@@ -502,13 +421,12 @@ local function RefreshAll()
 end
 
 local function Pin(id, name)
-	ns.db.bagPins[id] = name
+	Items.Pin(id, name)
 	RefreshAll()
 end
 
 local function Keep(id, on)
-	ns.db.bagKeep = ns.db.bagKeep or {}
-	ns.db.bagKeep[id] = on and true or nil
+	Items.Keep(id, on)
 	RefreshAll()
 end
 
@@ -516,7 +434,7 @@ local function SectionMenu(owner, cell)
 	local entry = cell.first
 	local id = entry.id
 	if not id then return end
-	local pin = ns.db.bagPins[id]
+	local pin = Items.Pinned(id)
 	local rows = { { text = entry.name ~= "" and entry.name or "Item" } }
 	if ns.BagOpen then
 		for _, row in ipairs(ns.BagOpen.Rows(id, owner.sereneBag)) do rows[#rows + 1] = row end
@@ -524,7 +442,7 @@ local function SectionMenu(owner, cell)
 	if ns.VendorRows then
 		for _, row in ipairs(ns.VendorRows(id, owner.sereneBag)) do rows[#rows + 1] = row end
 	end
-	for _, name in ipairs(ns.db.bagCats) do
+	for _, name in ipairs(Items.Own()) do
 		rows[#rows + 1] = { text = name, on = pin == name, action = function() Pin(id, name) end }
 	end
 	for _, name in ipairs(AUTO) do
@@ -532,25 +450,19 @@ local function SectionMenu(owner, cell)
 	end
 	rows[#rows + 1] = { text = "A section of your own...", edit = function(text)
 		-- (a built-in section's name typed: pinned there, not made a second time)
-		if IS_AUTO[text] then return Pin(id, text) end
-		if not IsCustom(text) then table.insert(ns.db.bagCats, text) end
+		Items.AddSection(text)
 		Pin(id, text)
 	end }
 	if pin then
 		rows[#rows + 1] = { text = "Back to its own section", muted = true, action = function() Pin(id, nil) end }
 	end
-	local kept = Kept(id)
+	local kept = Items.Kept(id)
 	rows[#rows + 1] = { text = "Never suggest deleting", on = kept, action = function() Keep(id, not kept) end }
 	Menu(owner, rows)
 end
 
 local function RemoveSection(name)
-	for index, custom in ipairs(ns.db.bagCats) do
-		if custom == name then table.remove(ns.db.bagCats, index) break end
-	end
-	for id, pin in pairs(ns.db.bagPins) do
-		if pin == name then ns.db.bagPins[id] = nil end
-	end
+	Items.RemoveSection(name)
 	RefreshAll()
 end
 
@@ -985,7 +897,7 @@ Refresh = function(win)
 	end
 	if win.kind == "bank" then ns.BankTabsRow(win, live) else ns.BagSlotsRow(win, live) end
 	ns.BagRoom.Suggest(win, live)
-	Layout(win, Sections(entries), view)
+	Layout(win, Items.Sort(entries), view)
 	ns.BagSlotsHover(win)
 end
 
@@ -1230,10 +1142,8 @@ function ns.BagsDebug()
 	if ns.BankTabsDebug then ns.BankTabsDebug() end
 end
 
-ns.BagsSections = Sections -- (tests)
 -- (the windows' measures and words, for what is drawn in them by other files: BagSlots.lua, BagRoom.lua)
 ns.bags = { PAD = PAD, HEAD = HEAD, GAP = GAP, SIZE = SIZE, Word = Word, Drags = Drags,
-	Refresh = function(win) return Refresh(win) end, Window = function() return bags end, Kept = Kept, Keep = Keep,
-	SpecialKind = SpecialKind }
+	Refresh = function(win) return Refresh(win) end, Window = function() return bags end }
 
 table.insert(ns.modules, { init = Init, refresh = OnRefresh })

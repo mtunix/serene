@@ -13,12 +13,12 @@ local SOFT, MUTED_RGB = ns.SOFT_RGB, ns.MUTED_RGB
 local Text = ns.Window.Text -- (what Serene's windows share: Window.lua)
 local bags = ns.bags -- (the bags' measures and words: Bags.lua)
 local SIZE, PAD, Word, Drags = bags.SIZE, bags.PAD, bags.Word, bags.Drags
-local Refresh, Window, Kept, Keep, SpecialKind = bags.Refresh, bags.Window, bags.Kept, bags.Keep, bags.SpecialKind
+local Refresh, Window = bags.Refresh, bags.Window
 
 local Items = ns.Items
 local Container = C_Container or {}
-local NumSlots, SlotInfo, BagIDs, FreeSlots = Items.NumSlots, Items.Slot, Items.Bags, Items.FreeSlots
-local Describe, KEYRING, Money = Items.Describe, Items.KEYRING, Items.Coins
+local NumSlots, SlotInfo, BagIDs = Items.NumSlots, Items.Slot, Items.Bags
+local Describe, KEYRING, Money, Kept = Items.Describe, Items.KEYRING, Items.Coins, Items.Kept
 
 -- The cheapest item, to delete -------------------------------------------------------------------------------------------
 -- "make room" at the top: a small glass above the bags with the stack worth least at a vendor. Skip: the next
@@ -95,7 +95,8 @@ local function KeepIt()
 	local entry = room and room.entry
 	if not entry then return end
 	ns.Print(("bags: %s won't be suggested again (Alt-right-click it to undo)."):format(entry.link or entry.name or "it"))
-	Keep(entry.id, true)
+	Items.Keep(entry.id, true)
+	Refresh(Window())
 end
 
 local ToggleRoom -- (below)
@@ -181,17 +182,8 @@ end
 
 -- (no free slot left in your own bags, special bags aside: "make room" opens with them)
 local function BagsFull()
-	local any = false
-	for _, bag in ipairs(BagIDs()) do
-		if NumSlots(bag) > 0 then
-			local free, family = FreeSlots(bag)
-			if not SpecialKind(bag, family) then
-				any = true
-				if free > 0 then return false end
-			end
-		end
-	end
-	return any
+	local free, total = Items.Room()
+	return total > 0 and free == 0
 end
 
 -- (each refresh of the bags: the suggestion read again, its cell to glow)

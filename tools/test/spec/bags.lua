@@ -1,4 +1,4 @@
--- Bags.lua: the sections (ns.BagsSections) and Serene's bags opening and closing with the game's.
+-- Bags.lua: Serene's bags opening and closing with the game's, the rows of bag slots and tabs, make room, the menu.
 
 -- (the game's bag windows start closed, and its bag calls open and close them)
 for _, name in ipairs({ "ContainerFrameCombinedBags" }) do _G[name]:Hide() end
@@ -39,71 +39,6 @@ local function Login()
 	wow.login(nil)
 	wow.advance(1)
 end
-
-test("Sections: in the bags' order, only those with something in them", function()
-	wow.bags[0] = { size = 16, [1] = { id = 4865, count = 2 }, [2] = { id = 2589, count = 5 }, [3] = { id = 25 },
-		[4] = { id = 745, quest = true }, [5] = { id = 159, count = 3 }, [6] = { id = 2512, count = 200 } }
-	Login()
-	local sections = ns.BagsSections(Entries())
-	eq(Names(sections), { "Equipment", "Consumables", "Quest", "Trade goods", "Ammo", "Junk" })
-	for _, s in ipairs(sections) do eq(s.custom, false, s.name .. " is the bags' own") end
-	clean()
-end)
-
-test("Sections: nothing in the bags, no sections", function()
-	Login()
-	eq(ns.BagsSections({}), {})
-end)
-
-test("Sections: stacks of one item make one cell; gear never does", function()
-	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 20 }, [2] = { id = 2589, count = 7 }, [3] = { id = 25 },
-		[4] = { id = 25 } }
-	Login()
-	local sections = ns.BagsSections(Entries())
-	eq(Names(sections), { "Equipment", "Trade goods" })
-	eq(CellNames(sections[1]), { "Worn Shortsword x1", "Worn Shortsword x1" })
-	eq(CellNames(sections[2]), { "Linen Cloth x27" })
-	eq(#sections[2].cells[1].slots, 2, "the cell knows both slots")
-end)
-
-test("Sections: a cell grey only when every stack is locked; its button the first stack that isn't", function()
-	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 20, locked = true }, [2] = { id = 2589, count = 7 } }
-	Login()
-	local cell = ns.BagsSections(Entries())[1].cells[1]
-	eq(cell.locked, false)
-	eq(cell.live.slot, 2)
-	wow.bags[0][2].locked = true
-	cell = ns.BagsSections(Entries())[1].cells[1]
-	eq(cell.locked, true)
-end)
-
-test("Sections: in a section, better quality first, then by kind and name, the bigger stack first", function()
-	wow.bags[0] = { size = 16, [1] = { id = 25 }, [2] = { id = 15 }, [3] = { id = 2592, count = 3 },
-		[4] = { id = 2589, count = 5 } }
-	Login()
-	local sections = ns.BagsSections(Entries())
-	eq(CellNames(sections[1]), { "Shiny Blade x1", "Worn Shortsword x1" })
-	eq(CellNames(sections[2]), { "Linen Cloth x5", "Wool Cloth x3" })
-end)
-
-test("Sections: the player's own sections first, in their order", function()
-	wow.bags[0] = { size = 16, [1] = { id = 159, count = 3 }, [2] = { id = 2589, count = 5 }, [3] = { id = 4865 },
-		[4] = { id = 25 } }
-	Login()
-	ns.db.bagCats = { "Raid", "Fishing", "Empty one" }
-	ns.db.bagPins = { [159] = "Fishing", [2589] = "Raid" }
-	local sections = ns.BagsSections(Entries())
-	eq(Names(sections), { "Raid", "Fishing", "Equipment", "Junk" }, "an empty custom section isn't listed")
-	eq(sections[1].custom, true)
-	eq(sections[3].custom, false)
-end)
-
-test("Sections: a grey pinned elsewhere leaves Junk", function()
-	wow.bags[0] = { size = 16, [1] = { id = 4865, count = 2 } }
-	Login()
-	ns.db.bagPins = { [4865] = "Trade goods" }
-	eq(Names(ns.BagsSections(Entries())), { "Trade goods" })
-end)
 
 test("the game's B opens Serene's bags; again closes them", function()
 	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 5 }, [2] = { id = 4865 } }

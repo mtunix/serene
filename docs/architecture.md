@@ -52,7 +52,7 @@ Adding a setting means: an entry in `ns.DEFAULTS` with its comment, the module r
 |---|---|---|
 | `inv` | Bags | every character's bags, bank, money and class, as realm → name → data |
 | `gold` | TopBar | every character's money, as realm → name → `{ money, class }` |
-| `bagPins`, `bagCats`, `bagKeep` | Bags, Items | sections given to items (by item id), your own sections (a list), items never suggested by "make room" |
+| `bagPins`, `bagCats`, `bagKeep` | Items | sections given to items (by item id), your own sections (a list), items never suggested by "make room" |
 | `hintLast`, `keyLearn`, `ranks`, `barSetsBy`, `barUseBy`, `supplies` | Hints, BarKeys, Ranks, BarSets, BarUse, BarSupplies | per character, keyed `"Realm-Name"` (`ns.Who`) |
 | `toastAt`, `auraAt`, `auraDebuffFree`, `topPos`, `bagsPos`, `bankPos` | Toasts, AuraFrame, TopBar, Bags | where you dragged something |
 | `mailLocks` | Mail | the mails, senders and kinds kept in the mailbox when collecting |
@@ -207,9 +207,9 @@ It also fades `SereneAuras`, `SereneDebuffs`, `SereneTopBar` and `SereneMenuBar`
 Two libraries answer questions several files need to agree on, so those files ask them instead of reading the game again:
 
 - `ns.Actions` (Actions.lua) knows the action buttons and their slots: which buttons exist (whether or not Serene's action bars are on), the slot a button shows, what a slot holds (`What`, in a stable form that BarUse saves), what it casts, and whether it's usable, in range, in use, on cooldown or procced. ActionBars, Ready, Hints, BarCooldowns, BarPing, BarUse, BarSets, Ranks, Reagents and Totems use it. See [action-bars.md](action-bars.md).
-- `ns.Items` (Items.lua) reads bag slots and the bank's containers and decides an item's section in the bags. `IsJunk` means "shown under Junk", so the merchant sells exactly what the bags show there. It also gives sell prices, coin text and the room left in the bags. The bag files, Inventory, Vendor, Stacks, Mail, MailSend, Tooltip, TopBar and MenuBar use it. See [bags-merchant.md](bags-merchant.md).
+- `ns.Items` (Items.lua) reads bag slots and the bank's containers, decides an item's section in the bags and sorts the bags' cells into their sections. `IsJunk` means "shown under Junk", so the merchant sells exactly what the bags show there. It also gives sell prices, coin text, what kind of room a bag holds and the room left in the bags (one count for every file), and keeps the player's marks on items: the section given an item, their own sections, and what "make room" never suggests. The bag files, Inventory, Vendor, Stacks, Mail, MailSend, Tooltip, TopBar and MenuBar use it. See [bags-merchant.md](bags-merchant.md).
 
-Neither changes anything; they only read. `ns.Inventory` (Inventory.lua) is the store beside them: what every character carries, kept and shown by Bags, and read by Mail and MailSend for your characters' names; Inventory.lua itself adds the counts to item tooltips. `ns.Window` (Window.lua) holds what Serene's own windows share: the glass, words, lists and one-frame draws, and the game's windows set aside out of sight (`Aside`, `Stand`). Bags, BagSlots, BagRoom, BagMenu, Vendor, Mail, MailSend and TopBar's menu use it ([bags-merchant.md](bags-merchant.md#windowlua-what-the-windows-share)).
+Neither moves or changes anything in the game; Items keeps only the player's marks on items. `ns.Inventory` (Inventory.lua) is the store beside them: what every character carries, kept and shown by Bags, and read by Mail and MailSend for your characters' names; Inventory.lua itself adds the counts to item tooltips. `ns.Window` (Window.lua) holds what Serene's own windows share: the glass, words, lists and one-frame draws, and the game's windows set aside out of sight (`Aside`, `Stand`). Bags, BagSlots, BagRoom, BagMenu, Vendor, Mail, MailSend and TopBar's menu use it ([bags-merchant.md](bags-merchant.md#windowlua-what-the-windows-share)).
 
 The other exports:
 
@@ -276,7 +276,7 @@ The other exports:
 | `ns.PartyAurasTile`, `ns.PartyAurasPlace` | PartyAuras | Party (each tile it dresses, and lays out again) |
 | `ns.PartyFloor` | Party | PartyAuras (where a tile's health bar starts) |
 | `ns.MerchantBuyStack` | Stacks | Vendor |
-| `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words, refresh and kept items) |
+| `ns.bags` | Bags | BagSlots, BagRoom (the windows' measures, words and refresh) |
 | `ns.BagSlotsRow`, `ns.BankTabsRow`, `ns.BagSlotsHover`, `ns.BankTabsDebug` | BagSlots | Bags |
 | `ns.BagRoom` | BagRoom | Bags |
 | `ns.BagOpen` | BagOpen | Bags (the menu's rows for opening containers) |
@@ -298,7 +298,7 @@ Core's `/serene` also calls a few functions no other file uses (`ns.CopyHistory`
 
 Exports are defined when a file loads, and callers look them up when they need them and check for nil, so load order rarely matters. The exceptions are things created in `init`: `ns.chat`, and the named frames Fade collects (it re-collects them every 3 seconds for that reason).
 
-Some `ns.*` names exist only so the tests can reach a file's locals (`ns.LootRead`, `ns.FadeStep`, `ns.BagsSections`, `ns.CastParts`...). They're marked `-- (tests)`.
+Some `ns.*` names exist only so the tests can reach a file's locals (`ns.LootRead`, `ns.FadeStep`, `ns.CastParts`...). They're marked `-- (tests)`.
 
 ## Code style
 

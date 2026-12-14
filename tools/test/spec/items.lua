@@ -1,4 +1,5 @@
--- Items.lua: a bag slot read, what an item is, the bags' section it goes in, the one rule for junk, prices.
+-- Items.lua: a bag slot read, kinds of bags and their room, what an item is, the bags' section it goes in, the one
+-- rule for junk, the bags' cells in their sections, your marks on items, prices.
 
 local ns = wow.load({ "Items.lua" })
 local Items = ns.Items
@@ -206,6 +207,163 @@ test("IsCustom: only the player's own sections", function()
 	eq(Items.IsCustom("Junk"), false)
 	ns.db.bagCats = "broken"
 	eq(Items.IsCustom("Raid"), false, "a broken saved value is no section")
+end)
+
+-- Kinds of bags and room ----------------------------------------------------------------------------------------------
+
+test("Kind: none for an ordinary bag; the reagent bag, the keyring and special bags by their word", function()
+	wow.bags[1] = { size = 10 }
+	wow.bags[2] = { size = 16, family = 1 }
+	wow.bags[3] = { size = 20, family = 4 }
+	eq(Items.Kind(1), nil)
+	eq(Items.Kind(2), "quiver")
+	eq(Items.Kind(3), "soul")
+	eq(Items.Kind(Items.REAGENT_BAG), "reagents")
+	Items.KEYRING = -2
+	eq(Items.Kind(-2), "keys")
+	Items.KEYRING = nil
+	eq(Items.Kind(1, 8), "leather", "the family given")
+end)
+
+test("Room: the ordinary bags' room alone; the special bags each on their own", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589 } }
+	wow.bags[1] = { size = 10, [1] = { id = 159 }, [2] = { id = 159 } }
+	wow.bags[2] = { size = 16, family = 1, [1] = { id = 2512 } }
+	wow.bags[5] = { size = 12 }
+	local free, total, special = Items.Room()
+	eq({ free, total }, { 23, 26 })
+	eq(special, { { bag = 2, free = 15, total = 16 } }, "the quiver; not the reagent bag")
+end)
+
+-- As the bags show them -----------------------------------------------------------------------------------------------
+
+local function Entries()
+	local list = {}
+	for _, bag in ipairs(Items.Bags()) do
+		for slot = 1, Items.NumSlots(bag) do
+			local e = Items.Slot(bag, slot)
+			if e then list[#list + 1] = e end
+		end
+	end
+	return list
+end
+
+local function Names(sections)
+	local names = {}
+	for _, s in ipairs(sections) do names[#names + 1] = s.name end
+	return names
+end
+
+local function CellNames(section)
+	local names = {}
+	for _, cell in ipairs(section.cells) do names[#names + 1] = cell.first.name .. " x" .. cell.count end
+	return names
+end
+
+test("Sort: in the bags' order, only those with something in them", function()
+	wow.bags[0] = { size = 16, [1] = { id = 4865, count = 2 }, [2] = { id = 2589, count = 5 }, [3] = { id = 25 },
+		[4] = { id = 745, quest = true }, [5] = { id = 159, count = 3 }, [6] = { id = 2512, count = 200 } }
+	local sections = Items.Sort(Entries())
+	eq(Names(sections), { "Equipment", "Consumables", "Quest", "Trade goods", "Ammo", "Junk" })
+	for _, s in ipairs(sections) do eq(s.custom, false, s.name .. " is the bags' own") end
+end)
+
+test("Sort: nothing in the bags, no sections", function()
+	eq(Items.Sort({}), {})
+end)
+
+test("Sort: stacks of one item make one cell; gear never does", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 20 }, [2] = { id = 2589, count = 7 }, [3] = { id = 25 },
+		[4] = { id = 25 } }
+	local sections = Items.Sort(Entries())
+	eq(Names(sections), { "Equipment", "Trade goods" })
+	eq(CellNames(sections[1]), { "Worn Shortsword x1", "Worn Shortsword x1" })
+	eq(CellNames(sections[2]), { "Linen Cloth x27" })
+	eq(#sections[2].cells[1].slots, 2, "the cell knows both slots")
+end)
+
+test("Sort: a cell grey only when every stack is locked; its button the first stack that isn't", function()
+	wow.bags[0] = { size = 16, [1] = { id = 2589, count = 20, locked = true }, [2] = { id = 2589, count = 7 } }
+	local cell = Items.Sort(Entries())[1].cells[1]
+	eq(cell.locked, false)
+	eq(cell.live.slot, 2)
+	wow.bags[0][2].locked = true
+	cell = Items.Sort(Entries())[1].cells[1]
+	eq(cell.locked, true)
+end)
+
+test("Sort: in a section, better quality first, then by kind and name, the bigger stack first", function()
+	wow.bags[0] = { size = 16, [1] = { id = 25 }, [2] = { id = 15 }, [3] = { id = 2592, count = 3 },
+		[4] = { id = 2589, count = 5 } }
+	local sections = Items.Sort(Entries())
+	eq(CellNames(sections[1]), { "Shiny Blade x1", "Worn Shortsword x1" })
+	eq(CellNames(sections[2]), { "Linen Cloth x5", "Wool Cloth x3" })
+end)
+
+test("Sort: the player's own sections first, in their order", function()
+	wow.bags[0] = { size = 16, [1] = { id = 159, count = 3 }, [2] = { id = 2589, count = 5 }, [3] = { id = 4865 },
+		[4] = { id = 25 } }
+	ns.db.bagCats = { "Raid", "Fishing", "Empty one" }
+	ns.db.bagPins = { [159] = "Fishing", [2589] = "Raid" }
+	local sections = Items.Sort(Entries())
+	eq(Names(sections), { "Raid", "Fishing", "Equipment", "Junk" }, "an empty custom section isn't listed")
+	eq(sections[1].custom, true)
+	eq(sections[3].custom, false)
+end)
+
+test("Sort: a grey pinned elsewhere leaves Junk", function()
+	wow.bags[0] = { size = 16, [1] = { id = 4865, count = 2 } }
+	ns.db.bagPins = { [4865] = "Trade goods" }
+	eq(Names(Items.Sort(Entries())), { "Trade goods" })
+end)
+
+-- Your marks on items ---------------------------------------------------------------------------------------------------
+
+test("Pin: an item given a section, and back to its own", function()
+	Items.Pin(2589, "Junk")
+	eq(Items.Pinned(2589), "Junk")
+	eq(Items.Section(Entry(2589)), "Junk")
+	Items.Pin(2589, nil)
+	eq(Items.Pinned(2589), nil)
+	eq(Items.Section(Entry(2589)), "Trade goods")
+end)
+
+test("AddSection: one of your own, once; a name of the bags' own isn't made again", function()
+	Items.AddSection("Raid")
+	Items.AddSection("Raid")
+	Items.AddSection("Junk")
+	eq(Items.Own(), { "Raid" })
+	eq(Items.IsCustom("Raid"), true)
+end)
+
+test("RemoveSection: gone, and the items given it back in their own", function()
+	Items.AddSection("Raid")
+	Items.AddSection("Fishing")
+	Items.Pin(2589, "Raid")
+	Items.Pin(159, "Fishing")
+	Items.RemoveSection("Raid")
+	eq(Items.Own(), { "Fishing" })
+	eq(Items.Pinned(2589), nil)
+	eq(Items.Pinned(159), "Fishing")
+	eq(Items.Section(Entry(2589)), "Trade goods")
+end)
+
+test("Keep: an item kept from 'make room', and let go", function()
+	eq(Items.Kept(25), false)
+	Items.Keep(25, true)
+	eq(Items.Kept(25), true)
+	eq(ns.db.bagKeep[25], true, "saved")
+	Items.Keep(25, false)
+	eq(Items.Kept(25), false)
+	eq(Items.Kept(nil), false)
+end)
+
+test("marks before the saved settings are loaded: none, and nothing breaks", function()
+	ns.db = nil
+	eq(Items.Pinned(2589), nil)
+	eq(Items.Own(), {})
+	eq(Items.Kept(25), false)
+	eq(Items.Section(Entry(2589)), "Trade goods")
 end)
 
 test("SellPrice: what a merchant pays for one, by link or id", function()
